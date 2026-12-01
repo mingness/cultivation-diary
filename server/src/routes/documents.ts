@@ -3,7 +3,7 @@
  * owner, as a leader, or as a reader of a shared entry; the shared-entry list; leaders' comments; and sharing
  * changes.
  */
-import type { FastifyBaseLogger, FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
@@ -33,7 +33,6 @@ import {
 import type { AppContext } from '../context.js';
 import { Capability } from '../domain/authz/policy.js';
 import { authOf, requireCapability } from '../plugins/auth.js';
-import { recordActivity, safely, type ActivitySubject } from '../services/activity.js';
 import { addAudio, playAudio, removeAudio } from '../services/diary/audio.js';
 import { saveMyComment } from '../services/diary/comments.js';
 import {
@@ -42,51 +41,17 @@ import {
   saveDraft,
   submitDocument,
   withdrawDocument,
-  type Written,
 } from '../services/diary/documents.js';
 import { listVersions, readEntry, type Reader } from '../services/diary/entries.js';
 import { listOpenMonth } from '../services/open-diaries.js';
 import { changeAccess, setPinned } from '../services/sharing.js';
-import { LimitReachedError } from '../services/diary/usage.js';
+import { tracked } from './tracked.js';
 
 const TAG = ['diary'];
 
 function readerOf(request: FastifyRequest): Reader {
   const { actor, user } = authOf(request);
   return { ...actor, username: user.username };
-}
-
-/**
- * Runs a write and records the activity it reports, including a daily warning level it reached. A refused
- * write is recorded as `limit_reached` (which flags the account when it was a daily cap, spec §5.5), and the
- * refusal still reaches the client.
- */
-async function tracked<T extends Pick<Written, 'activity' | 'elevated'>>(
-  ctx: AppContext,
-  log: FastifyBaseLogger,
-  user: ActivitySubject,
-  write: () => Promise<T>,
-): Promise<T> {
-  try {
-    const result = await write();
-    const kind = result.activity;
-    if (kind) await safely(log, () => recordActivity(ctx, user, kind));
-    const { elevated } = result;
-    if (elevated) {
-      await safely(log, () =>
-        recordActivity(ctx, user, 'elevated_activity', {
-          usage: elevated.usage,
-          count: elevated.count,
-        }),
-      );
-    }
-    return result;
-  } catch (err) {
-    if (err instanceof LimitReachedError) {
-      await safely(log, () => recordActivity(ctx, user, 'limit_reached', { limit: err.limit }));
-    }
-    throw err;
-  }
 }
 
 export function documentRoutes(app: FastifyInstance, ctx: AppContext): void {

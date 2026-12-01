@@ -41,7 +41,7 @@ test('offline, the app still opens with a notice, and no API reply is ever cache
   await page.goto('/');
   await controlled(page);
   // Load some diary content so there is something the service worker could have wrongly kept.
-  await page.goto('/open');
+  await page.goto('/class');
   await page.waitForLoadState('networkidle');
 
   const cached = await page.evaluate(async () => {

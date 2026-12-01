@@ -66,17 +66,44 @@
   background: var(--primary);
 }
 
-.dot {
+/* One dot per kind, side by side: announcements first, then entries. */
+.dots {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
   bottom: 0.2rem;
+  display: flex;
+  justify-content: center;
+  gap: 0.15rem;
+}
+
+.dot {
+  display: inline-block;
   width: 0.35rem;
   height: 0.35rem;
-  margin-left: -0.175rem;
   border-radius: 50%;
   background: var(--blue);
 }
 
+.announcementDot {
+  background: var(--primary);
+}
+
 .selected .dot {
   background: var(--on-primary);
+}
+
+/* Screen readers hear each day's counts in its name, so the legend is for the eye only. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }

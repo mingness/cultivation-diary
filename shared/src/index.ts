@@ -90,6 +90,7 @@ export * from './activity.js';
 export * from './limits.js';
 export * from './warning-levels.js';
 export * from './diary.js';
+export * from './announcements.js';
 export * from './leader.js';
 export * from './translate.js';
 export * from './names.js';

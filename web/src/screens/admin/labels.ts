@@ -32,6 +32,8 @@ const KIND: Record<ActivityKind, MessageKey> = {
   new_device: 'activity.kind.new_device',
   password_changed: 'activity.kind.password_changed',
   totp_changed: 'activity.kind.totp_changed',
+  announcement_published: 'activity.kind.announcement_published',
+  announcement_reply: 'activity.kind.announcement_reply',
 };
 
 /** What a limit or warning level counts: the limits (shared/src/limits.ts) and the usage kinds. */
@@ -43,6 +45,8 @@ const WHAT: Record<string, MessageKey> = {
   chars: 'activity.what.chars',
   count: 'activity.what.count',
   comment: 'activity.what.comment',
+  announce: 'activity.what.announce',
+  reply: 'activity.what.reply',
 };
 
 const REASON: Record<string, MessageKey> = {

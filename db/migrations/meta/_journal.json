@@ -113,6 +113,13 @@
       "when": 1796165623146,
       "tag": "0015_ta_role",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796167647908,
+      "tag": "0016_announcements",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 /**
- * 翻譯 / Translate (spec §8). Takes an entry or comment ID, checks the caller may read it, and sends only its
+ * 翻譯 / Translate (spec §8). Takes an entry, comment, announcement or reply ID, checks the caller may read it, and sends only its
  * plain text to the provider. Capped per user per hour, because each call costs money.
  */
 import type { FastifyInstance } from 'fastify';
@@ -16,7 +16,12 @@ import { Capability } from '../domain/authz/policy.js';
 import { FailureThrottle } from '../domain/auth/throttle.js';
 import { HttpError, rateLimited } from '../http-errors.js';
 import { authOf, requireCapability } from '../plugins/auth.js';
-import { commentText, documentText } from '../services/diary/translation-source.js';
+import {
+  announcementText,
+  commentText,
+  documentText,
+  replyText,
+} from '../services/diary/translation-source.js';
 import { TranslationError } from '../services/translator.js';
 
 const HOUR = 60 * 60 * 1000;
@@ -35,7 +40,7 @@ export function translateRoutes(app: FastifyInstance, ctx: AppContext): void {
       schema: {
         tags: ['translate'],
         summary:
-          'Translate an entry or a comment I may read into `target` (zh-Hant, en or vi; the source language is ' +
+          'Translate an entry, comment, announcement or reply I may read into `target` (zh-Hant, en or vi; the source language is ' +
           'detected). `direction` is the old field, accepted for one release. Plain text back; 504 after ' +
           `10 seconds; at most ${TRANSLATE_LIMITS.perUserPerHour} per hour.`,
         body: TranslateRequest,
@@ -54,7 +59,11 @@ export function translateRoutes(app: FastifyInstance, ctx: AppContext): void {
       const text =
         'documentId' in body
           ? await documentText(ctx, actor, body.documentId)
-          : await commentText(ctx, actor, body.commentId);
+          : 'commentId' in body
+            ? await commentText(ctx, actor, body.commentId)
+            : 'announcementId' in body
+              ? await announcementText(ctx, actor, body.announcementId)
+              : await replyText(ctx, actor, body.replyId);
       if (text === '') return { text: '' };
       if (text.length > TRANSLATE_LIMITS.maxChars) {
         throw new HttpError(413, ErrorCode.TooLarge, 'Too long to translate', {

@@ -6,6 +6,7 @@
 
 export const dekContext = {
   document: (documentId: string) => `document:${documentId}`,
+  announcement: (announcementId: string) => `announcement:${announcementId}`,
   profile: (userId: string) => `profile:${userId}`,
 } as const;
 
@@ -16,6 +17,9 @@ export const fieldAad = {
     `document:${documentId}:version:${versionNo}`,
   comment: (documentId: string, commentId: string) => `document:${documentId}:comment:${commentId}`,
   documentAudio: (documentId: string, audioId: string) => `document:${documentId}:audio:${audioId}`,
+  announcementBody: (announcementId: string) => `announcement:${announcementId}:body`,
+  announcementReply: (announcementId: string, replyId: string) =>
+    `announcement:${announcementId}:reply:${replyId}`,
   profile: (userId: string) => `profile:${userId}:fields`,
   totpSecret: (userId: string) => `profile:${userId}:totp`,
   totpPending: (userId: string) => `profile:${userId}:totp-pending`,

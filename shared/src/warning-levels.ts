@@ -21,6 +21,10 @@ export const DAILY_WARNINGS = {
   comment: 40,
   /** Voice notes uploaded by a leader (cap: 40). */
   audio: 20,
+  /** Announcements published by a leader (cap: 10). */
+  announce: 5,
+  /** Replies to announcements (cap: 30). */
+  reply: 15,
 } as const;
 export type DailyWarningKind = keyof typeof DAILY_WARNINGS;
 

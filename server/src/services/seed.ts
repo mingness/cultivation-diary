@@ -14,13 +14,15 @@ import { readFile } from 'node:fs/promises';
 import { eq, ne, sql } from 'drizzle-orm';
 import type { Access, Profile, Role } from '@diary/shared';
 import type { AppContext } from '../context.js';
-import { comments, countRecitations, users } from '../db/schema.js';
+import { announcements, comments, countRecitations, users } from '../db/schema.js';
 import { generateTotpSecret } from '../domain/auth/totp.js';
 import type { AlertRule } from '../domain/limits/attention.js';
 import { raiseAlert } from './activity.js';
 import { AdminToolError, enableTotp } from './admin-tools.js';
 import { adminDeleteUser, adminUpdateUser } from './admin-users.js';
 import { addAudio, removeAudio } from './diary/audio.js';
+import { createAnnouncement } from './diary/announcements/announcements.js';
+import { createReply } from './diary/announcements/replies.js';
 import { saveMyComment } from './diary/comments.js';
 import { createDocument, saveDraft, submitDocument } from './diary/documents.js';
 import { changeAccess, setPinned } from './sharing.js';
@@ -368,6 +370,52 @@ export const SEED_ENTRIES: readonly SeedEntry[] = [
   },
 ];
 
+interface SeedAnnouncement {
+  readonly leader: string;
+  readonly daysAgo: number;
+  readonly title: string;
+  readonly body: string;
+  readonly state: 'draft' | 'published';
+  readonly pinned?: boolean;
+  /** [author, hours after publishing, text]. */
+  readonly replies?: readonly (readonly [string, number, string])[];
+}
+
+/** 課堂 announcements (D32): one pinned, one plain, one draft; replies from students, a leader and a TA. */
+export const SEED_ANNOUNCEMENTS: readonly SeedAnnouncement[] = [
+  {
+    leader: 'leader.voice',
+    daysAgo: 9,
+    title: '本期課程安排',
+    body: p('本期共修逢週六晚上七時半開始，請準時上線。', '每週請至少提交一篇日記。'),
+    state: 'published',
+    pinned: true,
+    replies: [
+      ['student.full', 2, '收到，謝謝老師。'],
+      ['student.shared', 5, '請問錯過了可以補看嗎？'],
+      ['leader.reviewer', 6, '可以，錄影會放在公告裡。'],
+    ],
+  },
+  {
+    leader: 'leader.reviewer',
+    daysAgo: 2,
+    title: '週六讀書會',
+    body: p('這週讀《普門品》，請先讀一遍，記下一個問題。'),
+    state: 'published',
+    replies: [
+      ['student.commented', 3, '好的，會準備。'],
+      ['ta.helper', 4, '讀書會的連結會在週六前貼出。'],
+    ],
+  },
+  {
+    leader: 'leader.voice',
+    daysAgo: 0,
+    title: '下月共修日程（草稿）',
+    body: p('日期待定。'),
+    state: 'draft',
+  },
+];
+
 /** 報數 over the past week: [username, counts for 6 days ago … today (0: none), auto-submit]. */
 export const SEED_COUNTS: readonly [string, readonly number[], boolean][] = [
   ['student.full', [108, 108, 216, 108, 0, 108, 108], true],
@@ -430,6 +478,8 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
     );
   }
   if (options.reset) {
+    // Announcements outlive their author (as a former leader's), so deleting the users alone would keep them.
+    await ctx.db.delete(announcements);
     await ctx.db.delete(users);
     // Back to migration 0014's single recitation, so a run that changed it (e2e, trying it out) starts clean.
     await ctx.db.delete(countRecitations).where(ne(countRecitations.startsOn, '2000-01-01'));
@@ -537,6 +587,25 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
         .update(comments)
         .set({ seenByOwnerAt: dayCtx.clock() })
         .where(eq(comments.documentId, document.id));
+    }
+  }
+
+  for (const spec of SEED_ANNOUNCEMENTS) {
+    const at = now - spec.daysAgo * 86_400_000;
+    const { announcement } = await createAnnouncement(
+      { ...ctx, clock: () => new Date(at) },
+      userNamed(spec.leader),
+      { title: spec.title, body: spec.body, state: spec.state, pinned: spec.pinned ?? false },
+    );
+    for (const [username, hours, text] of spec.replies ?? []) {
+      const author = created.get(username);
+      if (!author) throw new Error(`seed reply from unknown user ${username}`);
+      await createReply(
+        { ...ctx, clock: () => new Date(at + hours * 3_600_000) },
+        author,
+        announcement.id,
+        text,
+      );
     }
   }
 

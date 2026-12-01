@@ -1,5 +1,5 @@
 /**
- * Translation (spec §8). The request names an entry or a comment, never free text: the server checks the caller
+ * Translation (spec §8). The request names an entry, a comment, an announcement or a reply, never free text: the server checks the caller
  * may read it and fetches the text itself, so the endpoint can't be used as a general-purpose LLM.
  */
 import { z } from 'zod';
@@ -22,6 +22,8 @@ const direction = { direction: TranslateDirection };
 export const TranslateRequest = z.union([
   z.object({ documentId: z.uuid(), ...target }).strict(),
   z.object({ commentId: z.uuid(), ...target }).strict(),
+  z.object({ announcementId: z.uuid(), ...target }).strict(),
+  z.object({ replyId: z.uuid(), ...target }).strict(),
   z.object({ documentId: z.uuid(), ...direction }).strict(),
   z.object({ commentId: z.uuid(), ...direction }).strict(),
 ]);

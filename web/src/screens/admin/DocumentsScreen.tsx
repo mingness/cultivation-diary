@@ -1,11 +1,20 @@
 /**
- * 日記管理 (spec §6.5.2): find entries by username and/or date and delete them. Metadata only (title, date,
- * author, state): the server never sends this role any content or comments.
+ * 日記管理 (spec §6.5.2): find entries by username and/or date and delete them; below, the announcements, for
+ * removing a departed leader's or a mistaken post. Metadata only (title, date, author, state): the server
+ * never sends this role any content, comments or replies.
  */
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
-import { useAdminDocuments, useDeleteDocument, type AdminDocument } from '../../api/admin.js';
+import {
+  useAdminAnnouncements,
+  useAdminDocuments,
+  useDeleteAnnouncementAsAdmin,
+  useDeleteDocument,
+  type AdminAnnouncement,
+  type AdminDocument,
+} from '../../api/admin.js';
+import { Chip } from '../../components/Chip.js';
 import { Button } from '../../components/Button.js';
 import { ConfirmButton } from '../../components/ConfirmButton.js';
 import { DataTable } from '../../components/DataTable.js';
@@ -14,7 +23,7 @@ import { Pagination } from '../../components/Pagination.js';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.js';
 import { useToast } from '../../components/Toast.js';
 import { useI18n } from '../../i18n/index.js';
-import { formatDiaryDate } from '../../lib/dates.js';
+import { formatDateTime, formatDiaryDate } from '../../lib/dates.js';
 import { AudienceChips } from '../diary/chips.js';
 import styles from './admin.module.css';
 
@@ -107,7 +116,102 @@ export function DocumentsScreen() {
           onSize={(s) => set({ size: String(s) })}
         />
       )}
+      <Announcements />
     </div>
+  );
+}
+
+function Announcements() {
+  const { t } = useI18n();
+  const [params, setParams] = useSearchParams();
+  const page = Math.max(1, Math.trunc(Number(params.get('apage'))) || 1);
+  const size = Math.min(100, Math.max(1, Math.trunc(Number(params.get('asize'))) || 20));
+  const setParam = (key: string, value: number) => {
+    const next = new URLSearchParams(params);
+    next.set(key, String(value));
+    if (key === 'asize') next.delete('apage');
+    setParams(next, { replace: true });
+  };
+  const list = useAdminAnnouncements({ page, size });
+  return (
+    <section className={styles.page} aria-labelledby="admin-announcements">
+      <h2 id="admin-announcements">{t('docs.announcements')}</h2>
+      {list.isPending ? (
+        <LoadingState />
+      ) : list.isError ? (
+        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+      ) : list.data.announcements.length === 0 ? (
+        <EmptyState title={t('docs.noAnnouncements')} />
+      ) : (
+        <DataTable caption={t('docs.announcements')}>
+          <thead>
+            <tr>
+              <th scope="col">{t('docs.titleCol')}</th>
+              <th scope="col">{t('docs.owner')}</th>
+              <th scope="col">{t('docs.state')}</th>
+              <th scope="col">{t('docs.published')}</th>
+              <th scope="col">{t('docs.replies')}</th>
+              <th scope="col">{t('admin.actions')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.data.announcements.map((a) => (
+              <AnnouncementRow key={a.id} announcement={a} />
+            ))}
+          </tbody>
+        </DataTable>
+      )}
+      {list.data && list.data.total > 0 && (
+        <Pagination
+          label={t('docs.announcementPages')}
+          page={page}
+          size={size}
+          total={list.data.total}
+          onPage={(p) => setParam('apage', p)}
+          onSize={(s) => setParam('asize', s)}
+        />
+      )}
+    </section>
+  );
+}
+
+function AnnouncementRow({ announcement: a }: { announcement: AdminAnnouncement }) {
+  const { t, lang } = useI18n();
+  const toast = useToast();
+  const remove = useDeleteAnnouncementAsAdmin();
+  const title = a.title || t('entry.untitled');
+  return (
+    <tr>
+      <td>{title}</td>
+      <td>{a.authorUsername ?? t('entry.formerLeader')}</td>
+      <td>
+        <span className={styles.actions}>
+          {a.state === 'published' ? (
+            <Chip tone="green">{t('docs.statePublished')}</Chip>
+          ) : (
+            <Chip tone="amber">{t('class.draftChip')}</Chip>
+          )}
+          {a.pinned && <Chip>{t('class.pinned')}</Chip>}
+        </span>
+      </td>
+      <td>{a.publishedAt ? formatDateTime(a.publishedAt, lang) : '—'}</td>
+      <td>{a.replyCount}</td>
+      <td>
+        <ConfirmButton
+          small
+          label={t('users.delete')}
+          title={t('docs.deleteTitle', { title })}
+          body={t('announcement.deleteBody')}
+          disabled={remove.isPending}
+          onConfirm={() =>
+            remove.mutate(a.id, {
+              onSuccess: () => toast.show(t('announcement.deleted')),
+              onError: toast.showError,
+            })
+          }
+        />
+      </td>
+    </tr>
   );
 }
 

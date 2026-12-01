@@ -9,6 +9,8 @@
 > the diary stays curated, with no self-registration (D30, D31).
 > **Revised 2026-11-16:** the mantra site became its own app in its own repository (D39). The diary has no second site,
 > no self-registration and no COUNT_USER role; diary members keep 報數 inside the diary, as a separate tally.
+> **Revised 2026-12-01:** course announcements (公告) from class admins, which the class reads and replies to, share
+> the Class (班級) page with the shared diaries (D32).
 > App title: **修行日記** (English: **Cultivation Diary**) · Languages: 繁體中文 (default) / English / Tiếng Việt (added 2026-11-13, offered once its wording is reviewed), switchable everywhere.
 
 ---
@@ -22,7 +24,8 @@ This is a private diary platform with a supervision workflow:
 3. **Users may choose to share** a diary with their class. No approval is needed, to keep leaders' work light; once shared, everyone in the class can read that diary's content and submitted comments. Any course leader can stop sharing an entry, and its author can share it again only after updating it.
 4. Separately, everyone participates in a collective **报数 (daily count)** of their **Great Compassion Mantra (大悲咒)** recitations: each user reports how many times they recited it that day, contributing to a shared goal of 10,000,000 recitations, with an optional automatic daily submission. The page is titled 大悲咒共修報數, and its tab reads 大悲咒 / Mantra (2026-10-15).
    Diary users are curated: they are invited outside the app and their accounts are created by a SYS_ADMIN. (The wider community counts in a separate app, 大悲咒共修報數, since 2026-11-16.)
-5. A **web app** serves all of this and can be **installed on a phone's home screen** (web app manifest). An Android wrapper app is a fallback, built only if installing the web app proves impractical for the users (§9).
+5. **Class admins post announcements (公告)** to the whole class (recordings and transcription are planned, D33). Diary members read them and reply in one thread the whole class sees. Announcements and shared diaries live together on the **Class (班級)** page.
+6. A **web app** serves all of this and can be **installed on a phone's home screen** (web app manifest). An Android wrapper app is a fallback, built only if installing the web app proves impractical for the users (§9).
 
 **Golden rules:**
 - Every modification resumes from what is already saved in the database — never from a blank state.
@@ -33,9 +36,9 @@ This is a private diary platform with a supervision workflow:
 
 | Role | Count | Purpose |
 |---|---|---|
-| NORMAL_USER | any | Write diaries, read open diaries, report counts |
-| TA | any | Help run the class like a leader (comments, stop sharing, 持誦 settings) but read only *shared* diaries, never ones sent to leaders only; may keep their own diary (D41) |
-| COURSE_LEADER | one or more | Read all submitted diaries, write comments, stop sharing; may keep their own diary |
+| NORMAL_USER | any | Write diaries, read open diaries, read and reply to announcements, report counts |
+| TA | any | Help run the class like a leader (comments, stop sharing, announcements, 持誦 settings) but read only *shared* diaries, never ones sent to leaders only; may keep their own diary (D41) |
+| COURSE_LEADER | one or more | Read all submitted diaries, write comments, stop sharing, post announcements; may keep their own diary |
 | SYS_ADMIN | one or more (the last one cannot be deleted or demoted) | Manage users & documents (metadata only), reset passwords, administer 报数 |
 
 - Each account has exactly one role. A COURSE_LEADER may also keep their own diary, exactly like a NORMAL_USER. Leaders treat it like anyone's: they (and other leaders) may comment on it, and other leaders may stop sharing it.
@@ -53,17 +56,21 @@ This is a private diary platform with a supervision workflow:
 
 **comment** — belongs to one document and one course leader; text (**encrypted**); state (draft / submitted). Each course leader has at most one comment per document, which they may edit and resubmit.
 
+**announcement (公告)** — author (a course leader), title (stored in plaintext), body (**encrypted**; rich text like a diary entry), state (draft / published), publish time, edited time, pinned flag, and optionally one voice recording (**encrypted**) (§6.7). Each announcement has its own random data key, like a document.
+
+**reply** — belongs to one announcement and one diary member; plain text (**encrypted** with the announcement's key); created and edited times.
+
 **count entry** — username, daily count (positive integer, 1–5000), count date (today or up to 4 days earlier, Beijing time), submit time, auto-submit flag.
 
 **recitation** — what is recited (picked from a list kept in the code, each named in every interface language, e.g. Great Compassion Mantra / 大悲咒 / Chú Đại Bi), the goal (a positive number, or none), whether counting starts again from 0, and the Beijing date it applies from. Kept for good, so every count date has a known recitation (§7.5).
 
 **Encryption requirements (non-negotiable):**
-- Diary content, drafts, history versions and comments are encrypted with **AES-256-GCM**, with a unique random nonce per encryption.
-- Every document has its own random data key (DEK).
+- Diary content, drafts, history versions, comments, announcement bodies, recordings and replies are encrypted with **AES-256-GCM**, with a unique random nonce per encryption.
+- Every document and every announcement has its own random data key (DEK).
 - Each DEK is stored wrapped (encrypted) by a **server-held diary key** that lives in server-side secrets, never in the database or the repository. Key versions are recorded so the diary key can be rotated by re-wrapping DEKs.
 - Profile fields (family/given name, address, phone, photo) are encrypted the same way, with their own per-user DEK wrapped by a separate server-held profile key. Username and email stay plaintext (needed for login and uniqueness); titles stay plaintext.
 - Passwords are used **only to authenticate** and are stored as a slow hash (argon2id). Password changes and resets never affect encrypted data: users always keep access to their old diaries.
-- Who can read what is enforced by the server's permission checks on every request. Code paths that serve SYS_ADMIN must never decrypt diary content or comments.
+- Who can read what is enforced by the server's permission checks on every request. Code paths that serve SYS_ADMIN must never decrypt diary content, comments, announcements or replies.
 - A locked-out user awaiting a password reset is marked `RESET_PENDING`.
 - Consequence to design for: losing the server-held diary key loses every diary. Its backup and rotation are operational requirements (see §12.3 of the engineering standards).
 
@@ -173,6 +180,9 @@ The daily caps are set high enough that an honest user, even one catching up on 
 | First submissions (提交) | 20 per user per day | A SYS_ADMIN deleting an entry does not give its submission back |
 | Updates (更新) of submitted entries | 50 per user per day | A hidden backstop: stops a hijacked account pushing every real version out of the 3-version history |
 | Photos | 2 per entry | Applies to drafts and submissions. The image button is disabled after the second photo, with a short note. Encourages choosing the best photos |
+| Announcements published | 10 per leader per day | Counts the first 發布 only; edits don't count |
+| Replies | 30 per user per day | Leaders read every reply |
+| Reply length | 1,000 characters | Plain text. Keeps the leaders' reading load bounded |
 | Body length | 5,000 characters per entry | Visible text after sanitising, not HTML. Framed as care for the leader who reads it, e.g. "日記以精簡為佳，方便導師細讀" / "A focused entry is easier for your leader to read closely" (final wording reviewed by a native speaker). A counter appears from 80% |
 | Voice notes | 6 per entry, 2 minutes each | Course leaders' own entries only. A boundary against misuse, not a limit on leaders' teaching. Recording stops itself at 2:00. Re-recording counts toward a hidden cap of 40 uploads per day (warning at 20) |
 
@@ -180,7 +190,7 @@ The daily caps are set high enough that an honest user, even one catching up on 
 - **Nothing is ever lost at a limit.** A draft over 5,000 characters still saves; only 提交/更新 is blocked until it is shortened. When a daily limit is reached, the message says which limit and when it resets, and the text in the editor stays.
 - **No storage limit.** Storage is bounded by the daily limits and photo sizes. Each user sees their own usage (§4.4), and SYS_ADMINs see everyone's (§6.5).
 - The server enforces every limit; the client mirrors them so the user is warned before writing.
-- Comments (§5.4) have the same per-entry limits as entries: 2 photos, and 5,000 characters when submitted (a comment draft may be longer).
+- Comments (§5.4) have the same per-entry limits as entries: 2 photos, and 5,000 characters when submitted (a comment draft may be longer). So do announcements (§6.7): 2 photos, and 5,000 characters when published (a draft may be longer).
 - Every refusal is recorded as an activity event. Only reaching a **daily** cap flags the account for SYS_ADMINs (§6.5): honest writers meet the per-entry limits all the time.
 
 **Warning levels.** Separately from the caps, and well below them, warning levels flag an unusually busy day for a SYS_ADMIN without refusing anything. Each flags the account once a day, when it is first reached.
@@ -191,6 +201,8 @@ The daily caps are set high enough that an honest user, even one catching up on 
 | First submissions (提交) | 10 per user per day | 20 |
 | Updates (更新) | 25 per user per day | 50 |
 | Comments submitted or resubmitted (drafts don't count) | 40 per leader per day | none |
+| Announcements published | 5 per leader per day | 10 |
+| Replies | 15 per user per day | 30 |
 | 報數 reports for one count date (§7.2) | 5 per user | 20 |
 | Failed sign-ins for one username | 10 within an hour | sign-in blocked after 5 in 15 minutes |
 | New devices for one account | 3 within 24 hours | none |
@@ -222,7 +234,7 @@ Both sets of values are constants, each in its own file so they're easy to find 
 
 ### 6.5 SYS_ADMIN home (sequential sections)
 1. **User management** — list users, filtered by role; fuzzy search by username with `?` / `*`; add a user (username + password + role required, others optional; a generated password is shown once); edit everything except username, including role; delete a user (confirm) — deleting a user **deletes all their documents**; batch delete of normal users. The last SYS_ADMIN cannot be deleted or demoted.
-2. **Document management** — search by username and/or date, delete documents; only metadata is shown (title, date, owner, state) — never content or comments.
+2. **Document management** — search by username and/or date, delete documents; only metadata is shown (title, date, owner, state) — never content or comments. The same for announcements: a list of title, author, state, publish time and reply count, with delete (for a departed leader's or a mistaken post); never bodies, recordings or replies.
 3. **报数 admin list** — shows **all** users; per-row toggle of the user's auto-submit flag; per-row button to delete a user's count entries, all of them or those in a count-date range (confirm); status of the last auto-submit run, and a button to run it now.
 4. **Pending password resets** — the `RESET_PENDING` list with the generate/manual password flow (§4.3).
 5. **Attention and activity** — for spotting a hijacked account. Everything here is **metadata only**; no diary content, comments or profile fields.
@@ -234,6 +246,18 @@ Both sets of values are constants, each in its own file so they're easy to find 
 
 ### 6.6 SYS_ADMIN user-profile editor
 - Role, email (unique), phone, family/given name, address, optional new password (shown once after save), photo upload/delete; delete-user button.
+
+### 6.7 班級 (Class): announcements and shared diaries (added 2026-11-13)
+One page, 班級 / Class, holds the class's shared life: the class admins' announcements (公告; leaders and TAs, D41) and the diaries members have shared (開放日記, §5.3).
+
+- **The feed:** one month at a time, newest first, announcements (by publish time) and shared diaries (by diary date) mixed, each read in full as it comes into view. A filter chooses 全部 (all) / 公告 (announcements) / 開放日記 (shared diaries), beside the existing day and author filters. The calendar marks announcement days and shared-diary days with dots of different colours, under every type; picking a day narrows both. **Pinned** announcements sit above the feed whatever the month or day.
+- **Announcement card:** a 公告 label (so it never reads as a diary), title, leader's name (or "former leader"), publish time (and 已編輯 with the time once edited), the body, a play button if it was recorded, translate, the reply count, then the replies.
+- **Writing (COURSE_LEADER):** the diary editor (same formatting and limits), with 暫存 (a draft only its author sees) and 發布 (publish to the class). Publishing needs a title. The author may edit a published announcement (it shows 已編輯) and pin or unpin it; it can't go back to a draft. Any leader may delete any announcement (confirm).
+- **Recording (COURSE_LEADER, D33):** the leader may record the announcement (in English or Chinese, up to 10 minutes) instead of typing it. The recording is kept and the class can play it. When a speech-to-text service is configured, the transcript is inserted into the draft for the leader to correct; nothing is published automatically.
+- **Replies:** plain text, up to 1,000 characters, in time order under the announcement, each with its author's name. Everyone who can read the announcement sees every reply. Authors edit or delete their own; any leader may delete any reply.
+- **Unread:** the 班級 tab shows a badge with the number of announcements the user hasn't opened, or that have replies from others since they last opened them; those replies are marked 新. It refreshes about once a minute while the app is open. Shared diaries have no unread state.
+- **Seen count (leaders only):** each announcement shows how many of the class have opened it ("已讀 14/20"), never who.
+- Translation (§8) works on announcements and replies like on diaries and comments.
 
 ## 7. 报数 (Counting) Flow
 
@@ -280,7 +304,7 @@ REPORTED_TODAY今日報告: <today> (entries紀錄: <n>)
 
 ## 8. Translation Feature
 
-- Below diary content and below comments: one small button at the right, low-key so it doesn't compete with the text (changed 2026-10-15; it was in the submit-button style). It translates the text, whatever language it is in, into the language the reader is using: **翻譯成中文** (繁體中文), **Translate into English**, **Dịch sang tiếng Việt** (expert level). Changed 2026-11-13 with Vietnamese; before, two buttons translated English → 繁體中文 and back.
+- Below diary content, comments, announcements and replies: one small button at the right, low-key so it doesn't compete with the text (changed 2026-10-15; it was in the submit-button style). It translates the text, whatever language it is in, into the language the reader is using: **翻譯成中文** (繁體中文), **Translate into English**, **Dịch sang tiếng Việt** (expert level). Changed 2026-11-13 with Vietnamese; before, two buttons translated English → 繁體中文 and back.
 - The result is displayed as **plain text below the button — never inside a text box**; a new click replaces it; the button disables while translating.
 - Powered by an OpenAI-compatible chat API (base URL, key, model kept in server-side config/env — **never hardcoded or committed**). Optional: without it, the buttons say translation is unavailable. Capped at 60 translations per user per hour, for cost. Server translates, times out gracefully (504 on timeout), requires login, and only translates text the requesting user is allowed to read. The privacy notice states that translated text is sent to an external provider.
 
@@ -328,9 +352,10 @@ Build this only if testing on the users' actual phones shows the installable web
 - [ ] Sharing: the author shares after a confirm dialog; shared diary + submitted comments readable by another user; uncheck returns to Private; a leader can stop sharing, after which the author can share again only after an update; nobody but the author can share.
 - [ ] Comments: several leaders can comment on one diary; a draft is invisible to the user and other leaders; submitted comments are visible with the leader's name; no caret jump; translations render as plain text.
 - [ ] SYS_ADMIN: can search/add/edit/delete users and change roles, reset passwords, query/delete documents — but receives no plaintext content or comments from any endpoint; the last SYS_ADMIN cannot be removed.
+- [ ] 班級: a class admin (leader or TA) drafts (invisible to others), publishes, edits (shows 已編輯), pins and deletes announcements; members read them, reply, edit and delete their own replies; leaders delete any reply; the unread badge counts unopened announcements and new replies; leaders see a seen count, not names; a SYS_ADMIN sees announcement metadata only and can delete one.
 - [ ] COURSE_LEADER: sees today's submitted documents immediately after login; calendar/user navigation reaches the comment editor; can stop sharing an entry.
 - [ ] Password change and admin reset both keep the user's old documents readable by the user.
 - [ ] 报数: clamped 1–5000 input (client and server); count date today or up to 4 days back; a leader or SYS_ADMIN sets what is recited and the goal (or none), and can start counting again from 0 without losing any data; a later report replaces that date's number; at most 20 manual reports per count date; manual submit updates everything; auto-submit toggle persists; admin list shows all users with toggle + delete-entries (all or by date range) + last-run status; auto job runs at 02:00 Beijing.
 - [ ] Attention: reaching a limit, failed-login bursts and new-device bursts flag the account in the SYS_ADMIN Attention list; with email configured, SYS_ADMINs also get a throttled email; activity views and emails contain no content; sign-out-all and lock work.
 - [ ] Installable: the app can be added to the home screen on Android and iPhone, opens standalone, stays logged in, picks up new versions, and never caches diary content.
-- [ ] Seed data (test environments only): 2 SYS_ADMINs, 2 COURSE_LEADERs, several NORMAL_USERs with encrypted sample diaries (including three shared, one a leader stopped sharing, one never-submitted draft, one submitted diary with a later unsubmitted draft, and comments in draft and submitted state from different leaders).
+- [ ] Seed data (test environments only): 2 SYS_ADMINs, 2 COURSE_LEADERs, several NORMAL_USERs with encrypted sample diaries (including three shared, one a leader stopped sharing, one never-submitted draft, one submitted diary with a later unsubmitted draft, and comments in draft and submitted state from different leaders), plus announcements from both leaders (one pinned, one draft) with replies.

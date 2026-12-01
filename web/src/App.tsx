@@ -10,6 +10,7 @@ import {
   Outlet,
   ScrollRestoration,
   createBrowserRouter,
+  useLocation,
   useRouteError,
   type RouteObject,
 } from 'react-router';
@@ -104,12 +105,14 @@ const diaryRoutes: RouteObject[] = [
     }),
   },
   {
-    path: '/open',
+    path: '/class',
     ...wide,
     lazy: async () => ({
-      Component: (await import('./screens/diary/OpenDiaryScreen.js')).OpenDiaryScreen,
+      Component: (await import('./screens/class/ClassScreen.js')).ClassScreen,
     }),
   },
+  // 開放日記 became part of 課堂 (D32): old links and bookmarks still land on the shared entries.
+  { path: '/open', element: <OpenRedirect /> },
   {
     path: '/diary/:id/edit',
     ...detail,
@@ -121,6 +124,14 @@ const diaryRoutes: RouteObject[] = [
 
 // 批閱 shows entries and comment editors with Tiptap, so it loads on first use too.
 const reviewRoutes: RouteObject[] = [
+  {
+    path: '/class/announcements/:id/edit',
+    ...detail,
+    lazy: async () => ({
+      Component: (await import('./screens/class/AnnouncementEditorScreen.js'))
+        .AnnouncementEditorScreen,
+    }),
+  },
   {
     path: '/review',
     ...wide,
@@ -176,6 +187,13 @@ const adminRoutes: RouteObject[] = [
     }),
   },
 ];
+
+function OpenRedirect() {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  params.set('type', 'diaries');
+  return <Navigate to={`/class?${params.toString()}`} replace />;
+}
 
 function Home() {
   const { data } = useSession();

@@ -9,7 +9,7 @@ import { and, asc, count, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { ErrorCode, type AdminUser, type Profile, type Role } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import type { Db } from '../db/client.js';
-import { comments, users } from '../db/schema.js';
+import { announcements, comments, users } from '../db/schema.js';
 import { usernamePatternToLike } from '../domain/admin/search.js';
 import { generatePassword, hashPassword } from '../domain/auth/passwords.js';
 import { HttpError } from '../http-errors.js';
@@ -248,6 +248,10 @@ export async function adminDeleteUser(ctx: AppContext, actorId: string, id: stri
     if (target.role === 'SYS_ADMIN' && adminCount <= 1) throw lastAdmin();
     // A deleted leader's submitted comments stay, shown as from a former leader; their drafts go (spec §5.4).
     await tx.delete(comments).where(and(eq(comments.authorId, id), eq(comments.state, 'draft')));
+    // Likewise their published announcements stay, as a former leader's, and their drafts go (D32).
+    await tx
+      .delete(announcements)
+      .where(and(eq(announcements.authorId, id), eq(announcements.state, 'draft')));
     await tx.delete(users).where(eq(users.id, id));
   });
 }

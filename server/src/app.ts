@@ -26,6 +26,8 @@ import { HttpError, rateLimited } from './http-errors.js';
 import { loggerOptions } from './logging.js';
 import { installAuth } from './plugins/auth.js';
 import { adminActivityRoutes } from './routes/admin-activity.js';
+import { adminAnnouncementRoutes } from './routes/admin-announcements.js';
+import { announcementRoutes } from './routes/announcements.js';
 import { adminDocumentRoutes } from './routes/admin-documents.js';
 import { adminUserRoutes } from './routes/admin-users.js';
 import { authRoutes, DEFAULT_AUTH_LIMITS, type AuthLimits } from './routes/auth.js';
@@ -169,7 +171,9 @@ export async function buildApp({
   adminUserRoutes(app, ctx);
   adminActivityRoutes(app, ctx);
   adminDocumentRoutes(app, ctx);
+  adminAnnouncementRoutes(app, ctx);
   documentRoutes(app, ctx);
+  announcementRoutes(app, ctx);
   leaderRoutes(app, ctx);
   countRoutes(app, ctx);
   adminCountRoutes(app, ctx, database.pool);

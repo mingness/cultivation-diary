@@ -218,7 +218,7 @@ test('a comment written during review shows in 開放日記 on a shared entry, r
   await expect(item.getByRole('button', { name: t('comment.edit') })).toBeVisible();
 
   // 開放日記 is for reading: the leader's own comment is listed with the others, without an editor.
-  await page.goto(`/open?month=${thisMonth()}`);
+  await page.goto(`/class?type=diaries&month=${thisMonth()}`);
   const open = await inFeed(page, entry.title);
   await expect(open.getByText('Well done.')).toBeVisible();
   await expect(open.getByRole('button', { name: t('comment.edit') })).toHaveCount(0);

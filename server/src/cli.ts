@@ -5,8 +5,9 @@
  *   node server/dist/cli.js reset-totp <username>        admin lost their authenticator
  *   node server/dist/cli.js set-password <username>      recover any account, including the last admin
  *   node server/dist/cli.js seed [--reset]               development data (refused in production)
+ *   node server/dist/cli.js migrate                      apply pending migrations (every command does this first)
  *
- * In development: `npm run cli -w server -- <command>` or `npm run seed`.
+ * In development: `npm run cli -w server -- <command>`, `npm run seed` or `npm run db:migrate`.
  */
 import QRCode from 'qrcode';
 import { loadConfig, ConfigError } from './config.js';
@@ -92,6 +93,9 @@ async function main(argv: string[]): Promise<void> {
   try {
     await runMigrations(database, config.migrationsDir);
     switch (command) {
+      case 'migrate':
+        say('Migrations applied; the database is up to date.');
+        break;
       case 'create-sysadmin': {
         const username = requireArg(arg, 'create-sysadmin <username>');
         const password = await askNewPassword();
@@ -145,7 +149,7 @@ async function main(argv: string[]): Promise<void> {
       }
       default:
         throw new AdminToolError(
-          'Commands: create-sysadmin <username> | reset-totp <username> | set-password <username> | seed [--reset]',
+          'Commands: migrate | create-sysadmin <username> | reset-totp <username> | set-password <username> | seed [--reset]',
         );
     }
   } finally {

@@ -26,9 +26,11 @@ interface PaginationProps {
   total: number;
   onPage: (page: number) => void;
   onSize: (size: number) => void;
+  /** The page links' name, when a screen has two lists with pages. */
+  label?: string;
 }
 
-export function Pagination({ page, size, total, onPage, onSize }: PaginationProps) {
+export function Pagination({ page, size, total, onPage, onSize, label }: PaginationProps) {
   const t = useT();
   const pages = Math.max(1, Math.ceil(total / size));
   const [draft, setDraft] = useState(String(size));
@@ -42,7 +44,7 @@ export function Pagination({ page, size, total, onPage, onSize }: PaginationProp
   return (
     <div className={styles.bar}>
       {pages > 1 ? (
-        <nav aria-label={t('review.pages')}>
+        <nav aria-label={label ?? t('review.pages')}>
           <ul className={styles.pages}>
             {pageList(page, pages).map((n, i) =>
               n === null ? (

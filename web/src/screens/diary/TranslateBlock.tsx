@@ -6,18 +6,14 @@
  */
 import { useState } from 'react';
 import { ApiError } from '../../api/client.js';
-import { useTranslate } from '../../api/diary.js';
+import { useTranslate, type TranslateSource } from '../../api/diary.js';
 import { useSession } from '../../api/session.js';
 import { Button } from '../../components/Button.js';
 import { Notice } from '../../components/Notice.js';
 import { useI18n } from '../../i18n/index.js';
 import styles from './TranslateBlock.module.css';
 
-export function TranslateBlock({
-  source,
-}: {
-  source: { documentId: string } | { commentId: string };
-}) {
+export function TranslateBlock({ source }: { source: TranslateSource }) {
   const { t, tError, lang } = useI18n();
   const { data: session } = useSession();
   const available = session?.status === 'ready' && session.features.translation;
