@@ -224,18 +224,11 @@ export const vi: Messages = {
   'editor.history': 'Lịch sử',
   'editor.submitted': 'Đã gửi. Người hướng dẫn giờ đã đọc được bài này.',
   'editor.updated': 'Đã đăng thay đổi. Người hướng dẫn giờ thấy bản mới.',
-  // Leader-aware notices and pinning (D36, 2026-11-16): drafted, for the reviewer.
+  // Leader-aware notices (D36, 2026-11-16): drafted, for the reviewer.
   'editor.submittedLeader':
     'Đã gửi. Những người hướng dẫn khác giờ đã đọc được bài này; chia sẻ với cả lớp thì cả lớp cũng đọc được.',
   'editor.updatedLeader': 'Đã đăng thay đổi. Những người hướng dẫn khác giờ thấy bản mới.',
   'editor.updatedShared': 'Đã đăng thay đổi. Người hướng dẫn và các bạn cùng lớp giờ thấy bản mới.',
-  'pin.label': 'Ghim lên đầu trang Lớp',
-  'pin.hint':
-    'Bài được ghim sẽ luôn ở đầu trang Lớp cho đến khi bạn bỏ ghim. Ngừng chia sẻ cũng sẽ bỏ ghim.',
-  'pin.notShared': 'Hãy chia sẻ bài trước rồi mới ghim được.',
-  'pin.pinned': 'Đã ghim. Cả lớp sẽ thấy bài này ở đầu trang Lớp.',
-  'pin.unpinned': 'Đã bỏ ghim.',
-  'pin.limit': 'Bạn chỉ ghim được tối đa {max} bài cùng lúc. Hãy bỏ ghim một bài trước.',
 
   // Voice notes (D35, 2026-11-15): drafted, for the reviewer.
   'voice.heading': 'Ghi âm',
@@ -313,7 +306,6 @@ export const vi: Messages = {
   'open.everyone': 'tất cả',
   'open.authors': 'Tác giả',
   'open.clear': 'Bỏ lọc',
-  'open.pinned': 'Đã ghim',
 
   // For review (added 2026-11-14 with the 課堂 screens).
   'nav.class': 'Lớp',

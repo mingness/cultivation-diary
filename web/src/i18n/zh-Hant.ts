@@ -210,12 +210,6 @@ export const zhHant = {
   'editor.submittedLeader': '已送出，其他導師現在可以閱讀。開放給同班後，學員也能閱讀。',
   'editor.updatedLeader': '已發佈修改，其他導師現在看到的是新的版本。',
   'editor.updatedShared': '已發佈修改，導師和同班學員現在看到的是新的版本。',
-  'pin.label': '置頂於班級頁',
-  'pin.hint': '置頂的筆記會一直顯示在班級頁的最上方，直到你取消置頂。取消開放也會取消置頂。',
-  'pin.notShared': '開放後才能置頂。',
-  'pin.pinned': '已置頂，同班學員會在班級頁的最上方看到這篇筆記。',
-  'pin.unpinned': '已取消置頂。',
-  'pin.limit': '最多只能同時置頂 {max} 篇筆記，請先取消其中一篇的置頂。',
 
   'voice.heading': '錄音',
   'voice.record': '錄音',
@@ -285,7 +279,6 @@ export const zhHant = {
   'open.everyone': '全部',
   'open.authors': '作者',
   'open.clear': '清除篩選',
-  'open.pinned': '置頂',
 
   'nav.class': '班級',
   'nav.unread': '{n} 則未讀',

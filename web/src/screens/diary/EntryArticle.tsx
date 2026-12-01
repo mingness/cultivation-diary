@@ -40,7 +40,6 @@ import { VoiceNoteList } from './AudioPlayer.js';
 import { AudienceChips, CommentChip } from './chips.js';
 import { AudienceControl } from './AudienceControl.js';
 import { CommentList } from './CommentList.js';
-import { PinToggle } from './PinToggle.js';
 import { RichContent } from './RichContent.js';
 import { TranslateBlock } from './TranslateBlock.js';
 import styles from './EntryArticle.module.css';
@@ -229,13 +228,6 @@ export function EntryArticle({
           hasComments={ownView.comments.length > 0}
           canSend
           send={sendDraft}
-        />
-      )}
-      {ownView && (isAdmin || ownView.pinned) && (
-        <PinToggle
-          documentId={ownView.id}
-          pinned={ownView.pinned}
-          shared={ownView.access !== 'private'}
         />
       )}
       <CommentList comments={comments} />

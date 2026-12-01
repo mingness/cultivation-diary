@@ -124,7 +124,7 @@ course leader reads → writes comment draft (invisible) → submits comment (vi
   as 只有我 and may stay so for good: the practice matters most. Choosing 導師 sends the entry (the old 提交)
   after a confirmation; leaders then read and comment. Choosing the class also shares it (§5.3). Going back
   to 只有我 is allowed until someone else has sent a comment; once there is a comment it is a conversation.
-  Going back unshares and unpins; what was sent becomes the author's draft again.
+  Going back unshares; what was sent becomes the author's draft again.
 - Bottom buttons:
   - Before the entry is sent: **儲存 | 历史版本**. Saving is all there is, since only the author sees it.
   - Once sent: **先儲存 | 發佈修改 | 历史版本**. 先儲存 keeps changes for later; readers keep seeing the last
@@ -155,9 +155,6 @@ Any COURSE_LEADER stops sharing (with a confirm dialog)   → leaders only; the 
 - **Later, with several classes:** authors choose between their own class and everyone. The data already
   holds an `Everyone` level; it is not offered yet.
 - The server enforces these rules.
-- **Pinning (D36, 2026-11-16):** a course leader may pin up to 3 of their own shared entries to the top of
-  Open diaries, where they show above every month until the leader unpins them. Stopping sharing also
-  unpins. Students can't pin.
 
 ### 5.4 Comment visibility
 - A course leader's 暂存 comment → invisible to the user and to other leaders.

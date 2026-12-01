@@ -153,7 +153,7 @@ describe('a shared entry', () => {
 });
 
 describe('running the class', () => {
-  it('a TA may set what is recited and pin their own shared entry, as leaders may', async () => {
+  it('a TA may set what is recited, as leaders may', async () => {
     const ta = await person('TA');
     const recite = await call(ta, 'PUT', '/api/count/recitation', {
       recitation: 'amitabha',
@@ -161,11 +161,5 @@ describe('running the class', () => {
       restart: true,
     });
     expect(recite.statusCode).toBe(200);
-
-    const id = await sent(ta, 'a notice');
-    await share(ta, id);
-    expect((await call(ta, 'PUT', `/api/documents/${id}/pin`, { pinned: true })).statusCode).toBe(
-      200,
-    );
   });
 });

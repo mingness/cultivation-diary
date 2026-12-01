@@ -73,7 +73,6 @@ describe('taking an entry back (D37)', () => {
     expect(res.json()).toMatchObject({
       state: 'draft',
       access: 'private',
-      pinned: false,
       submitted: null,
       draft: { title: 'newer title', body: '<p>newer text</p>' },
     });

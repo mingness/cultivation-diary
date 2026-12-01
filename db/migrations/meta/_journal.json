@@ -120,6 +120,13 @@
       "when": 1796167647908,
       "tag": "0016_announcements",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796168755095,
+      "tag": "0017_drop_entry_pins",
+      "breakpoints": true
     }
   ]
 }

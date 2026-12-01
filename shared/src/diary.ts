@@ -62,8 +62,6 @@ export const OwnDocument = z.object({
    * next 更新 with a change.
    */
   unsharedByLeader: z.boolean(),
-  /** Pinned to the top of 開放日記 (D36): only a leader's own shared entry. */
-  pinned: z.boolean(),
   /** What leaders currently see; null until the first 提交. */
   submitted: z.object({ title: z.string(), body: z.string(), at: z.iso.datetime() }).nullable(),
   /** The owner's working copy, if it differs from what was submitted; null when there's nothing pending. */
@@ -179,13 +177,6 @@ export const AccessChangeRequest = z.discriminatedUnion('action', [
 ]);
 export const AccessChangeResponse = z.object({ access: Access });
 
-/**
- * `PUT /api/documents/:id/pin` (D36): a leader pins their own shared entry to the top of 開放日記, or unpins it.
- * Unsharing an entry unpins it.
- */
-export const PinRequest = z.object({ pinned: z.boolean() });
-export const PinResponse = z.object({ pinned: z.boolean() });
-
 /** `YYYY-MM`, a Beijing calendar month. */
 export const Month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
@@ -202,17 +193,11 @@ export const OpenDocumentRow = z.object({
   author: EntryAuthor,
   /** Submitted comments (spec §6.1's comment mark). */
   commentCount: z.number().int(),
-  /** Pinned by its author, a leader (D36). */
-  pinned: z.boolean(),
 });
 
-/**
- * Entries shared with the reader: the month's, newest first, and every pinned entry whatever its month
- * (D36), most recently pinned first. A pinned entry of this month is in both lists.
- */
+/** Entries shared with the reader in one month, newest first. */
 export const OpenDocumentList = z.object({
   documents: z.array(OpenDocumentRow),
-  pinned: z.array(OpenDocumentRow),
 });
 
 export const MyDocumentList = z.object({

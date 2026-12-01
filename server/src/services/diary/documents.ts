@@ -102,7 +102,6 @@ export function toOwnDocument(
     state: stateOf(row, pendingAudio),
     access: row.access,
     unsharedByLeader: row.unsharedByLeaderAt !== null,
-    pinned: row.pinnedAt !== null,
     submitted,
     draft,
     createdAt: row.createdAt.toISOString(),
@@ -290,7 +289,7 @@ export async function submitDocument(
  * Takes a sent entry back to "only me" (D37): leaders and the class stop seeing it, and what was sent becomes
  * the owner's draft again (a pending draft, if there is one, wins, so no writing is lost). Refused with 409
  * has_comments once someone else has sent a comment: it is a conversation then. A leader's unsent comment
- * doesn't count; it stays with them, hidden, and returns if the entry is sent again. Sharing and a pin go;
+ * doesn't count; it stays with them, hidden, and returns if the entry is sent again. Sharing goes;
  * voice notes become pending additions again, and those waiting to be removed are removed. History versions
  * stay with the entry. The entry row is locked, as comment writes lock it, so a comment can't slip in.
  */
@@ -356,7 +355,6 @@ export async function withdrawDocument(
         access: 'private',
         accessDecidedBy: ownerId,
         accessDecidedAt: now,
-        pinnedAt: null,
         updatedAt: now,
       })
       .where(eq(documents.id, id))

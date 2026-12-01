@@ -73,15 +73,6 @@ export const TRANSLATE_LIMITS = {
 } as const;
 
 /**
- * Pinned entries in 開放日記 (D36). A leader pins their own shared entries to the top of every month; the cap
- * keeps the top of the page from pushing the class's entries out of sight. Leaders unpin by hand.
- */
-export const PIN_LIMITS = {
-  /** Entries one leader may have pinned at once. */
-  perLeader: 3,
-} as const;
-
-/**
  * Announcements (spec §6.7, D32). Bodies have the entry limits (`ENTRY_LIMITS`): 2 photos, and 5,000 characters
  * when published. Replies are plain text; their length is what keeps the leaders' reading load bounded, since
  * leaders read every reply.
@@ -105,7 +96,7 @@ export function visibleCharCount(text: string): number {
   return [...text.replace(/\s+/gu, '')].length;
 }
 
-export type LimitName = DailyLimitKind | 'images' | 'chars' | 'audioNotes' | 'count' | 'pins';
+export type LimitName = DailyLimitKind | 'images' | 'chars' | 'audioNotes' | 'count';
 
 /**
  * The caps that flag the account when reached: volume caps, which honest users don't meet. The per-entry
