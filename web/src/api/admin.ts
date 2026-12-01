@@ -7,6 +7,7 @@ import type { z } from 'zod';
 import type {
   ActivityList,
   ActivitySummary,
+  AdminAnnouncementList,
   AdminDocumentList,
   AdminUser,
   AdminUserList,
@@ -20,6 +21,7 @@ import { api } from './client.js';
 
 export type { AdminUser } from '@diary/shared';
 export type AdminDocument = z.infer<typeof AdminDocumentList>['documents'][number];
+export type AdminAnnouncement = z.infer<typeof AdminAnnouncementList>['announcements'][number];
 export type Alert = z.infer<typeof AlertList>['alerts'][number];
 export type ActivityEvent = z.infer<typeof ActivityList>['events'][number];
 export type SummaryRow = z.infer<typeof ActivitySummary>['rows'][number];
@@ -165,3 +167,18 @@ export function useAdminDocuments(params: {
 
 export const useDeleteDocument = () =>
   useAdminWrite((id: string) => api('DELETE', `/api/admin/documents/${id}`));
+
+/** Announcements' metadata (spec §6.5.2): title, author, state, times and reply counts; never the text. */
+export function useAdminAnnouncements(params: { page: number; size: number }) {
+  return useQuery({
+    queryKey: ['admin', 'announcements', params],
+    queryFn: () =>
+      api<z.infer<typeof AdminAnnouncementList>>(
+        'GET',
+        `/api/admin/announcements?${query({ ...params })}`,
+      ),
+  });
+}
+
+export const useDeleteAnnouncementAsAdmin = () =>
+  useAdminWrite((id: string) => api('DELETE', `/api/admin/announcements/${id}`));

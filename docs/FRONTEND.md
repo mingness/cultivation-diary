@@ -69,10 +69,13 @@ just hue.
 
 | Role | Phone (< 768 px): bottom tab bar | Desktop (≥ 1024 px): top bar |
 |---|---|---|
-| NORMAL_USER | 筆記 · 班級 · 持誦 · 我的 | same four, as top links |
-| COURSE_LEADER, TA | 批閱 · 筆記 · 班級 · 持誦 · 我的 | 批閱 · 我的筆記 · 班級 · 持誦 · 我的 (a TA's 批閱 lists shared entries and their own only, D41) |
+| NORMAL_USER | 筆記 · 班級 (badge) · 持誦 · 我的 | same four, as top links |
+| COURSE_LEADER, TA | 批閱 · 筆記 · 班級 (badge) · 持誦 · 我的 | 批閱 · 我的筆記 · 班級 (badge) · 持誦 · 我的 (a TA's 批閱 lists shared entries and their own only, D41) |
 | SYS_ADMIN | 注意 (badge) · 用戶 (badge) · 筆記 · 持誦 · 我的 | 注意 (badge) · 用戶 (badge) · 筆記管理 · 持誦 · 我的 (報數管理 is a link on 持誦; admins take part too) |
 
+
+- **班級 holds announcements too (D32, merged 2026-12-01):** one tab for the class's announcements and
+  shared entries (§4.9), formerly planned as a separate 課堂 tab. Its badge counts unread announcements only.
 - **Names (D38, 2026-11-16):** the screens were 我的日記 and 開放日記; they are now **我的筆記** ("My notes")
   and **班級** ("Class"), and one piece of writing is **一篇筆記** ("an entry"), since leaders' notices are
   written there too. The product keeps its name, 修行日記. These docs and the code still say 我的日記 / 開放日記
@@ -171,7 +174,7 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
   shown to a former leader only while something is still pinned).
 - **Owner actions:** 編輯 (opens 4.3), and 誰可以閱讀 (as in 4.3; from here, sending sends what was last
   saved). Chips: 只有我, or 給導師 / 給導師和同班, plus 有未發佈的修改 while saved changes wait.
-- **開放日記 (revised 2026-10-15):** just for reading. One month as a continuous feed of whole entries
+- **開放日記 (revised 2026-10-15; part of 班級 with announcements, §4.9):** just for reading. One month as a continuous feed of whole entries
   (title, date, author, text, translate, comments, a leader's own included), with no chips, counts, editing
   or sharing controls, the reader's own shared entries included. Filters: a day on the calendar and/or an
   author (those with shared entries that month), kept in the address; beside the feed on wide screens, folded
@@ -273,11 +276,49 @@ and **my comment**. A shared entry shows its 已開放 chip with a small 取消�
   anything else happens) or typed. An existing account has **帳戶安全** (設定密碼, 移除驗證器, 登出所有裝置,
   鎖定帳戶) and **刪除帳戶**; the actions on your own account that the server refuses aren't offered.
 - **日記管理:** search by username and/or date; the table shows title, date, author and state; delete with
-  confirm. Metadata only.
+  confirm. Metadata only. A second table, 公告, lists announcements (title, author, state, published, replies)
+  with delete (confirm), for a departed leader's or a mistaken post; never bodies or replies.
 - **報數管理** (a link on 報數): a banner when the latest 02:00 run is missing or failed (its time in Beijing
   time), the recent runs, 立即執行; all users with an auto-submit switch per row, totals, and deleting a user's
   entries (all, or a count-date range; confirm).
 - **API:** as in ARCHITECTURE §7.3. User rows need `role, status, totpEnabled, storageBytes, createdAt`.
+
+### 4.9 班級 (Class): announcements and shared diaries (D32, D33; added 2026-11-13, merged with D38's 班級 2026-12-01)
+
+The 開放日記 feed (§4.4) grows into the class page: the leaders' announcements (公告) and the entries members
+have shared, in one month feed.
+
+- **Filters:** a type filter 全部 · 公告 · 開放日記 (a `SegmentedControl`) beside the existing day and author
+  filters, all kept in the address. The calendar shows under every type (revised 2026-11-14): a dot in the 公告
+  chip's colour on days with announcements (by Beijing publish day), the blue dot on days with shared entries,
+  side by side, and under 全部 a legend naming them. The day narrows announcements and shared entries alike;
+  the author narrows shared entries only. Pinned announcements stay above the feed whatever the day, so they
+  get no dot.
+- **Pinned** announcements sit above the feed in every month, newest first, marked 置頂.
+- **The feed** mixes announcements (by publish time) and shared entries (by diary date), newest first, each in
+  full as it comes near the screen (so opening counts as reading, as in 批閱).
+- **Announcement card:** a 公告 chip, title, the leader's name ("前導師" for a deleted account), the publish
+  time and, once edited, "已編輯 10:42"; the body in the serif face; a play button when recorded (🔊 on the
+  card's chip row, as an icon with text); translate; the reply count; then the replies. Leaders also see
+  "已讀 14/20" (how many of the class have opened it, never who).
+- **Replies:** each shows the author's name, time (and 已編輯), the text and a small translate button. Replies
+  from others since the reader last opened the announcement are marked 新. Below them, a plain text box
+  (1,000 characters; a counter from 800) and 回覆. Authors get 編輯 and 刪除 on their own replies; leaders get
+  刪除 on any (confirm).
+- **Leaders write** with 發布公告 at the top of the feed, opening the announcement editor: the diary editor
+  (same toolbar, limits and counters), a title (needed to publish), 置頂 checkbox, and a bottom bar with 暫存
+  (secondary) and 發布 (primary; reads **更新** once published). Drafts appear only to their author, in a
+  "草稿" group above the feed. On a published one the author gets 編輯; any leader gets 刪除 (confirm).
+  Recording (D33, ARCHITECTURE §8.13) adds 錄音 to this editor in a later slice.
+- **Unread badge** on the 班級 tab: announcements never opened, or with replies from others since. It is
+  refetched every minute while the app is visible.
+- **Empty month:** "這個月沒有公告或開放日記".
+- **API:** `GET announcements?month=` → `{pinned, announcements, drafts}`, each `id, title, state,
+  authorName, mine, publishedAt, editedAt, pinned, replyCount, unread` (+ `seenBy {read, of}` for leaders);
+  `GET announcements/unread` → `{count}`; `GET announcements/:id` (marks read) → the same plus `body` and
+  `replies {id, authorName, mine, body, createdAt, editedAt, isNew}`; `POST announcements`, `PUT :id`
+  `{title, body, state, pinned}`, `DELETE :id`; `POST :id/replies`, `PUT/DELETE announcement-replies/:id`;
+  `POST translate {announcementId|replyId, target}`; and the shared entries as in §4.4.
 
 ## 5. Components
 
@@ -286,7 +327,7 @@ and **my comment**. A shared entry shows its 已開放 chip with a small 取消�
 "錯誤代碼：abc123" on failures), `TranslateBlock`, `CommentCard`, `CommentEditor`, `SegmentedControl`,
 `CheckboxRow`, `CountInput`, `StatTile`, `ProgressBar`, `DataTable` (scrolls sideways in its own box),
 `ConfirmDialog`, `Sheet` (bottom sheet on phone, side panel on desktop), `InstallHelp`, `EmptyState`,
-`ErrorState`.
+`ErrorState`, `AnnouncementCard`, `ReplyThread`.
 
 Every component is built and checked in both themes and at 16 and 22 px. Each one gets a Playwright visual
 snapshot at 360 px and 1280 px.
@@ -314,6 +355,7 @@ snapshot at 360 px and 1280 px.
 - Every string lives in `web/src/i18n/{zh-Hant,en,vi}.ts` (alert emails, written by the server, use
   `server/src/i18n/`; ARCHITECTURE §8.10). Dates use `Intl.DateTimeFormat` with the active locale
   (10月14日 週三 / Wed 14 Oct / Thứ 4, 14 thg 10).
+- 班級 is "Class" / *Lớp* (D38); 公告 is "Announcement" / *Thông báo*; 回覆 is "Reply" / *Trả lời*.
 - Vietnamese (draft, for review): 修行日記 Nhật ký tu tập; 大悲咒 Chú Đại Bi, a recitation one *biến*; 批注
   *lời phê*; course leader *người hướng dẫn*; student *học viên*; 我的筆記 *Ghi chép của tôi*; 班級 *Lớp*; an entry *bài*; 批閱 *Duyệt bài*.
 

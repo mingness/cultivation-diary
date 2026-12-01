@@ -160,11 +160,13 @@ export function usePin(id: string) {
     },
   });
 }
+/** What can be translated: an entry, a comment, an announcement or a reply (spec §8). */
+export type TranslateSource =
+  { documentId: string } | { commentId: string } | { announcementId: string } | { replyId: string };
 
 export function useTranslate() {
   return useMutation({
-    mutationFn: (
-      body: ({ documentId: string } | { commentId: string }) & { target: TranslateTarget },
-    ) => api<z.infer<typeof TranslateResponse>>('POST', '/api/translate', body),
+    mutationFn: (body: TranslateSource & { target: TranslateTarget }) =>
+      api<z.infer<typeof TranslateResponse>>('POST', '/api/translate', body),
   });
 }

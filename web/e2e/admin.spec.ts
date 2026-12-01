@@ -159,6 +159,40 @@ test('an entry is found by its author and deleted, without its content ever show
   expect((await userPage.request.get(`/api/documents/${id}`)).status()).toBe(404);
 });
 
+// One project: leaders are shared, and each may publish only 10 announcements a day.
+test.describe('one project only (announcements count against the leader’s daily cap)', () => {
+  test.skip(({ lang, viewport }) => lang !== 'zh-Hant' || (viewport?.width ?? 0) < 1024);
+
+  test('an announcement is listed by its metadata and deleted, its text never shown', async ({
+    adminPage: page,
+    leaderPage,
+    t,
+  }) => {
+    const title = `AdminNotice ${Date.now().toString(36)}`;
+    const secret = 'Only the class should read this announcement.';
+    const created = await leaderPage.request.post('/api/announcements', {
+      headers: { 'x-csrf-token': await csrf(leaderPage) },
+      data: { title, body: `<p>${secret}</p>`, state: 'published' },
+    });
+    const { id } = (await created.json()) as { id: string };
+
+    await page.goto('/admin/documents');
+    const table = page.getByRole('table', { name: t('docs.announcements') });
+    const row = table.getByRole('row').filter({ hasText: title });
+    await expect(row).toBeVisible();
+    await expect(row.getByText(t('docs.statePublished'))).toBeVisible();
+    await expect(page.getByText(secret)).toHaveCount(0);
+
+    await row.getByRole('button', { name: t('users.delete') }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: t('users.delete') })
+      .click();
+    await expect(page.getByText(t('announcement.deleted'))).toBeVisible();
+    expect((await leaderPage.request.get(`/api/announcements/${id}`)).status()).toBe(404);
+  });
+});
+
 test('注意 lists flags to handle, and handling one moves it to 已處理', async ({
   adminPage: page,
   t,

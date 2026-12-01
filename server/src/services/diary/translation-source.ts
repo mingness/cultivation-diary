@@ -1,5 +1,5 @@
 /**
- * The text to translate for an entry or a comment (spec §8: "only translates text the requesting user is
+ * The text to translate for an entry, a comment, an announcement or a reply (spec §8: "only translates text the requesting user is
  * allowed to read"). Access follows reading exactly (docs/ARCHITECTURE.md §7.1), but without reading's side
  * effects: nothing is marked seen and nothing is audited.
  */
@@ -10,6 +10,7 @@ import { documentView, type Actor } from '../../domain/authz/policy.js';
 import { openText } from '../../domain/crypto/aead.js';
 import { fieldAad } from '../../domain/crypto/contexts.js';
 import { toPlainText } from '../../domain/diary/sanitize.js';
+import { openBody, readableAnnouncement } from './announcements/announcements.js';
 import { notFound } from './documents.js';
 import { documentKey } from './keys.js';
 
@@ -63,3 +64,11 @@ export async function commentText(ctx: AppContext, actor: Actor, id: string): Pr
     ),
   );
 }
+
+/** An announcement the actor may read: published, or their own draft. */
+export async function announcementText(ctx: AppContext, actor: Actor, id: string): Promise<string> {
+  const { row, dek } = await readableAnnouncement(ctx, actor, id);
+  return toPlainText(openBody(dek, row));
+}
+
+export { replyText } from './announcements/replies.js';

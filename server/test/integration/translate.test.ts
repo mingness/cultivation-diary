@@ -112,6 +112,23 @@ describe('what each reader gets translated (spec §8)', () => {
     expect(await sent(other, { commentId: idOf('draft') })).toBe('還在想');
   });
 
+  it('announcements and replies: published ones for the class; a draft only for its author', async () => {
+    const other = await person('COURSE_LEADER');
+    const post = (state: string, body: string) =>
+      call(leader, 'POST', '/api/announcements', { title: 'a', body, state });
+    const published = (await post('published', '<p>週六<b>共修</b></p>')).json().id as string;
+    const draft = (await post('draft', '<p>未發布</p>')).json().id as string;
+    const reply = await call(owner, 'POST', `/api/announcements/${published}/replies`, {
+      body: '收到',
+    });
+
+    expect(await sent(owner, { announcementId: published })).toBe('週六共修');
+    expect(await sent(other, { replyId: reply.json().id })).toBe('收到');
+    expect(await sent(leader, { announcementId: draft })).toBe('未發布');
+    expect(await sent(owner, { announcementId: draft })).toBe('HTTP 404');
+    expect(await sent(other, { announcementId: draft })).toBe('HTTP 404');
+  });
+
   it('never sends images or markup, and sends nothing for an empty entry', async () => {
     const png = `<img src="data:image/png;base64,${Buffer.alloc(30, 1).toString('base64')}">`;
     const res = await call(owner, 'POST', '/api/documents', {

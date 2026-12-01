@@ -6,6 +6,7 @@
 import type { ReactNode } from 'react';
 import { NavLink, useMatches } from 'react-router';
 import { useAlertStatus, useWaitingResets } from '../api/admin.js';
+import { useUnreadAnnouncements } from '../api/announcements.js';
 import type { Role } from '@diary/shared';
 import { useI18n, type MessageKey } from '../i18n/index.js';
 import { Icon, type IconName } from './Icon.js';
@@ -21,13 +22,18 @@ interface NavItem {
   icon: IconName;
   /** Only in the desktop top bar; phones keep to four or five tabs. */
   desktopOnly?: boolean;
-  /** What the badge counts: open flags or waiting resets (SYS_ADMINs). */
-  badge?: 'alerts' | 'resets';
+  /** What the badge counts: open flags or waiting resets (SYS_ADMINs), or unread announcements. */
+  badge?: 'alerts' | 'resets' | 'announcements';
 }
 
 // Destinations appear here as their screens are built (docs/ARCHITECTURE.md §11, Phase B).
 const DIARY: NavItem = { to: '/diary', label: 'nav.diary', icon: 'book' };
-const OPEN: NavItem = { to: '/open', label: 'nav.open', icon: 'bookOpen' };
+const CLASS: NavItem = {
+  to: '/class',
+  label: 'nav.class',
+  icon: 'bookOpen',
+  badge: 'announcements',
+};
 const COUNT: NavItem = { to: '/count', label: 'nav.count', icon: 'count' };
 const ME: NavItem = { to: '/me', label: 'nav.me', icon: 'user' };
 
@@ -35,13 +41,13 @@ const ME: NavItem = { to: '/me', label: 'nav.me', icon: 'user' };
 const CLASS_ADMIN_NAV: readonly NavItem[] = [
   { to: '/review', label: 'nav.review', icon: 'review' },
   { ...DIARY, wideLabel: 'nav.myDiary' },
-  OPEN,
+  CLASS,
   COUNT,
   ME,
 ];
 
 const NAV: Record<Role, readonly NavItem[]> = {
-  NORMAL_USER: [DIARY, OPEN, COUNT, ME],
+  NORMAL_USER: [DIARY, CLASS, COUNT, ME],
   TA: CLASS_ADMIN_NAV,
   COURSE_LEADER: CLASS_ADMIN_NAV,
   SYS_ADMIN: [
@@ -69,12 +75,15 @@ function Badge({ kind }: { kind: NonNullable<NavItem['badge']> }) {
   const { t } = useI18n();
   const alerts = useAlertStatus(kind === 'alerts').data?.openCount;
   const resets = useWaitingResets(kind === 'resets').data;
-  const count = { alerts, resets }[kind] ?? 0;
+  const announcements = useUnreadAnnouncements(kind === 'announcements').data;
+  const count = { alerts, resets, announcements }[kind] ?? 0;
   if (count === 0) return null;
   return (
     <span className={styles.badge}>
       <span aria-hidden="true">{count}</span>
-      <span className="visually-hidden">{t('nav.waiting', { n: count })}</span>
+      <span className="visually-hidden">
+        {t(kind === 'announcements' ? 'nav.unread' : 'nav.waiting', { n: count })}
+      </span>
     </span>
   );
 }

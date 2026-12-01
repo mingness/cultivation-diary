@@ -194,4 +194,24 @@ describe('seed entries (spec §11)', () => {
     // Titles are plaintext by design (spec §3); bodies never are. 計數器 appears only in a seeded body.
     expect(dump[0]!.text).not.toContain('計數器');
   });
+
+  it('include announcements from both leaders, one pinned and one draft, with replies (spec §11)', async () => {
+    // Seeding again replaces them: none is left behind as a former leader's.
+    await seed(t.ctx, { reset: true });
+    const { rows } = await t.testDb.database.pool.query<{
+      authors: number;
+      orphans: number;
+      pinned: number;
+      drafts: number;
+      replies: number;
+    }>(`
+      SELECT count(DISTINCT author_id)::int AS authors,
+             count(*) FILTER (WHERE author_id IS NULL)::int AS orphans,
+             count(*) FILTER (WHERE pinned)::int AS pinned,
+             count(*) FILTER (WHERE state = 'draft')::int AS drafts,
+             (SELECT count(*)::int FROM announcement_replies) AS replies
+        FROM announcements`);
+    expect(rows[0]).toMatchObject({ authors: 2, orphans: 0, pinned: 1, drafts: 1 });
+    expect(rows[0]!.replies).toBeGreaterThanOrEqual(2);
+  });
 });

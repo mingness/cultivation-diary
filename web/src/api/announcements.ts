@@ -1,0 +1,143 @@
+/**
+ * Course announcements (spec §6.7, FRONTEND.md §4.9): the month's list, the 課堂 badge, one announcement with
+ * its replies, and the writes. Writes refresh the lists and the badge, so every screen agrees afterwards.
+ */
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import type { z } from 'zod';
+import type {
+  AnnouncementList,
+  AnnouncementState,
+  AnnouncementView,
+  Reply,
+  UnreadAnnouncements,
+} from '@diary/shared';
+import { api } from './client.js';
+
+export type { AnnouncementSummary, AnnouncementView, Reply } from '@diary/shared';
+export type AnnouncementListData = z.infer<typeof AnnouncementList>;
+
+/** How often the 課堂 badge checks for new announcements and replies while the app is visible. */
+export const UNREAD_POLL_MS = 60_000;
+
+export const announcementKeys = {
+  all: ['announcements'] as const,
+  list: (month: string) => ['announcements', 'list', month] as const,
+  unread: ['announcements', 'unread'] as const,
+  one: (id: string) => ['announcements', 'one', id] as const,
+};
+
+export function useAnnouncements(month: string, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: announcementKeys.list(month),
+    queryFn: () => api<AnnouncementListData>('GET', `/api/announcements?month=${month}`),
+  });
+}
+
+export function useUnreadAnnouncements(enabled: boolean) {
+  return useQuery({
+    enabled,
+    queryKey: announcementKeys.unread,
+    queryFn: async () =>
+      (await api<z.infer<typeof UnreadAnnouncements>>('GET', '/api/announcements/unread')).count,
+    refetchInterval: UNREAD_POLL_MS,
+  });
+}
+
+/** One announcement; fetching it records that the caller read it, so the badge is refreshed after. */
+export function useAnnouncement(id: string | null) {
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: announcementKeys.one(id ?? 'none'),
+    queryFn: async () => {
+      const view = await api<AnnouncementView>('GET', `/api/announcements/${id}`);
+      void queryClient.invalidateQueries({ queryKey: announcementKeys.unread });
+      return view;
+    },
+    enabled: id !== null,
+  });
+}
+
+export interface AnnouncementContent {
+  title: string;
+  body: string;
+  state: AnnouncementState;
+  pinned: boolean;
+}
+
+/** After a write: the lists (drafts, pins, counts) and the badge may all have changed. */
+function refreshLists(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: ['announcements', 'list'] });
+  void queryClient.invalidateQueries({ queryKey: announcementKeys.unread });
+}
+
+export function storeAnnouncement(queryClient: QueryClient, view: AnnouncementView): void {
+  queryClient.setQueryData(announcementKeys.one(view.id), view);
+  refreshLists(queryClient);
+}
+
+export const saveAnnouncement = {
+  create: (content: AnnouncementContent) =>
+    api<AnnouncementView>('POST', '/api/announcements', content),
+  update: (id: string, content: AnnouncementContent) =>
+    api<AnnouncementView>('PUT', `/api/announcements/${id}`, content),
+};
+
+export function useDeleteAnnouncement() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<{ ok: true }>('DELETE', `/api/announcements/${id}`),
+    onSuccess: (_, id) => {
+      queryClient.removeQueries({ queryKey: announcementKeys.one(id) });
+      refreshLists(queryClient);
+    },
+  });
+}
+
+/** Folds a changed reply list into the cached announcement, and refreshes the counts in the lists. */
+function useReplyWrite<TVars>(
+  announcementId: string,
+  fn: (vars: TVars) => Promise<Reply | null>,
+  apply: (replies: Reply[], result: Reply | null, vars: TVars) => Reply[],
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (result, vars) => {
+      queryClient.setQueryData<AnnouncementView>(announcementKeys.one(announcementId), (old) => {
+        if (!old) return old;
+        const replies = apply(old.replies, result, vars);
+        return { ...old, replies, replyCount: replies.length };
+      });
+      void queryClient.invalidateQueries({ queryKey: ['announcements', 'list'] });
+    },
+  });
+}
+
+export function usePostReply(announcementId: string) {
+  return useReplyWrite(
+    announcementId,
+    (body: string) => api<Reply>('POST', `/api/announcements/${announcementId}/replies`, { body }),
+    (replies, reply) => (reply ? [...replies, reply] : replies),
+  );
+}
+
+export function useEditReply(announcementId: string) {
+  return useReplyWrite(
+    announcementId,
+    ({ id, body }: { id: string; body: string }) =>
+      api<Reply>('PUT', `/api/announcement-replies/${id}`, { body }),
+    (replies, reply) => replies.map((r) => (reply && r.id === reply.id ? reply : r)),
+  );
+}
+
+export function useDeleteReply(announcementId: string) {
+  return useReplyWrite(
+    announcementId,
+    async (id: string) => {
+      await api<{ ok: true }>('DELETE', `/api/announcement-replies/${id}`);
+      return null;
+    },
+    (replies, _, id) => replies.filter((r) => r.id !== id),
+  );
+}

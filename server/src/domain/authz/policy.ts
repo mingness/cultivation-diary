@@ -45,6 +45,12 @@ export const Capability = {
   SetRecitation: 'count.recitation',
   /** Translate text the actor is already allowed to read. */
   Translate: 'translate',
+  /** Read the class's announcements and reply to them (課堂, D32). */
+  ReadAnnouncements: 'announcements.read',
+  /** Write, publish, pin and delete announcements, and delete any reply (moderation). */
+  PostAnnouncements: 'announcements.post',
+  /** Announcement metadata only: title, author, state, times. Never bodies or replies. */
+  ManageAnnouncements: 'admin.announcements',
 } as const;
 export type Capability = (typeof Capability)[keyof typeof Capability];
 
@@ -56,13 +62,21 @@ const CLASS_ADMIN: ReadonlySet<Capability> = new Set([
   C.WriteDiary,
   C.ReadOpenDiaries,
   C.LeaderReview,
+  C.ReadAnnouncements,
+  C.PostAnnouncements,
   C.Count,
   C.SetRecitation,
   C.Translate,
 ]);
 
 const ROLE_CAPABILITIES: Readonly<Record<Role, ReadonlySet<Capability>>> = {
-  NORMAL_USER: new Set([C.WriteDiary, C.ReadOpenDiaries, C.Count, C.Translate]),
+  NORMAL_USER: new Set([
+    C.WriteDiary,
+    C.ReadOpenDiaries,
+    C.ReadAnnouncements,
+    C.Count,
+    C.Translate,
+  ]),
   TA: CLASS_ADMIN,
   COURSE_LEADER: CLASS_ADMIN,
   // SYS_ADMIN never gets anything that reads diary content: no diary, no open diaries, no translation.
@@ -70,6 +84,7 @@ const ROLE_CAPABILITIES: Readonly<Record<Role, ReadonlySet<Capability>>> = {
     C.ManageUsers,
     C.ManagePasswordResets,
     C.ManageDocuments,
+    C.ManageAnnouncements,
     C.ManageCount,
     C.ReviewActivity,
     C.Count,
@@ -173,4 +188,61 @@ export function canOnDocument(actor: Actor, action: DocumentAction, doc: Documen
     default:
       return false;
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Announcements (spec §6.7, D32)
+
+/** The facts about an announcement that permissions depend on. Never includes content. */
+export interface AnnouncementFacts {
+  /** Null once the leader's account is deleted. */
+  readonly authorId: string | null;
+  readonly published: boolean;
+}
+
+/**
+ * Whether the actor may read the announcement: its author always (a draft is visible only to them), and
+ * once it's published, every diary member. SYS_ADMIN gets metadata through the admin list only, never here.
+ */
+export function canReadAnnouncement(actor: Actor, a: AnnouncementFacts): boolean {
+  if (!hasCapability(actor, C.ReadAnnouncements)) return false;
+  return a.published || a.authorId === actor.id;
+}
+
+export const AnnouncementAction = {
+  /** Change the title, body, state or pin. The author's alone. */
+  Edit: 'edit',
+  /** Moderation: any class admin, whoever wrote it. */
+  Delete: 'delete',
+  Reply: 'reply',
+} as const;
+export type AnnouncementAction = (typeof AnnouncementAction)[keyof typeof AnnouncementAction];
+
+export function canOnAnnouncement(
+  actor: Actor,
+  action: AnnouncementAction,
+  a: AnnouncementFacts,
+): boolean {
+  const poster = hasCapability(actor, C.PostAnnouncements);
+  switch (action) {
+    case AnnouncementAction.Edit:
+      return poster && a.authorId === actor.id;
+    case AnnouncementAction.Delete:
+      return poster;
+    case AnnouncementAction.Reply:
+      return a.published && canReadAnnouncement(actor, a);
+    default:
+      return false;
+  }
+}
+
+/** Replies: their author edits or deletes them; any class admin may delete one (moderation). */
+export function canOnReply(
+  actor: Actor,
+  action: 'edit' | 'delete',
+  reply: { readonly authorId: string },
+): boolean {
+  if (!hasCapability(actor, C.ReadAnnouncements)) return false;
+  const mine = reply.authorId === actor.id;
+  return action === 'edit' ? mine : mine || hasCapability(actor, C.PostAnnouncements);
 }

@@ -15,7 +15,7 @@ Both use the same database (the compose `db` service), so seeded data shows up i
 listen on port 3000, so run only one at a time: `docker compose stop server web` before `npm run dev`.
 
 **After changing code**, rebuild the stack: `docker compose up -d --wait --build`. The server applies new
-migrations when it starts. If http://localhost:8080 still shows the old app, Docker kept the old web image:
+migrations when it starts (or run `npm run db:migrate` on its own). If http://localhost:8080 still shows the old app, Docker kept the old web image:
 `docker compose build web && docker compose up -d web`.
 
 ## Development shortcuts: CAPTCHA, authenticator, translator

@@ -5,7 +5,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Access } from '@diary/shared';
 import {
+  AnnouncementAction,
+  canOnAnnouncement,
   canOnDocument,
+  canOnReply,
+  canReadAnnouncement,
   Capability,
   documentView,
   DocumentAction,
@@ -201,6 +205,8 @@ describe('role capabilities', () => {
       C.ReadOpenDiaries,
       C.LeaderReview,
       C.Translate,
+      C.ReadAnnouncements,
+      C.PostAnnouncements,
     ]) {
       expect(hasCapability(ACTORS.sysAdmin, contentCapability)).toBe(false);
     }
@@ -218,10 +224,16 @@ describe('role capabilities', () => {
     }
   });
 
+  it('only class admins post announcements; they reach diary members only', () => {
+    expect(rolesWith(C.PostAnnouncements)).toEqual(['TA', 'COURSE_LEADER']);
+    expect(rolesWith(C.ReadAnnouncements)).toEqual(['NORMAL_USER', 'TA', 'COURSE_LEADER']);
+  });
+
   it.each([
     C.ManageUsers,
     C.ManagePasswordResets,
     C.ManageDocuments,
+    C.ManageAnnouncements,
     C.ManageCount,
     C.ReviewActivity,
   ])('only SYS_ADMIN has %s', (capability) => {
@@ -230,5 +242,65 @@ describe('role capabilities', () => {
 
   it('every role can take part in 報數', () => {
     expect(rolesWith(C.Count)).toEqual(ROLES);
+  });
+});
+
+describe('announcements (spec §6.7, D32)', () => {
+  // The announcement's author is `ownerLeader`; `owner` is a student who shares its id but not its role.
+  const AUTHOR = OWNER_ID;
+  const announcement = (published: boolean) => ({ authorId: AUTHOR, published });
+  const A = AnnouncementAction;
+  // [actor, published] → [read, edit, delete, reply]
+  const expected: Record<
+    ActorName,
+    Record<'draft' | 'published', [boolean, boolean, boolean, boolean]>
+  > = {
+    ownerLeader: { draft: [true, true, true, false], published: [true, true, true, true] },
+    otherLeader: { draft: [false, false, true, false], published: [true, false, true, true] },
+    otherUser: { draft: [false, false, false, false], published: [true, false, false, true] },
+    // A student with the author's id is still not a poster.
+    owner: { draft: [true, false, false, false], published: [true, false, false, true] },
+    // TAs post and moderate as leaders do (D41).
+    ownerTa: { draft: [true, true, true, false], published: [true, true, true, true] },
+    otherTa: { draft: [false, false, true, false], published: [true, false, true, true] },
+    sysAdmin: { draft: [false, false, false, false], published: [false, false, false, false] },
+  };
+  const cases = (Object.keys(expected) as ActorName[]).flatMap((actor) =>
+    (['draft', 'published'] as const).map((state) => [actor, state] as const),
+  );
+
+  it.each(cases)('%s on a %s announcement', (actor, state) => {
+    const facts = announcement(state === 'published');
+    const who = ACTORS[actor];
+    expect([
+      canReadAnnouncement(who, facts),
+      canOnAnnouncement(who, A.Edit, facts),
+      canOnAnnouncement(who, A.Delete, facts),
+      canOnAnnouncement(who, A.Reply, facts),
+    ]).toEqual(expected[actor][state]);
+  });
+
+  it('a former leader’s announcement (no author) can be read and moderated, never edited', () => {
+    const orphan = { authorId: null, published: true };
+    expect(canReadAnnouncement(ACTORS.otherUser, orphan)).toBe(true);
+    expect(canOnAnnouncement(ACTORS.otherLeader, A.Edit, orphan)).toBe(false);
+    expect(canOnAnnouncement(ACTORS.otherLeader, A.Delete, orphan)).toBe(true);
+  });
+
+  it('replies: the author edits and deletes; a class admin may also delete; nobody else', () => {
+    const reply = { authorId: ACTORS.otherUser.id };
+    const table: [ActorName, boolean, boolean][] = [
+      ['otherUser', true, true],
+      ['owner', false, false],
+      ['otherLeader', false, true],
+      ['otherTa', false, true],
+      ['sysAdmin', false, false],
+    ];
+    for (const [actor, edit, del] of table) {
+      expect(
+        [canOnReply(ACTORS[actor], 'edit', reply), canOnReply(ACTORS[actor], 'delete', reply)],
+        actor,
+      ).toEqual([edit, del]);
+    }
   });
 });

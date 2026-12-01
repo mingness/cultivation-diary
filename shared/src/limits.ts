@@ -20,6 +20,10 @@ export const DAILY_LIMITS = {
    * a hijacked leader account (about 60 MB a day), not what a leader may say.
    */
   audio: 40,
+  /** Announcements a leader publishes (the first 發布 only; edits don't count). D32. */
+  announce: 10,
+  /** Replies to announcements. Leaders read every one. */
+  reply: 30,
 } as const;
 export type DailyLimitKind = keyof typeof DAILY_LIMITS;
 
@@ -75,6 +79,18 @@ export const TRANSLATE_LIMITS = {
 export const PIN_LIMITS = {
   /** Entries one leader may have pinned at once. */
   perLeader: 3,
+} as const;
+
+/**
+ * Announcements (spec §6.7, D32). Bodies have the entry limits (`ENTRY_LIMITS`): 2 photos, and 5,000 characters
+ * when published. Replies are plain text; their length is what keeps the leaders' reading load bounded, since
+ * leaders read every reply.
+ */
+export const ANNOUNCEMENT_LIMITS = {
+  /** Visible characters per reply (whitespace not counted, as for entries). */
+  replyChars: 1_000,
+  /** The reply box's counter appears from this many characters (80%). */
+  replyCounterFrom: 800,
 } as const;
 
 /** History versions kept per entry (spec §5.2). */

@@ -167,10 +167,11 @@ document_audio                            -- D35; voice notes on a COURSE_LEADER
 announcements                             -- D32; the whole class (one class for now)
   id, author_id FK users SET NULL         -- a deleted leader's announcements stay, as "former leader" (like D18)
   title (plaintext, like documents.title)
-  body_ct, body_nonce                     -- sanitised like an entry; sealed with the announcement's DEK
+  body_ct, body_nonce                     -- sanitised like an entry; sealed with the announcement's DEK, AAD announcement:{id}:body
   state ENUM(draft, published), published_at NULL, edited_at NULL, pinned BOOL DEFAULT false
   kind ENUM(notice, homework) DEFAULT notice   -- D41; fixed once published
   due_on DATE NULL                        -- D41; homework only; after it, the prompt leaves Class's pinned section
+  CHECK: published_at is set iff state = published
   dek_wrapped, key_version                -- wrapped by DIARY_KEYRING (D32)
   created_at, updated_at
   INDEX (state, pinned, published_at)
@@ -183,7 +184,7 @@ announcement_audio                        -- D33; at most one recording per anno
 
 announcement_replies                      -- one visible thread per announcement (D32)
   id, announcement_id FK CASCADE, author_id FK users CASCADE   -- deleting a user deletes their replies, like their entries
-  body_ct, body_nonce                     -- plain text, sealed with the announcement's DEK, AAD reply:{id}
+  body_ct, body_nonce                     -- plain text, sealed with the announcement's DEK, AAD announcement:{id}:reply:{replyId}
   created_at, edited_at NULL
   INDEX (announcement_id, created_at)
 
@@ -363,9 +364,10 @@ bodies are ignored.
 | `GET /api/admin/attention?status=`, `/attention/status`, `POST /api/admin/attention/:id/handled`; `GET /api/admin/activity?userId=&kind=&from=&to=`, `/activity/summary?sort=` | – | ❌ | ❌ | ✅ metadata only |
 | `POST /api/admin/users/:id/sign-out-all`, `/lock` | – | ❌ | ❌ | ✅ (lock: not yourself, never the last usable SYS_ADMIN) |
 | `POST /api/translate` (`{documentId}`, `{commentId}`, `{announcementId}` or `{replyId}`, `target`) | – | readable only, rate-limited | same | ❌ |
-| `GET /api/announcements?page=` (pinned first, then newest; unread and new-reply flags), `GET /:id` (marks read) | – | published | published + own drafts; `seenBy` count | metadata only (admin list) |
+| `GET /api/announcements?month=` → `{pinned, announcements, drafts}` with `unread` flags; `GET /unread` → `{count}`; `GET /:id` (marks read) | – | published | published + own drafts; `seenBy` count | metadata only (admin list) |
 | `POST /api/announcements`, `PUT /:id` (`{title, body, state, pinned}`) | – | ❌ | ✅ own; daily limit | ❌ |
 | `DELETE /api/announcements/:id` | – | ❌ | ✅ any (moderation) | ✅ metadata only |
+| `GET /api/admin/announcements?page=&size=`, `DELETE /:id` | – | ❌ | ❌ | ✅ metadata only |
 | `PUT /api/announcements/:id/audio` (raw `audio/mpeg` body), `DELETE /:id/audio` | – | ❌ | ✅ own | ❌ |
 | `GET /api/announcements/:id/audio` | – | published | published + own drafts | ❌ |
 | `POST /api/announcements/:id/transcribe` (`{language: en \| zh}`) | – | ❌ | ✅ own, rate-limited | ❌ |
@@ -593,14 +595,18 @@ members keep 報數 here; the two tallies are separate.
 
 ### 8.12 Course announcements (D32)
 
-A leader posts to the whole class; diary members read, listen and reply in one thread everyone in the class
-can see.
+A class admin (a leader or, since D41, a TA) posts to the whole class; diary members read, listen and reply in
+one thread everyone in the class can see. Wherever this section says "leader", TAs count too.
 
 - **Writing:** the announcement editor is the diary editor (same Tiptap schema and sanitiser, so the
   allowlist stays one list) with the entry's per-entry limits: 2 photos and 5,000 visible characters. A draft
   is visible only to its author; 發布 publishes it to the class. The author may edit a published announcement
   (it shows 已編輯 with the time); any leader may delete one, and a SYS_ADMIN may delete one from the metadata
-  list (for a departed leader's or a mistaken post). A leader may pin announcements; pinned ones come first.
+  list (for a departed leader's or a mistaken post). The author may pin announcements; pinned ones come first.
+  Publishing needs a title (the body may be empty: "class cancelled tonight" is a whole announcement). A
+  published announcement can't go back to a draft (409 `invalid_transition`); it is edited or deleted. Saving
+  exactly what is stored changes nothing, so it isn't marked 已編輯. A deleted leader's drafts are deleted
+  with the account, like their draft comments (D18).
 - **Replies:** plain text (no formatting, no photos), up to 1,000 visible characters, in time order under the
   announcement, each labelled with its author's name. Everyone who can read the announcement sees every reply
   (D32). Authors edit or delete their own replies; any leader may delete a reply.
@@ -609,9 +615,13 @@ can see.
   leaders' reading load bounded, since leaders read every reply. Values in `shared/src/limits.ts` and
   `shared/src/warning-levels.ts`.
 - **Unread:** `announcement_reads.last_read_at` drives an unread badge (published announcements never opened,
-  or with replies newer than the reader's last visit) and a "new" mark on those replies. Leaders see how many
+  or with replies from others newer than the reader's last visit) and a "new" mark on those replies.
+  `GET /api/announcements/:id` of a published announcement records the read, after working out which replies
+  are new; so do replying and publishing (the author has read their own). Announcements published before a
+  member's account was created aren't unread for them (a new student isn't greeted by a badge for every old
+  notice), though replies after they joined are. Leaders see how many
   of the class have opened an announcement ("已讀 14/20"), not who: reading an announcement isn't something to
-  be checked up on (in the spirit of D14).
+  be checked up on (in the spirit of D14). "Of" is the diary members other than the author.
 - **Encryption:** bodies, replies and recordings are sealed with a per-announcement DEK wrapped by
   `DIARY_KEYRING`, so the service lives in `server/src/services/diary/announcements/` and the keyring lint rule
   stays as it is. The "no plaintext for SYS_ADMIN" test covers the new GET endpoints automatically. Titles are
@@ -619,15 +629,19 @@ can see.
 - **Activity:** `announcement_published` and `announcement_reply` events (metadata only), for the activity
   summary and the warning levels. Reading isn't recorded in the read audit; that log is for leaders reading
   diaries.
-- **One screen with 開放日記:** announcements and shared entries live in one tab, 課堂 / "Class" / "Lớp học",
-  which replaces the 開放日記 tab. It is the existing month feed with a type filter (全部 · 公告 · 開放日記) beside
-  the day and author filters; pinned announcements sit above the feed. Cards show their type, so an
-  announcement (leader's name, 🔊 if recorded, reply count) doesn't read as an entry. Tabs stay within five:
-  NORMAL_USER 日記 · 課堂 · 報數 · 我的; COURSE_LEADER 批閱 · 課堂 · 日記 · 報數 · 我的. The tab's badge counts
-  unread announcements only (shared entries have no unread state for readers).
+- **One screen with 開放日記:** announcements and shared entries live in one tab, 班級 / "Class" / "Lớp" (planned
+  as 課堂 and merged with D38's 班級 on 2026-12-01), the 開放日記 screen. It is the existing month feed with a type
+  filter (全部 · 公告 · 開放日記) beside the day and author filters; pinned announcements, then pinned entries
+  (D36), sit above the feed. Cards show their type, so an announcement (leader's name, 🔊 if recorded, reply
+  count) doesn't read as an entry. Tabs stay within five (FRONTEND.md §3). The tab's badge counts unread
+  announcements only (shared entries have no unread state for readers).
   - The API stays two lists: `GET /api/announcements?month=` matches `GET /api/documents/open?month=`, and the
     screen merges the two by date (announcement `published_at`, entry `diary_date`). A combined endpoint would
-    mix two read rules in one query for no gain.
+    mix two read rules in one query for no gain. The month is the Beijing month of `published_at`; pinned
+    announcements come back separately (`pinned`, every month) and are left out of the month's list, and a
+    leader's own drafts come back as `drafts`.
+- **SYS_ADMIN** lists and deletes announcements through `/api/admin/announcements` (metadata only: title,
+  author, state, times, pin, reply count), in a module outside `services/diary/`, like document management.
 - **Polling:** the badge refetches every minute while the app is visible, like the old requests badge. No
   push notifications (D27: web push is blocked on Android in mainland China).
 
@@ -1025,14 +1039,24 @@ most.
     per target, one translate button. Tests: each target's prompt, the old field still answered. *(Done
     2026-11-13. Remove `direction` from `shared/src/translate.ts` in the release after this one.)*
 26. **Spec and docs:** announcements in project_prompt.md and FRONTEND.md (the 課堂 screen replacing 開放日記,
-    and the new tab bars).
+    and the new tab bars). *(Done 2026-11-14: spec §6.7, FRONTEND §4.9; the list is by month, with pinned and
+    drafts returned separately; SYS_ADMIN's list and delete moved under `/api/admin/announcements`.)*
 27. **Announcements API:** schema and migration, service under `services/diary/announcements/`, routes,
     replies, reads and unread counts, limits and warning levels, activity events, SYS_ADMIN metadata list and
     delete, seed announcements with replies. Integration tests for every role, allowed and denied, including
-    COUNT_USER refused on every route.
+    COUNT_USER refused on every route. *(Done 2026-11-14 on the `class-page` branch, brought onto the TA
+    branch 2026-12-01 with migration 0016 (it was 0011 there), TAs posting as leaders do, and pinned entries in
+    the same 置頂 section; `services/diary/announcements/`,
+    `routes/announcements.ts`, `/api/admin/announcements` in `services/admin-announcements.ts`; capabilities
+    `ReadAnnouncements`, `PostAnnouncements`, `ManageAnnouncements`; the activity-recording helper moved to
+    `routes/tracked.ts`. The recording table (`announcement_audio`) comes with slice 29.)*
 28. **Announcements screens:** 開放日記 becomes 課堂 with the type filter and announcement cards, the unread
     badge, the read view with the thread and reply box, the leader's
-    editor (no recording yet), translate on announcements and replies; e2e and axe in both themes.
+    editor (no recording yet), translate on announcements and replies; e2e and axe in both themes. *(Done
+    2026-11-14: `web/src/screens/class/`; 課堂 (now 班級) is at `/class` (`?type=announcements|diaries`), and `/open`
+    redirects to its shared entries; the editor is `/class/announcements/:id/edit`. Same-day announcements sit
+    above that day's entries. A published announcement doesn't autosave (every save is seen by the class).
+    日記管理 gained the 公告 table.)*
 29. **Recordings:** audio upload, storage and playback (API and screens), caps and magic-byte checks;
     playback across iPhone and Android checked on real phones (transcoding decided here).
 30. **Transcription:** `ctx.transcriber`, config and `.env.example`, the Traditional-character conversion,
@@ -1041,7 +1065,7 @@ most.
 
 ### Phase F: leaders' voice notes (D35, agreed 2026-11-15)
 
-Built before Phase E, which is set aside for now.
+Built before Phase E's recordings (slices 29–30), which are set aside for now.
 
 31. **Voice notes API:** `document_audio` and its migration; upload, delete and play routes; the pending
     changes applied by 提交/更新, entry states and the unchanged-更新 check; caps, magic bytes, daily limit and

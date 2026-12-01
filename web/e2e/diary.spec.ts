@@ -1,5 +1,5 @@
 /**
- * My diary, the entry view, the editor and open diaries (FRONTEND.md §4.2–4.4, spec §5–6). Each project
+ * My diary, the entry view, the editor and open diaries in 課堂 (FRONTEND.md §4.2–4.4, spec §5–6). Each project
  * writes as its own seeded user, and global setup reseeds, so daily limits start fresh every run.
  */
 import AxeBuilder from '@axe-core/playwright';
@@ -242,6 +242,7 @@ test('開放日記 is just for reading, and narrows by author and by day', async
   const other = rows.find((d) => d.author.username !== user);
   expect(other, 'the seed has an open entry by someone else this month').toBeTruthy();
 
+  // The old 開放日記 address still works: it lands on 課堂's shared entries.
   await page.goto(`/open?user=${other!.author.id}`);
   const articles = page.getByRole('article');
   await expect(articles.first()).toBeVisible();
@@ -267,7 +268,7 @@ test('the diary screens pass axe in both themes and fit the phone at the largest
 }) => {
   const screens: [string, string][] = [
     ['/diary', t('diary.title')],
-    ['/open', t('open.title')],
+    ['/class?type=diaries', t('class.title')],
     ['/diary/new/edit', t('editor.newTitle')],
   ];
   for (const [path, heading] of screens) {
@@ -284,7 +285,7 @@ test('the diary screens pass axe in both themes and fit the phone at the largest
     expect(overflow, path).toBeLessThanOrEqual(0);
   }
   // The feeds with whole entries loaded.
-  for (const path of ['/diary', '/open']) {
+  for (const path of ['/diary', '/class?type=diaries']) {
     await page.goto(path);
     await expect(page.getByRole('article').first()).toBeVisible();
     await expectNoAxeViolations(page);
@@ -295,7 +296,7 @@ test('開放日記 shows the month’s open entries in full, one after another',
   userPage: page,
   t,
 }) => {
-  await page.goto('/open');
+  await page.goto('/class?type=diaries');
   const articles = page.getByRole('article');
   await expect(articles.first()).toBeVisible();
   await expect(

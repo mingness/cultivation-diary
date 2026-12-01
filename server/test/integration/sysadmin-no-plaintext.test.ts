@@ -5,6 +5,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { API_DOCS_PATH } from '../../src/app.js';
+import { createAnnouncement } from '../../src/services/diary/announcements/announcements.js';
+import { createReply } from '../../src/services/diary/announcements/replies.js';
 import { saveMyComment } from '../../src/services/diary/comments.js';
 import { createDocument, saveDraft, submitDocument } from '../../src/services/diary/documents.js';
 import { EMPTY_PROFILE } from '../../src/services/profiles.js';
@@ -23,12 +25,18 @@ const MARKERS = {
   version: 'MARKER-VERSION-8a2e',
   draft: 'MARKER-DRAFT-c9d3',
   comment: 'MARKER-COMMENT-27b6',
+  announcement: 'MARKER-ANNOUNCEMENT-5e0a',
+  announcementDraft: 'MARKER-ANNOUNCEMENT-DRAFT-91f4',
+  reply: 'MARKER-REPLY-d37c',
 };
 
 let t: TestApp;
 let ownerId: string;
 let documentId: string;
 let leaderId: string;
+let announcementId: string;
+let draftAnnouncementId: string;
+let replyId: string;
 
 beforeAll(async () => {
   t = await createTestApp();
@@ -64,6 +72,22 @@ beforeAll(async () => {
     body: `<p>${MARKERS.comment}</p>`,
     state: 'submitted',
   });
+  const announcement = await createAnnouncement(t.ctx, leader, {
+    title: 'plain announcement title',
+    body: `<p>${MARKERS.announcement}</p>`,
+    state: 'published',
+    pinned: true,
+  });
+  announcementId = announcement.announcement.id;
+  const draft = await createAnnouncement(t.ctx, leader, {
+    title: 'draft announcement title',
+    body: `<p>${MARKERS.announcementDraft}</p>`,
+    state: 'draft',
+    pinned: false,
+  });
+  draftAnnouncementId = draft.announcement.id;
+  const written = await createReply(t.ctx, owner, announcementId, MARKERS.reply);
+  replyId = written.reply.id;
 });
 afterAll(async () => {
   await t?.close();
@@ -74,6 +98,16 @@ interface Operation {
 }
 
 describe('SYS_ADMIN never receives diary text', () => {
+  it('positive control: the leader does see the announcement, its draft and the reply', async () => {
+    const leader = await login(t.app, 'np_leader');
+    const read = async (id: string) =>
+      (await t.app.inject({ method: 'GET', url: `/api/announcements/${id}`, headers: as(leader) }))
+        .body;
+    expect(await read(announcementId)).toContain(MARKERS.announcement);
+    expect(await read(announcementId)).toContain(MARKERS.reply);
+    expect(await read(draftAnnouncementId)).toContain(MARKERS.announcementDraft);
+  });
+
   it('positive control: the owner does see the content, draft and comment', async () => {
     const owner = await login(t.app, 'np_owner');
     const body = (
@@ -91,8 +125,23 @@ describe('SYS_ADMIN never receives diary text', () => {
     };
 
     // Every ID an admin might pass: the owner, the leader, the entry and the admin themself.
-    const ids = [ownerId, leaderId, documentId, admin.id];
-    const queries = ['', `?userId=${ownerId}`, `?username=np_owner`, '?status=all', '?size=100'];
+    const ids = [
+      ownerId,
+      leaderId,
+      documentId,
+      announcementId,
+      draftAnnouncementId,
+      replyId,
+      admin.id,
+    ];
+    const queries = [
+      '',
+      `?userId=${ownerId}`,
+      `?username=np_owner`,
+      '?status=all',
+      '?size=100',
+      '?month=2026-10',
+    ];
     const urls = new Set<string>();
     for (const [path, methods] of Object.entries(spec.paths)) {
       if (!methods.get || path.startsWith(API_DOCS_PATH)) continue;

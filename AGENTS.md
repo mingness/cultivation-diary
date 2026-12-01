@@ -30,6 +30,7 @@ Keep this file up to date when commands, conventions or pitfalls change.
 | Current code for a seeded admin's authenticator key    | `npm run cli -w server -- totp-code <key>` (only needed with `SKIP_TOTP=false`; dev skips the code)                    |
 | First admin / recovery (production, in the container)  | `node server/dist/cli.js create-sysadmin <name>` · `set-password <name>` · `reset-totp <name>`                         |
 | New migration after editing `server/src/db/schema.ts`  | `npm run db:generate -w server`, then review the SQL                                                                   |
+| Apply migrations now (the server also does at start)   | `npm run db:migrate` (production: `node server/dist/cli.js migrate`)                                                   |
 | Regenerate the app icons (after changing the design)   | `node web/scripts/make-icons.mjs` (writes both sites' `icons/`)                                                        |
 | Stop the database                                      | `npm run db:down` (add `-v` to `docker compose down` to wipe data)                                                     |
 

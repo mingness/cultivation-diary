@@ -46,8 +46,11 @@ export function EntryFeed({
   );
 }
 
-/** Shows the title until the entry comes within about a screen of view, then the entry itself, for good. */
-function WhenNear({
+/**
+ * Shows the title until the item comes within about a screen of view, then the item itself, for good. Also
+ * used by 課堂, where opening an announcement records the read the same way.
+ */
+export function WhenNear({
   title,
   level,
   children,
@@ -78,7 +81,7 @@ function WhenNear({
   );
 }
 
-function FeedEntry({
+export function FeedEntry({
   id,
   context,
   level,

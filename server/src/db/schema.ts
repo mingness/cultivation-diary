@@ -143,6 +143,8 @@ export const activityKindEnum = pgEnum('activity_kind', [
   'new_device',
   'password_changed',
   'totp_changed',
+  'announcement_published',
+  'announcement_reply',
 ]);
 
 export const activityEvents = pgTable(
@@ -366,6 +368,8 @@ export const usageKindEnum = pgEnum('usage_kind', [
   'update',
   'comment',
   'audio',
+  'announce',
+  'reply',
 ]);
 
 /**
@@ -406,6 +410,82 @@ export const readAudit = pgTable(
     index('read_audit_read_at_idx').on(t.readAt),
     // The leaders' "not read yet" checks look up one leader's reads of one entry.
     index('read_audit_leader_document_idx').on(t.leaderId, t.documentId, t.readAt),
+  ],
+);
+
+// ---------------------------------------------------------------------------------------------------------
+// Course announcements (spec §6.7, docs/ARCHITECTURE.md §8.12, D32). Bodies, recordings and replies are
+// encrypted with the announcement's own DEK, wrapped by DIARY_KEYRING, so only server/src/services/diary/
+// handles them. Titles are plaintext, like entry titles.
+
+export const announcementStateEnum = pgEnum('announcement_state', ['draft', 'published']);
+
+export const announcements = pgTable(
+  'announcements',
+  {
+    id: uuid('id').primaryKey(),
+    /** Null once the leader's account is deleted: the announcement then shows as from a former leader. */
+    authorId: uuid('author_id').references(() => users.id, { onDelete: 'set null' }),
+    title: text('title').notNull(),
+    bodyCt: bytea('body_ct').notNull(),
+    bodyNonce: bytea('body_nonce').notNull(),
+    state: announcementStateEnum('state').notNull(),
+    publishedAt: timestamptz('published_at'),
+    /** When the author last changed a published announcement's title or body (已編輯). */
+    editedAt: timestamptz('edited_at'),
+    pinned: boolean('pinned').notNull().default(false),
+    dekWrapped: bytea('dek_wrapped').notNull(),
+    /** Copy of the wrapped key's version, so key rotation can find old ones with an index. */
+    keyVersion: integer('key_version').notNull(),
+    createdAt: timestamptz('created_at').notNull(),
+    updatedAt: timestamptz('updated_at').notNull(),
+  },
+  (t) => [
+    index('announcements_state_pinned_published_idx').on(t.state, t.pinned, t.publishedAt),
+    index('announcements_author_idx').on(t.authorId),
+    index('announcements_key_version_idx').on(t.keyVersion),
+    check(
+      'announcements_published_has_time',
+      sql`(${t.state} = 'published') = (${t.publishedAt} IS NOT NULL)`,
+    ),
+  ],
+);
+
+/** One visible thread per announcement (D32). Plain text, sealed with the announcement's DEK. */
+export const announcementReplies = pgTable(
+  'announcement_replies',
+  {
+    id: uuid('id').primaryKey(),
+    announcementId: uuid('announcement_id')
+      .notNull()
+      .references(() => announcements.id, { onDelete: 'cascade' }),
+    /** Deleting a user deletes their replies, as it deletes their entries. */
+    authorId: uuid('author_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    bodyCt: bytea('body_ct').notNull(),
+    bodyNonce: bytea('body_nonce').notNull(),
+    createdAt: timestamptz('created_at').notNull(),
+    editedAt: timestamptz('edited_at'),
+  },
+  (t) => [index('announcement_replies_announcement_idx').on(t.announcementId, t.createdAt)],
+);
+
+/** When each member last opened each announcement: the unread badge, "new" replies and the seen count. */
+export const announcementReads = pgTable(
+  'announcement_reads',
+  {
+    announcementId: uuid('announcement_id')
+      .notNull()
+      .references(() => announcements.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    lastReadAt: timestamptz('last_read_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.announcementId, t.userId] }),
+    index('announcement_reads_user_idx').on(t.userId),
   ],
 );
 

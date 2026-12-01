@@ -1,0 +1,127 @@
+/**
+ * Course announcements (公告, spec §6.7, D32): leaders post to the whole class; diary members read them and
+ * reply in one thread everyone in the class sees.
+ */
+import { z } from 'zod';
+import { DocumentBody, DocumentTitle, Month } from './diary.js';
+import { ANNOUNCEMENT_LIMITS, visibleCharCount } from './limits.js';
+
+export const AnnouncementState = z.enum(['draft', 'published']);
+export type AnnouncementState = z.infer<typeof AnnouncementState>;
+
+export const AnnouncementIdParams = z.object({ id: z.uuid() });
+export const ReplyIdParams = z.object({ id: z.uuid() });
+
+/**
+ * Create (`POST /api/announcements`) or save (`PUT /api/announcements/:id`) an announcement. The body is rich
+ * text, sanitised like an entry. Publishing needs a title; a published announcement can't go back to a draft.
+ */
+export const SaveAnnouncementRequest = z.object({
+  title: DocumentTitle,
+  body: DocumentBody,
+  state: AnnouncementState,
+  pinned: z.boolean().default(false),
+});
+
+/**
+ * A reply: plain text, never markup. Up to `ANNOUNCEMENT_LIMITS.replyChars` visible characters; the raw cap
+ * only stops oversized requests before they are counted.
+ */
+export const ReplyBody = z
+  .string()
+  .trim()
+  .min(1)
+  .max(ANNOUNCEMENT_LIMITS.replyChars * 4)
+  .refine((text) => visibleCharCount(text) <= ANNOUNCEMENT_LIMITS.replyChars, {
+    message: `At most ${ANNOUNCEMENT_LIMITS.replyChars} characters`,
+  });
+export const SaveReplyRequest = z.object({ body: ReplyBody });
+
+/** How many of the class have opened an announcement (leaders only; never who, in the spirit of D14). */
+export const SeenBy = z.object({
+  read: z.number().int(),
+  /** The diary members other than the author. */
+  of: z.number().int(),
+});
+
+/** An announcement in a list: everything but the body and the replies. */
+export const AnnouncementSummary = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  state: AnnouncementState,
+  /** "family given", or the username without a name; null once the leader's account is deleted. */
+  authorName: z.string().nullable(),
+  /** The caller wrote it (only its author may edit it). */
+  mine: z.boolean(),
+  publishedAt: z.iso.datetime().nullable(),
+  /** Set when the author changed a published announcement's title or body (shown as 已編輯). */
+  editedAt: z.iso.datetime().nullable(),
+  pinned: z.boolean(),
+  replyCount: z.number().int(),
+  /** Never opened, or replies from others since the caller last opened it. Always false for drafts. */
+  unread: z.boolean(),
+  /** Leaders only, and only for published announcements. */
+  seenBy: SeenBy.optional(),
+});
+export type AnnouncementSummary = z.infer<typeof AnnouncementSummary>;
+
+export const Reply = z.object({
+  id: z.uuid(),
+  authorName: z.string(),
+  mine: z.boolean(),
+  /** Plain text: show it as text, never as HTML. */
+  body: z.string(),
+  createdAt: z.iso.datetime(),
+  editedAt: z.iso.datetime().nullable(),
+  /** From someone else, since the caller last opened the announcement. */
+  isNew: z.boolean(),
+});
+export type Reply = z.infer<typeof Reply>;
+
+/** `GET /api/announcements/:id`: the announcement with its body and replies, oldest reply first. */
+export const AnnouncementView = AnnouncementSummary.extend({
+  body: z.string(),
+  replies: z.array(Reply),
+});
+export type AnnouncementView = z.infer<typeof AnnouncementView>;
+
+export const AnnouncementsQuery = z.object({ month: Month });
+
+/**
+ * `GET /api/announcements?month=`: the class page's announcements for one Beijing month (by publish time),
+ * newest first. Pinned ones come back in `pinned` whatever the month, and are left out of `announcements`;
+ * a leader's own drafts come back in `drafts` (empty for everyone else).
+ */
+export const AnnouncementList = z.object({
+  pinned: z.array(AnnouncementSummary),
+  announcements: z.array(AnnouncementSummary),
+  drafts: z.array(AnnouncementSummary),
+});
+
+/** `GET /api/announcements/unread`: the 課堂 tab's badge. */
+export const UnreadAnnouncements = z.object({ count: z.number().int() });
+
+/** SYS_ADMIN's announcement list (spec §6.5.2): metadata only, never bodies, recordings or replies. */
+export const AdminAnnouncementQuery = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  size: z.coerce.number().int().min(1).max(100).default(20),
+});
+export const AdminAnnouncementList = z.object({
+  announcements: z.array(
+    z.object({
+      id: z.uuid(),
+      title: z.string(),
+      /** Null once the leader's account is deleted. */
+      authorUsername: z.string().nullable(),
+      state: AnnouncementState,
+      pinned: z.boolean(),
+      publishedAt: z.iso.datetime().nullable(),
+      replyCount: z.number().int(),
+      createdAt: z.iso.datetime(),
+      updatedAt: z.iso.datetime(),
+    }),
+  ),
+  total: z.number().int(),
+  page: z.number().int(),
+  size: z.number().int(),
+});
