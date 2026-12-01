@@ -1,8 +1,17 @@
 import { z } from 'zod';
 
-/** Account roles. Each account has exactly one (docs/project_prompt.md §2). */
-export const Role = z.enum(['NORMAL_USER', 'COURSE_LEADER', 'SYS_ADMIN']);
+/** Account roles. Each account has exactly one (docs/project_prompt.md §2; TA added by D41). */
+export const Role = z.enum(['NORMAL_USER', 'TA', 'COURSE_LEADER', 'SYS_ADMIN']);
 export type Role = z.infer<typeof Role>;
+
+/**
+ * Class admins run the class (docs/ARCHITECTURE.md §8.16): leaders and TAs. A TA does everything a leader
+ * does except read entries sent to leaders and not shared; that difference lives in the server's
+ * `documentView`, not here.
+ */
+export function isClassAdmin(role: Role): boolean {
+  return role === 'COURSE_LEADER' || role === 'TA';
+}
 
 /**
  * Who can read a diary entry besides its owner and the course leaders (§5.3). The author decides; a leader

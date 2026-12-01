@@ -16,6 +16,7 @@ import {
   DAILY_LIMITS,
   ENTRY_LIMITS,
   ErrorCode,
+  isClassAdmin,
   visibleCharCount,
   type Access,
 } from '@diary/shared';
@@ -173,7 +174,7 @@ function EntryEditor({ initial }: { initial: OwnerEntry | null }) {
   const notes = live?.view === 'owner' ? live.audio : (initial?.audio ?? []);
   const pendingAudio = notes.some((n) => n.pending !== null);
   const { data: session } = useSession();
-  const canRecord = session?.status === 'ready' && session.me.role === 'COURSE_LEADER';
+  const canRecord = session?.status === 'ready' && isClassAdmin(session.me.role);
 
   const dirty = (view?.bodyChanged ?? false) || title !== savedTitle;
   useReportUnsaved(dirty);

@@ -70,7 +70,7 @@ just hue.
 | Role | Phone (< 768 px): bottom tab bar | Desktop (≥ 1024 px): top bar |
 |---|---|---|
 | NORMAL_USER | 筆記 · 班級 · 持誦 · 我的 | same four, as top links |
-| COURSE_LEADER | 批閱 · 筆記 · 班級 · 持誦 · 我的 | 批閱 · 我的筆記 · 班級 · 持誦 · 我的 |
+| COURSE_LEADER, TA | 批閱 · 筆記 · 班級 · 持誦 · 我的 | 批閱 · 我的筆記 · 班級 · 持誦 · 我的 (a TA's 批閱 lists shared entries and their own only, D41) |
 | SYS_ADMIN | 注意 (badge) · 用戶 (badge) · 筆記 · 持誦 · 我的 | 注意 (badge) · 用戶 (badge) · 筆記管理 · 持誦 · 我的 (報數管理 is a link on 持誦; admins take part too) |
 
 - **Names (D38, 2026-11-16):** the screens were 我的日記 and 開放日記; they are now **我的筆記** ("My notes")

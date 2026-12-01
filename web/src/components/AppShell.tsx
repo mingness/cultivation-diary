@@ -31,15 +31,19 @@ const OPEN: NavItem = { to: '/open', label: 'nav.open', icon: 'bookOpen' };
 const COUNT: NavItem = { to: '/count', label: 'nav.count', icon: 'count' };
 const ME: NavItem = { to: '/me', label: 'nav.me', icon: 'user' };
 
+// Class admins (leaders and TAs, D41) share one tab bar; the server decides which entries a TA reviews.
+const CLASS_ADMIN_NAV: readonly NavItem[] = [
+  { to: '/review', label: 'nav.review', icon: 'review' },
+  { ...DIARY, wideLabel: 'nav.myDiary' },
+  OPEN,
+  COUNT,
+  ME,
+];
+
 const NAV: Record<Role, readonly NavItem[]> = {
   NORMAL_USER: [DIARY, OPEN, COUNT, ME],
-  COURSE_LEADER: [
-    { to: '/review', label: 'nav.review', icon: 'review' },
-    { ...DIARY, wideLabel: 'nav.myDiary' },
-    OPEN,
-    COUNT,
-    ME,
-  ],
+  TA: CLASS_ADMIN_NAV,
+  COURSE_LEADER: CLASS_ADMIN_NAV,
   SYS_ADMIN: [
     { to: '/admin/attention', label: 'nav.attention', icon: 'bell', badge: 'alerts' },
     { to: '/admin/users', label: 'nav.users', icon: 'users', badge: 'resets' },

@@ -116,7 +116,7 @@ other entries' IDs by counting.
 ```
 users
   id, username UNIQUE (immutable), email UNIQUE NULL
-  role ENUM(NORMAL_USER, COURSE_LEADER, SYS_ADMIN)   -- one role per account
+  role ENUM(NORMAL_USER, TA, COURSE_LEADER, SYS_ADMIN)   -- one role per account; TA added by D41
   password_hash                           -- argon2id PHC string (parameters inside, upgraded on login)
   reset_pending BOOL                      -- §4.3 lock-out: login refused, old hash kept until an admin resets
   totp_secret_ct/nonce NULL, totp_enabled_at NULL    -- secret encrypted with the profile DEK; required for SYS_ADMIN
@@ -140,6 +140,8 @@ documents
   access_decided_by FK users NULL, access_decided_at NULL   -- last sharing change
   unshared_by_leader_at NULL              -- a leader stopped sharing; cleared by the next 更新 with a change
   pinned_at NULL                          -- D36; a leader pinned their own entry to the top of 開放日記; unsharing clears it
+  homework_id FK announcements NULL       -- D41; set at creation and never changed: an entry is a response or it isn't
+  UNIQUE (owner_id, homework_id) WHERE homework_id IS NOT NULL   -- one response per person per prompt
   dek_wrapped, key_version
   created_at, updated_at
   INDEX (diary_date) WHERE first_submitted_at IS NOT NULL, INDEX (owner_id, diary_date), INDEX (access)
@@ -167,6 +169,8 @@ announcements                             -- D32; the whole class (one class for
   title (plaintext, like documents.title)
   body_ct, body_nonce                     -- sanitised like an entry; sealed with the announcement's DEK
   state ENUM(draft, published), published_at NULL, edited_at NULL, pinned BOOL DEFAULT false
+  kind ENUM(notice, homework) DEFAULT notice   -- D41; fixed once published
+  due_on DATE NULL                        -- D41; homework only; after it, the prompt leaves Class's pinned section
   dek_wrapped, key_version                -- wrapped by DIARY_KEYRING (D32)
   created_at, updated_at
   INDEX (state, pinned, published_at)
@@ -229,6 +233,14 @@ sessions
   device_label                            -- from the user agent at login ("iPhone · Safari"); no IP geolocation
   csrf_token, mfa ENUM(not_required, pending, enrolment_required, verified)
   created_at, last_seen_at, expires_at, revoked_at NULL
+
+homework_reviews                          -- D41; a class admin (not the author) opened a homework response
+  document_id FK CASCADE, reviewer_id FK users CASCADE, read_at   -- read_at: their latest opening
+  PRIMARY KEY (document_id, reviewer_id)  -- reviewed = some row with read_at >= the entry's last_submitted_at
+
+homework_unpins                           -- D41; a student took an unanswered prompt off their own notes list
+  announcement_id FK CASCADE, user_id FK CASCADE, created_at
+  PRIMARY KEY (announcement_id, user_id)
 
 read_audit                                -- security log only; never shown to diary owners; kept 90 days
   id, leader_id FK SET NULL, leader_username, document_id FK CASCADE, read_at
@@ -296,6 +308,7 @@ using `actor.role`, `isOwner`, and the document's `first_submitted_at` and `acce
 | Owner | Always, including draft and history |
 | COURSE_LEADER (not the owner) | `first_submitted_at` is set. They see the submitted content, history versions, all submitted comments, and their own draft comment. Never the owner's unsubmitted draft. |
 | Other diary members (NORMAL_USER, COURSE_LEADER) | `access` is `course` (same class; one class for now, so every diary member) or `everyone`: submitted content + submitted comments |
+| TA (not the owner; D41) | Like a COURSE_LEADER, but **only for entries shared with the class and sent homework responses** (`homework_id` set, from slice 38). An ordinary entry sent to leaders only doesn't exist for a TA. |
 | SYS_ADMIN | Never. Metadata only (title, date, owner, access state) |
 
 ### 7.2 Sharing (revised 2026-10-19, D29; taking back added 2026-11-16, D37)
@@ -364,6 +377,11 @@ Translate takes an **id**, not free text. The server checks read access and decr
 keeps the endpoint from becoming a free LLM proxy.
 
 Routes are refused by capability (`hasCapability`), never by a role list in the route.
+
+A **TA** (D41) has the COURSE_LEADER column throughout, except that every document row and list reaches only
+homework responses and shared entries (§7.1, §8.16). New for D41: `POST /api/documents` takes `{homeworkId}`;
+announcements take `{kind, dueOn}`; `PUT /api/homework/:id/unpin` (students, own list);
+`GET /api/homework/:id/responses` (class admins).
 
 Because each account has exactly one role, separation of duties is automatic: a SYS_ADMIN account can never read
 diaries. A leader's own entries follow the owner rows and the leader rows alike: leaders may comment on and unshare
@@ -722,6 +740,58 @@ aside for now; when they return they should reuse this recorder and player.
   leader renumbers those added after them. The name still reads 「…導師」, so colour is never the only sign.
 - **Own entries:** outside 我的日記 (開放日記, 批閱), the reader's own entry is tinted and marked 我的.
 
+### 8.16 Homework and TAs (D41, agreed 2026-12-01)
+
+Class admins (leaders and TAs) post homework prompts; students answer them in their notes; class admins read
+and comment. Everything is guided: nobody is graded, and it's up to each student how much they take part.
+UI labels below are English first; the Chinese and Vietnamese are drafts for review.
+
+- **TA role** ("TA", 助教, Trợ giảng): a fourth role. A TA does everything a COURSE_LEADER does to run the
+  class (announcements and homework prompts, pinning, recordings, deleting replies and announcements,
+  unsharing shared entries, recitation settings, voice notes and pins on their own entries, the review
+  screens) **except read entries sent to leaders and not shared** (§7.1). A TA keeps a diary, which leaders
+  read like a student's. TAs aren't expected to do homework but may. "Class admins" means leaders and TAs; it
+  is a term for these docs, not a UI label. TAs get the leaders' shorter remembered-device expiry (§8.2),
+  since they read others' writing, and a colour number (§8.15), which now counts class admins.
+  - `documentView` gains the rule; every review query (`/api/leader/documents`, `/calendar`, `/users`, unread
+    counts) must filter the same way, through one SQL helper, and integration tests check that a TA's lists,
+    counts and direct reads never include an ordinary sent entry. Demoting a leader to TA hides those entries
+    at once; their comments stay.
+  - TAs' reads go into `read_audit` like leaders' (it also drives their unread marks); the columns keep
+    their `leader_` names, which in the code mean "class admin", as the review screens' code names do.
+- **Prompts:** an announcement with `kind = homework`, written in the announcement editor with the same limits
+  (counts toward `announce`). It is published pinned (the author may untick that) and may have an optional
+  **due date**. In Class it stays in the pinned section until the due date passes or a class admin unpins it,
+  then sits in the feed by publish date. Its reply thread stays: students ask questions there, and everyone
+  in the class sees them (D32).
+- **Responding:** a **Respond** button (回應, Trả lời) on the prompt card in Class and in a **Homework** list
+  (作業, Bài tập) at the top of My notes. `POST /api/documents` with `{homeworkId}` creates the response,
+  titled from the prompt, and refuses a second one (409, opens the existing one instead in the app). The editor shows the
+  prompt above the writing. An ordinary entry can never become a response or the other way round, so writing
+  meant for leaders only never reaches a TA.
+  - My notes lists every published prompt the student hasn't sent a response to, **due date or not**, until
+    they send one or unpin it themselves (`homework_unpins`; the prompt stays in Class). A draft response
+    shows **Continue** instead of Respond.
+- **Who can read a response:** the same choice as an entry (D37), worded for homework: **Only me** / **Leaders
+  and TAs** (導師和助教, Người hướng dẫn và trợ giảng) / **Leaders, TAs and class** (導師、助教和同班學員,
+  Người hướng dẫn, trợ giảng và cả lớp). Ordinary entries keep **My leaders**, and its hint says TAs don't
+  see it. Taking back works as D37 (until a class admin comments).
+- **Reviewed = read.** When a class admin other than the author opens a sent response, `homework_reviews`
+  records it. The **student sees that it was reviewed** (已閱, Đã xem), not by whom: an exception to D14, for
+  homework only. Publishing a change makes it "sent" again until a class admin opens the new version, so the
+  class admins' list shows what's new. Class admins comment as on entries.
+- **Who has responded (class admins only):** per prompt, `GET /api/homework/:id/responses` lists every student
+  with **Not sent** / **Sent** / **Reviewed** (and which class admins read it), linking to the response. A
+  draft counts as not sent: drafts are the owner's alone. Class admins and other TAs appear only if they
+  responded. Students never see anyone else's status.
+- **The student's own status in Class:** the prompt card shows a line such as "My response: Reviewed ·
+  1 comment", linking to it (`myResponse` on the announcement). Not the response itself.
+- **Shared responses** are labelled as homework with the prompt's title in Class, and the prompt card shows
+  "3 shared responses", opening them together.
+- **Read counts:** unchanged. Announcements and prompts keep the "seen by N" count for class admins (§8.12).
+- **SYS_ADMIN:** prompts appear in the announcement metadata list and responses in the document list, marked
+  as homework; never content.
+
 ### 8.8 Android fallback (only if D10 says so)
 
 A minimal Kotlin WebView that loads the **remote** HTTPS site, not bundled assets. The site updates itself as
@@ -1012,6 +1082,21 @@ Built before Phase E, which is set aside for now.
     "Recitation" with a prayer-bead icon. *(Built 2026-11-16: `services/count.ts` `setRecitation`,
     `RecitationForm.tsx`, `server/test/integration/recitation.test.ts`.)*
 
+### Phase J: TAs and homework (D41, agreed 2026-12-01)
+
+37. **TA role:** the `TA` role (migration 0015); capabilities and `documentView`; one review-query filter
+    used by every leader list and count; colours for class admins; the role in the admin user screens and
+    every string table. Integration tests per role, allowed and denied, including a TA never seeing an
+    ordinary sent entry in any list, count or read. *(Built 2026-12-01: `taReaches` in
+    `domain/authz/policy.ts`, `reviewableBy` in `services/leader.ts`, `isClassAdmin` in `shared/src/roles.ts`,
+    `server/test/integration/ta.test.ts`, seeded `ta.helper`. Until homework arrives, a TA reaches shared
+    entries only.)*
+38. **Prompts and responses:** `announcements.kind/due_on`, `documents.homework_id` (migration); writing a
+    prompt, Respond, the homework choice of who can read, the Homework list in My notes with unpinning,
+    `myResponse` on prompt cards, shared responses labelled and listed from the prompt.
+39. **Review:** `homework_reviews`, the student's Reviewed mark, `GET /api/homework/:id/responses` and the
+    class admins' who-has-responded screen.
+
 ### Phase C: production
 
 18. **Ops:** deploy to Hong Kong with TLS, backup/restore, key rotation, RUNBOOK, SECURITY.md, PRIVACY.md,
@@ -1068,4 +1153,5 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D38 | Screen names | **Agreed** (2026-11-16; Chinese and Vietnamese for review): 我的日記 → 我的筆記 / "My notes", 開放日記 → 班級 / "Class", one entry → 一篇筆記 / "entry"; leaders' notices made "diary" too narrow. The product stays 修行日記. Only the UI strings changed; code names and these docs keep 日記 / 開放日記. FRONTEND.md §3 |
 | D39 | The mantra site becomes its own app | **Agreed** (2026-11-16): the community's 報數 moves to a standalone app with its own repository, server, database and accounts; it supersedes D30 and D31. The diary keeps 報數 for its members (a separate tally), has no self-registration, and drops the COUNT_USER role (any such accounts are deleted). 報數 backdating cut to 4 days (5 date chips). §8.11 |
 | D40 | What is recited | **Agreed** (2026-11-16): a COURSE_LEADER or SYS_ADMIN picks what is recited from a list a developer keeps in the code, named in every language (free text and machine translation rejected: the names must follow the reader's language and be reviewed; the leader explains the practice in class), an optional goal, and whether counting starts again from 0. Settings apply by count date and are never deleted, so the data stays and a backdated report counts in its date's round. A change of recitation switches off everyone's auto-submit, with a notice. Daily cap raised to 5000, as a misuse guard only. The tab becomes 持誦 / "Recitation". Spec §7.5, §8.5 |
+| D41 | TAs and homework | **Agreed** (2026-12-01): a TA role does everything a leader does to run the class except read entries sent to leaders and not shared; TAs keep diaries and may do homework. Homework prompts are announcements (optional due date, a question thread); responses are entries linked to their prompt for good, one per person, read by leaders and TAs once sent. Reviewed means a class admin read it, and the student sees that (an exception to D14). Class admins see who has and hasn't responded; students see only their own status. Unanswered prompts stay in a student's notes until they respond or unpin them. Read counts unchanged. §8.16 |
 | F1–F6 | Frontend decisions | **Agreed**: see FRONTEND.md §11 |

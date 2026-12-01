@@ -7,6 +7,7 @@ import type { MessageKey } from '../../i18n/index.js';
 
 const ROLE: Record<Role, MessageKey> = {
   NORMAL_USER: 'admin.role.NORMAL_USER',
+  TA: 'admin.role.TA',
   COURSE_LEADER: 'admin.role.COURSE_LEADER',
   SYS_ADMIN: 'admin.role.SYS_ADMIN',
 };

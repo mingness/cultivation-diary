@@ -153,10 +153,10 @@ export const en: Messages = {
   'audience.otherLeaders': 'Other leaders',
   'audience.class': 'Leaders and class',
   'audience.meHint': 'Only you can see it.',
-  'audience.leadersHint': 'Your leaders can read it and comment.',
+  'audience.leadersHint': 'Your leaders can read it and comment. TAs can’t see it.',
   'audience.otherLeadersHint': 'The other leaders can read it and comment.',
   'audience.classHint':
-    'Your leaders and classmates can read this entry and its submitted comments.',
+    'Your leaders, TAs and classmates can read this entry and its submitted comments.',
   'audience.meLocked': 'It has comments, so it can’t go back to Only me.',
   'audience.sendTitle': 'Send to your leaders?',
   'audience.sendTitleLeader': 'Send to the other leaders?',
@@ -595,6 +595,7 @@ export const en: Messages = {
   'account.totpOn': 'Your authenticator is on: sign-in asks for its code.',
 
   'admin.role.NORMAL_USER': 'Student',
+  'admin.role.TA': 'TA',
   'admin.role.COURSE_LEADER': 'Leader',
   'admin.role.SYS_ADMIN': 'Administrator',
   'attention.rule.limit_reached': 'Reached a daily limit',

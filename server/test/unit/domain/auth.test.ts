@@ -161,6 +161,7 @@ describe('session rules', () => {
     ['device', 'NORMAL_USER', 'not_required', DEVICE_IDLE_MS],
     ['device', 'NORMAL_USER', 'verified', DEVICE_IDLE_MS],
     ['device', 'COURSE_LEADER', 'not_required', PRIVILEGED_DEVICE_IDLE_MS],
+    ['device', 'TA', 'not_required', PRIVILEGED_DEVICE_IDLE_MS],
     ['device', 'SYS_ADMIN', 'verified', PRIVILEGED_DEVICE_IDLE_MS],
     ['device', 'SYS_ADMIN', 'pending', MFA_PENDING_MS],
     ['browser', 'NORMAL_USER', 'pending', MFA_PENDING_MS],

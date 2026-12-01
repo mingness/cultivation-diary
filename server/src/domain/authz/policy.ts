@@ -7,7 +7,7 @@
  *  - Role capabilities, for whole areas of the app (e.g. "can open the SYS_ADMIN user list").
  *  - Document rules, which also depend on the actor's relation to one entry and that entry's state.
  */
-import type { Access, Role } from '@diary/shared';
+import { isClassAdmin, type Access, type Role } from '@diary/shared';
 
 export interface Actor {
   readonly id: string;
@@ -30,7 +30,7 @@ export const Capability = {
   WriteDiary: 'diary.write',
   /** List and read entries their authors have shared (開放日記). */
   ReadOpenDiaries: 'diary.read_open',
-  /** The leader review screens: calendar, day lists, comments, unsharing. */
+  /** The review screens: calendar, day lists, comments, unsharing (class admins; what a TA sees is narrower). */
   LeaderReview: 'leader.review',
   ManageUsers: 'admin.users',
   ManagePasswordResets: 'admin.password_resets',
@@ -50,17 +50,21 @@ export type Capability = (typeof Capability)[keyof typeof Capability];
 
 const C = Capability;
 
+// Leaders may keep their own diary too (D19). TAs run the class as leaders do (D41); which entries they reach
+// is narrower, and that is `documentView`'s job, not a capability.
+const CLASS_ADMIN: ReadonlySet<Capability> = new Set([
+  C.WriteDiary,
+  C.ReadOpenDiaries,
+  C.LeaderReview,
+  C.Count,
+  C.SetRecitation,
+  C.Translate,
+]);
+
 const ROLE_CAPABILITIES: Readonly<Record<Role, ReadonlySet<Capability>>> = {
   NORMAL_USER: new Set([C.WriteDiary, C.ReadOpenDiaries, C.Count, C.Translate]),
-  // Leaders may keep their own diary too (D19).
-  COURSE_LEADER: new Set([
-    C.WriteDiary,
-    C.ReadOpenDiaries,
-    C.LeaderReview,
-    C.Count,
-    C.SetRecitation,
-    C.Translate,
-  ]),
+  TA: CLASS_ADMIN,
+  COURSE_LEADER: CLASS_ADMIN,
   // SYS_ADMIN never gets anything that reads diary content: no diary, no open diaries, no translation.
   SYS_ADMIN: new Set([
     C.ManageUsers,
@@ -83,7 +87,9 @@ export function hasCapability(actor: Actor, capability: Capability): boolean {
 /**
  * How much of an entry the actor may see:
  *  - `owner`: everything, including the unsubmitted draft and history.
- *  - `leader`: the last submitted content, history, all submitted comments and their own draft comment.
+ *  - `leader`: the last submitted content, history, all submitted comments and their own draft comment. A
+ *    class admin's view: a leader gets it on every submitted entry, a TA only on entries they reach
+ *    (`taReaches`).
  *  - `reader`: a shared entry's submitted content and submitted comments.
  *  - `metadata`: title, date, owner and state only (SYS_ADMIN).
  *  - `null`: nothing; the entry doesn't exist as far as this actor is concerned.
@@ -95,8 +101,17 @@ export function documentView(actor: Actor, doc: DocumentFacts): DocumentView | n
   if (actor.id === doc.ownerId) return 'owner';
   if (!doc.submitted) return null;
   if (actor.role === 'COURSE_LEADER') return 'leader';
+  if (actor.role === 'TA' && taReaches(doc)) return 'leader';
   if (sharedWithReader(doc.access) && hasCapability(actor, C.ReadOpenDiaries)) return 'reader';
   return null;
+}
+
+/**
+ * The submitted entries a TA reviews as a class admin (D41): never one sent to leaders and not shared.
+ * `reviewableBy` in services/leader.ts is the same rule in SQL; change them together.
+ */
+export function taReaches(doc: DocumentFacts): boolean {
+  return doc.submitted && sharedWithReader(doc.access);
 }
 
 /**
@@ -133,8 +148,9 @@ export type DocumentAction = (typeof DocumentAction)[keyof typeof DocumentAction
  */
 export function canOnDocument(actor: Actor, action: DocumentAction, doc: DocumentFacts): boolean {
   const isOwner = actor.id === doc.ownerId && actor.role !== 'SYS_ADMIN';
-  // Leaders act on any submitted entry, their own included (agreed 2026-10-15).
-  const asLeader = actor.role === 'COURSE_LEADER' && doc.submitted;
+  // Class admins act on every submitted entry they reach, their own included (agreed 2026-10-15; D41).
+  const asLeader =
+    isClassAdmin(actor.role) && doc.submitted && (isOwner || documentView(actor, doc) === 'leader');
 
   switch (action) {
     case DocumentAction.Edit:
@@ -147,10 +163,10 @@ export function canOnDocument(actor: Actor, action: DocumentAction, doc: Documen
       return asLeader;
     case DocumentAction.RecordAudio:
       // Students can't record (D35); a leader made a NORMAL_USER keeps their notes and may remove them (Edit).
-      return isOwner && actor.role === 'COURSE_LEADER';
+      return isOwner && isClassAdmin(actor.role);
     case DocumentAction.Pin:
-      // Pinning is a leader's notice to the class (D36); a leader made a NORMAL_USER may still unpin (Edit).
-      return isOwner && actor.role === 'COURSE_LEADER';
+      // Pinning is a class admin's notice to the class (D36); one made a NORMAL_USER may still unpin (Edit).
+      return isOwner && isClassAdmin(actor.role);
     case DocumentAction.Delete:
       // The spec gives deleting entries to SYS_ADMIN (§6.5), which needs no access to content.
       return actor.role === 'SYS_ADMIN';
