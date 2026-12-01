@@ -28,7 +28,6 @@ const entry = (id: string, diaryDate: string): OpenDocumentRow => ({
   diaryDate,
   author: { id: 'p', username: 'p', name: '', leaderColour: null },
   commentCount: 0,
-  pinned: false,
 });
 
 describe('課堂 feed', () => {

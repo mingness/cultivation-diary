@@ -170,16 +170,13 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
   translate buttons), its edge and name in that leader's colour (D36; plain blue for a former leader).
 - **Who wrote it (D36):** a leader's entry shows 「name導師」 with a dot, and its body's left edge, in the
   leader's colour. The reader's own entry met outside 我的日記 is tinted (`--primary-soft`) with a 我的 chip.
-- **Pinning (D36):** on a leader's own entry, under the share box, 置頂於開放日記 (disabled until shared;
-  shown to a former leader only while something is still pinned).
 - **Owner actions:** 編輯 (opens 4.3), and 誰可以閱讀 (as in 4.3; from here, sending sends what was last
   saved). Chips: 只有我, or 給導師 / 給導師和同班, plus 有未發佈的修改 while saved changes wait.
 - **開放日記 (revised 2026-10-15; part of 班級 with announcements, §4.9):** just for reading. One month as a continuous feed of whole entries
   (title, date, author, text, translate, comments, a leader's own included), with no chips, counts, editing
   or sharing controls, the reader's own shared entries included. Filters: a day on the calendar and/or an
   author (those with shared entries that month), kept in the address; beside the feed on wide screens, folded
-  under a one-line summary on phones. No page per entry. Unfiltered, a 置頂 section with the leaders' pinned
-  entries comes first, above a rule, whatever the month (D36); the month's feed below leaves them out. Stopping sharing happens elsewhere: the owner's
+  under a one-line summary on phones. No page per entry. Stopping sharing happens elsewhere: the owner's
   share toggle, or 取消開放 beside the 已開放 chip in the leaders' review.
 - **Visual weight (2026-10-15):** the entry is the most visible thing. Notes (draft, pending changes) are
   muted lines, not boxes; a shared entry has no notice at all (in review, a small 取消開放 beside its chip). Without a translation provider the
@@ -191,8 +188,8 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
   another, with no page per entry and no one-at-a-time view; filters (month, day, author or student) choose
   what the feed holds. Entries load as they come near the screen, so a leader's read audit only records what
   they reached.
-- **API:** `GET documents/open?month=` → `documents` and `pinned`, rows `id, title, diaryDate, author
-  {…, leaderColour}, commentCount, pinned`;
+- **API:** `GET documents/open?month=` → `documents`, rows `id, title, diaryDate, author
+  {…, leaderColour}, commentCount`;
   `GET documents/:id` → `view` (`owner` / `leader` / `reader`) + content + submitted comments
   `{id, authorColour, authorName, submittedAt, body}` (`authorName` null for a former leader; the owner also gets `isNew`);
   `POST translate {documentId|commentId, direction}`.

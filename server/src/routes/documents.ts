@@ -12,7 +12,6 @@ import {
   AudioUploadQuery,
   ENTRY_LIMITS,
   OkResponse,
-  PIN_LIMITS,
   OwnAudioNote,
   AccessChangeResponse,
   CreateDocumentRequest,
@@ -26,8 +25,6 @@ import {
   OpenDocumentList,
   OpenDocumentsQuery,
   OwnDocument,
-  PinRequest,
-  PinResponse,
   SaveDocumentRequest,
 } from '@diary/shared';
 import type { AppContext } from '../context.js';
@@ -44,7 +41,7 @@ import {
 } from '../services/diary/documents.js';
 import { listVersions, readEntry, type Reader } from '../services/diary/entries.js';
 import { listOpenMonth } from '../services/open-diaries.js';
-import { changeAccess, setPinned } from '../services/sharing.js';
+import { changeAccess } from '../services/sharing.js';
 import { tracked } from './tracked.js';
 
 const TAG = ['diary'];
@@ -87,8 +84,8 @@ export function documentRoutes(app: FastifyInstance, ctx: AppContext): void {
       schema: {
         tags: TAG,
         summary:
-          '開放日記: open entries in a Beijing calendar month, newest first, and every pinned entry, most ' +
-          'recently pinned first (read each with GET /api/documents/:id)',
+          '開放日記: open entries in a Beijing calendar month, newest first (read each with GET ' +
+          '/api/documents/:id)',
         querystring: OpenDocumentsQuery,
         response: { 200: OpenDocumentList },
       },
@@ -332,26 +329,6 @@ export function documentRoutes(app: FastifyInstance, ctx: AppContext): void {
           ? { kind: 'share', scope: request.body.scope }
           : { kind: 'unshare' },
       ),
-    }),
-  );
-
-  routes.put(
-    '/api/documents/:id/pin',
-    {
-      onRequest: writer,
-      schema: {
-        tags: TAG,
-        summary:
-          'Pinning (D36). A leader pins their own shared entry to the top of 開放日記 for every month, or ' +
-          'unpins it; unsharing also unpins. 409 invalid_transition for an entry that is not shared, ' +
-          `limit_reached {limit: "pins"} beyond ${PIN_LIMITS.perLeader} pinned entries per leader.`,
-        params: DocumentIdParams,
-        body: PinRequest,
-        response: { 200: PinResponse },
-      },
-    },
-    async (request) => ({
-      pinned: await setPinned(ctx, authOf(request).actor, request.params.id, request.body.pinned),
     }),
   );
 }

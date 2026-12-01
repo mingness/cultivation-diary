@@ -120,12 +120,7 @@ export function useAccessChangeOf() {
       api<{ access: Access }>('POST', `/api/documents/${id}/access`, change),
     onSuccess: ({ access }, { id }) => {
       queryClient.setQueryData<EntryView>(diaryKeys.entry(id), (old) =>
-        old?.view === 'owner'
-          ? // Unsharing also unpins (D36).
-            { ...old, access, pinned: old.pinned && access !== 'private' }
-          : old && 'access' in old
-            ? { ...old, access }
-            : old,
+        old?.view === 'owner' || (old && 'access' in old) ? { ...old, access } : old,
       );
       void queryClient.invalidateQueries({ queryKey: diaryKeys.all });
       void queryClient.invalidateQueries({ queryKey: ['leader'] });
@@ -142,21 +137,6 @@ export function useWithdraw(id: string) {
       storeOwnDocument(queryClient, document);
       void queryClient.invalidateQueries({ queryKey: diaryKeys.all });
       void queryClient.invalidateQueries({ queryKey: ['leader'] });
-    },
-  });
-}
-
-/** Pin the leader's own shared entry to the top of 開放日記, or unpin it (D36). */
-export function usePin(id: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (pinned: boolean) =>
-      api<{ pinned: boolean }>('PUT', `/api/documents/${id}/pin`, { pinned }),
-    onSuccess: ({ pinned }) => {
-      queryClient.setQueryData<EntryView>(diaryKeys.entry(id), (old) =>
-        old?.view === 'owner' ? { ...old, pinned } : old,
-      );
-      void queryClient.invalidateQueries({ queryKey: ['documents', 'open'] });
     },
   });
 }

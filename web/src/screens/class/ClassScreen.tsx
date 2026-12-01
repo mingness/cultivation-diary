@@ -1,7 +1,7 @@
 /**
  * Class (班級; FRONTEND.md §4.9, spec §6.7): class admins' announcements and the entries members shared, one
- * month at a time as one feed. Pinned announcements and pinned entries (D36) sit above it in every month; a
- * class admin's own announcement drafts above that.
+ * month at a time as one feed. Pinned announcements sit above it in every month; a class admin's own
+ * announcement drafts above that.
  * The type filter, day and author live in the address, so a filtered view can be shared or returned to. The
  * calendar shows under every type, with a dot of its own colour for each kind; the day narrows announcements
  * and shared entries alike, the author shared entries only. Pinned announcements stay above whatever the day,
@@ -29,7 +29,7 @@ import {
 } from '../../lib/dates.js';
 import { FeedEntry, WhenNear } from '../diary/EntryFeed.js';
 import feedStyles from '../diary/EntryFeed.module.css';
-import { authorsOf, dayCounts, feedSections, type Author } from '../diary/openFilter.js';
+import { applyFilter, authorsOf, dayCounts, type Author } from '../diary/openFilter.js';
 import { AnnouncementCard, editPath } from './AnnouncementCard.js';
 import {
   announcementDayCounts,
@@ -82,16 +82,12 @@ export function ClassScreen() {
   const rows = withEntries ? (entries.data?.documents ?? []) : [];
   const authors = authorsOf(rows);
   const author = authors.find((a) => a.id === user) ?? null;
-  // Unfiltered, pinned entries head the page and leave the month below; filtered, they show where they fall.
-  const sections = feedSections(rows, withEntries ? (entries.data?.pinned ?? []) : [], {
-    date,
-    user: author ? user : null,
-  });
+  const shownEntries = applyFilter(rows, { date, user: author ? user : null });
   const list = withAnnouncements ? announcements.data : undefined;
   const pinned = list?.pinned ?? [];
   const drafts = list?.drafts ?? [];
   const monthAnnouncements = list?.announcements ?? [];
-  const feed = classFeed(announcementsOn(monthAnnouncements, date), sections.rows);
+  const feed = classFeed(announcementsOn(monthAnnouncements, date), shownEntries);
   const entryCounts = dayCounts(rows);
   const announcementCounts = announcementDayCounts(monthAnnouncements);
 
@@ -182,8 +178,6 @@ export function ClassScreen() {
         ? announcements
         : null;
   const monthEmpty = rows.length === 0 && monthAnnouncements.length === 0;
-  // Everything this month is pinned above: nothing to repeat, and nothing missing either.
-  const allPinned = !monthEmpty && !filtered && feed.length === 0;
 
   let content;
   if (pending) content = <LoadingState />;
@@ -193,7 +187,7 @@ export function ClassScreen() {
     content = (
       <>
         {drafts.length > 0 && <Drafts drafts={drafts} />}
-        {pinned.length + sections.pinned.length > 0 && (
+        {pinned.length > 0 && (
           <section className={styles.group} aria-labelledby="class-pinned">
             <h2 id="class-pinned" className={styles.groupHeading}>
               <Icon name="pin" />
@@ -202,13 +196,6 @@ export function ClassScreen() {
             <ol className={feedStyles.feed}>
               {pinned.map((a) => (
                 <AnnouncementItem key={a.id} announcement={a} level={3} />
-              ))}
-              {sections.pinned.map((row) => (
-                <li key={row.id} className={feedStyles.item}>
-                  <WhenNear title={row.title || t('entry.untitled')} level={3}>
-                    <FeedEntry id={row.id} context="read" level={3} />
-                  </WhenNear>
-                </li>
               ))}
             </ol>
           </section>
@@ -230,7 +217,7 @@ export function ClassScreen() {
             </ol>
             <p className={feedStyles.end}>{t('reading.end')}</p>
           </>
-        ) : allPinned ? null : (
+        ) : (
           <EmptyState title={t(monthEmpty ? EMPTY_MONTH[type] : NO_MATCH[type])} />
         )}
       </>

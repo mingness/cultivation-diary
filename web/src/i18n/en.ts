@@ -217,13 +217,6 @@ export const en: Messages = {
     'Sent. Other leaders can now read this entry; share it with your class and they can too.',
   'editor.updatedLeader': 'Changes published. Other leaders now see the new version.',
   'editor.updatedShared': 'Changes published. Your leaders and classmates now see the new version.',
-  'pin.label': 'Pin to the top of Class',
-  'pin.hint':
-    'A pinned entry stays at the top of Class until you unpin it. Stopping sharing also unpins it.',
-  'pin.notShared': 'Share it first to pin it.',
-  'pin.pinned': 'Pinned. Your class will see this entry at the top of Class.',
-  'pin.unpinned': 'Unpinned.',
-  'pin.limit': 'You can pin up to {max} entries at once. Unpin one of them first.',
 
   'voice.heading': 'Voice notes',
   'voice.record': 'Record',
@@ -296,7 +289,6 @@ export const en: Messages = {
   'open.everyone': 'everyone',
   'open.authors': 'Authors',
   'open.clear': 'Clear filter',
-  'open.pinned': 'Pinned',
 
   'nav.class': 'Class',
   'nav.unread': '{n} unread',
