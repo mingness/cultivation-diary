@@ -73,6 +73,7 @@ show (the seed command prints the same list; `server/src/services/seed.ts` has t
 | `admin.backup` | SYS_ADMIN | The e2e tests' shared admin session; sees the other admin's alerts |
 | `leader.voice` | COURSE_LEADER | Own entries with voice notes: shared, pending add/remove, a draft with a note; comments |
 | `leader.reviewer` | COURSE_LEADER | No diary of their own (empty state); comments and unshares |
+| `ta.helper` | TA | Reviews shared entries only (D41): entries sent to leaders only never appear in 批閱 |
 | `student.full` | NORMAL_USER | Every entry state: draft, shared, unshared by a leader, 4 updates (history keeps the newest 3), 2 photos, a long entry (length counter), a draft too long to submit, new, seen and draft comments, a former leader's comment |
 | `student.shared` | NORMAL_USER | Shares entries with the class |
 | `student.commented` | NORMAL_USER | A private entry with a submitted and a draft comment |

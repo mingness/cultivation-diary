@@ -21,6 +21,8 @@ const ACTORS = {
   ownerLeader: { id: OWNER_ID, role: 'COURSE_LEADER' },
   otherUser: { id: 'someone-else', role: 'NORMAL_USER' },
   otherLeader: { id: 'a-leader', role: 'COURSE_LEADER' },
+  ownerTa: { id: OWNER_ID, role: 'TA' },
+  otherTa: { id: 'a-ta', role: 'TA' },
   sysAdmin: { id: 'an-admin', role: 'SYS_ADMIN' },
 } as const satisfies Record<string, Actor>;
 type ActorName = keyof typeof ACTORS;
@@ -40,7 +42,15 @@ describe('documentView', () => {
       expected.push(['owner', submitted, access, 'owner']);
       expected.push(['ownerLeader', submitted, access, 'owner']);
       expected.push(['sysAdmin', submitted, access, 'metadata']);
+      expected.push(['ownerTa', submitted, access, 'owner']);
       expected.push(['otherLeader', submitted, access, submitted ? 'leader' : null]);
+      // D41: a TA never sees an entry sent to leaders only.
+      expected.push([
+        'otherTa',
+        submitted,
+        access,
+        submitted && access !== 'private' ? 'leader' : null,
+      ]);
       expected.push([
         'otherUser',
         submitted,
@@ -57,10 +67,11 @@ describe('documentView', () => {
 
 describe('canOnDocument', () => {
   const A = DocumentAction;
-  // Who may perform each action, by [actor kind][submitted]. Access state doesn't change WHO may act.
+  // Who may perform each action, by [actor kind][submitted]. Access state doesn't change WHO may act, except
+  // for a TA (D41): `shared` means only once the entry is shared with the class.
   const allowed: Record<
     DocumentAction,
-    Record<ActorName, [notSubmitted: boolean, submitted: boolean]>
+    Record<ActorName, [notSubmitted: boolean, submitted: boolean | 'shared']>
   > = {
     [A.Edit]: {
       owner: [true, true],
@@ -68,6 +79,8 @@ describe('canOnDocument', () => {
       otherUser: [false, false],
       otherLeader: [false, false],
       sysAdmin: [false, false],
+      ownerTa: [true, true],
+      otherTa: [false, false],
     },
     [A.Share]: {
       owner: [true, true],
@@ -75,6 +88,8 @@ describe('canOnDocument', () => {
       otherUser: [false, false],
       otherLeader: [false, false],
       sysAdmin: [false, false],
+      ownerTa: [true, true],
+      otherTa: [false, false],
     },
     [A.ReadVersions]: {
       owner: [true, true],
@@ -82,6 +97,8 @@ describe('canOnDocument', () => {
       otherUser: [false, false],
       otherLeader: [false, true],
       sysAdmin: [false, false],
+      ownerTa: [true, true],
+      otherTa: [false, 'shared'],
     },
     [A.Unshare]: {
       owner: [true, true],
@@ -89,6 +106,8 @@ describe('canOnDocument', () => {
       otherUser: [false, false],
       otherLeader: [false, true],
       sysAdmin: [false, false],
+      ownerTa: [true, true],
+      otherTa: [false, 'shared'],
     },
     [A.Comment]: {
       owner: [false, false],
@@ -96,6 +115,8 @@ describe('canOnDocument', () => {
       otherUser: [false, false],
       otherLeader: [false, true],
       sysAdmin: [false, false],
+      ownerTa: [false, true],
+      otherTa: [false, 'shared'],
     },
     // D35: leaders record on their own entries only; students never.
     [A.RecordAudio]: {
@@ -104,6 +125,8 @@ describe('canOnDocument', () => {
       otherUser: [false, false],
       otherLeader: [false, false],
       sysAdmin: [false, false],
+      ownerTa: [true, true],
+      otherTa: [false, false],
     },
     // D36: leaders pin their own entries only (whether it is shared is the service's check).
     [A.Pin]: {
@@ -112,6 +135,8 @@ describe('canOnDocument', () => {
       otherUser: [false, false],
       otherLeader: [false, false],
       sysAdmin: [false, false],
+      ownerTa: [true, true],
+      otherTa: [false, false],
     },
     [A.Delete]: {
       owner: [false, false],
@@ -119,21 +144,25 @@ describe('canOnDocument', () => {
       otherUser: [false, false],
       otherLeader: [false, false],
       sysAdmin: [true, true],
+      ownerTa: [false, false],
+      otherTa: [false, false],
     },
   };
 
   const cases: [DocumentAction, ActorName, boolean, Access, boolean][] = [];
+  const resolve = (rule: boolean | 'shared', access: Access) =>
+    rule === 'shared' ? access !== 'private' : rule;
   for (const [action, byActor] of Object.entries(allowed) as [
     DocumentAction,
     (typeof allowed)[DocumentAction],
   ][]) {
     for (const [actor, [whenDraft, whenSubmitted]] of Object.entries(byActor) as [
       ActorName,
-      [boolean, boolean],
+      [boolean, boolean | 'shared'],
     ][]) {
       for (const access of ACCESS) {
         cases.push([action, actor, false, access, whenDraft]);
-        cases.push([action, actor, true, access, whenSubmitted]);
+        cases.push([action, actor, true, access, resolve(whenSubmitted, access)]);
       }
     }
   }
@@ -162,7 +191,7 @@ describe('canOnDocument', () => {
 // The rules the spec states about roles, rather than a copy of the grant table.
 describe('role capabilities', () => {
   const C = Capability;
-  const ROLES: Actor['role'][] = ['NORMAL_USER', 'COURSE_LEADER', 'SYS_ADMIN'];
+  const ROLES: Actor['role'][] = ['NORMAL_USER', 'TA', 'COURSE_LEADER', 'SYS_ADMIN'];
   const rolesWith = (capability: Capability) =>
     ROLES.filter((role) => hasCapability({ id: 'x', role }, capability));
 
@@ -177,8 +206,16 @@ describe('role capabilities', () => {
     }
   });
 
-  it('only COURSE_LEADER can review', () => {
-    expect(rolesWith(C.LeaderReview)).toEqual(['COURSE_LEADER']);
+  it('only class admins can review', () => {
+    expect(rolesWith(C.LeaderReview)).toEqual(['TA', 'COURSE_LEADER']);
+  });
+
+  it('a TA runs the class with every capability a leader has (D41)', () => {
+    for (const capability of Object.values(C)) {
+      expect(hasCapability(ACTORS.otherTa, capability)).toBe(
+        hasCapability(ACTORS.otherLeader, capability),
+      );
+    }
   });
 
   it.each([

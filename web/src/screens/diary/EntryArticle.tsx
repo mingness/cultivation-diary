@@ -15,7 +15,14 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { DAILY_LIMITS, ENTRY_LIMITS, ErrorCode, personName, type EntryView } from '@diary/shared';
+import {
+  DAILY_LIMITS,
+  ENTRY_LIMITS,
+  ErrorCode,
+  isClassAdmin,
+  personName,
+  type EntryView,
+} from '@diary/shared';
 import { ApiError } from '../../api/client.js';
 import { saveEntry, storeOwnDocument } from '../../api/diary.js';
 import { refreshAfterRead } from '../../api/leader.js';
@@ -56,6 +63,8 @@ export function EntryArticle({
   const queryClient = useQueryClient();
   const { data: session } = useSession();
   const isLeader = session?.status === 'ready' && session.me.role === 'COURSE_LEADER';
+  // TAs comment and pin as leaders do (D41); what they send of their own still goes to the leaders.
+  const isAdmin = session?.status === 'ready' && isClassAdmin(session.me.role);
 
   // Opening the entry marked its new comments seen on the server; the list's markers must follow.
   const hadNew = entry.view === 'owner' && entry.comments.some((c) => c.isNew);
@@ -88,8 +97,8 @@ export function EntryArticle({
   // Not a reader's view: the leader's own comment and sharing state are known.
   const withMine = entry.view === 'reader' ? null : entry;
   const reviewing = context === 'review' && entry.view !== 'reader';
-  // Leaders write comments in review (批閱); elsewhere their own shows with the others, read-only.
-  const commenting = isLeader && submitted && context === 'review';
+  // Class admins write comments in review (批閱); elsewhere their own shows with the others, read-only.
+  const commenting = isAdmin && submitted && context === 'review';
   const myName =
     session?.status === 'ready'
       ? personName(session.me.profile.familyName, session.me.profile.givenName) ||
@@ -222,7 +231,7 @@ export function EntryArticle({
           send={sendDraft}
         />
       )}
-      {ownView && (isLeader || ownView.pinned) && (
+      {ownView && (isAdmin || ownView.pinned) && (
         <PinToggle
           documentId={ownView.id}
           pinned={ownView.pinned}

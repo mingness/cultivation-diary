@@ -21,7 +21,7 @@ export const MFA_PENDING_MS = 5 * 60 * 1000;
 export const TOUCH_INTERVAL_MS = 60 * 1000;
 
 /** Roles whose remembered devices expire sooner (§8.2). */
-const PRIVILEGED_ROLES: ReadonlySet<Role> = new Set(['COURSE_LEADER', 'SYS_ADMIN']);
+const PRIVILEGED_ROLES: ReadonlySet<Role> = new Set(['TA', 'COURSE_LEADER', 'SYS_ADMIN']);
 
 export type SessionKind = 'browser' | 'device';
 export type MfaState = 'not_required' | 'pending' | 'enrolment_required' | 'verified';

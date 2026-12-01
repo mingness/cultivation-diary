@@ -7,7 +7,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router';
-import { COUNT_LIMITS, DAILY_COUNT_MAX, DAILY_COUNT_MIN, normaliseDailyCount } from '@diary/shared';
+import {
+  COUNT_LIMITS,
+  DAILY_COUNT_MAX,
+  DAILY_COUNT_MIN,
+  isClassAdmin,
+  normaliseDailyCount,
+} from '@diary/shared';
 import {
   useCountSettings,
   useCountSummary,
@@ -39,7 +45,7 @@ export function CountScreen() {
   const me = useMe();
   const summary = useCountSummary();
   const [changing, setChanging] = useState(false);
-  const canChange = me.role === 'COURSE_LEADER' || me.role === 'SYS_ADMIN';
+  const canChange = isClassAdmin(me.role) || me.role === 'SYS_ADMIN';
   const data = summary.data;
   return (
     <div className={styles.page}>

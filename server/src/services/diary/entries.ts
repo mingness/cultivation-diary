@@ -7,7 +7,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, isNull } from 'drizzle-orm';
-import type { EntryView } from '@diary/shared';
+import { isClassAdmin, type EntryView } from '@diary/shared';
 import type { AppContext } from '../../context.js';
 import { comments, documents, documentVersions, readAudit } from '../../db/schema.js';
 import {
@@ -58,8 +58,8 @@ export async function readEntry(ctx: AppContext, reader: Reader, id: string): Pr
   if (view === null) throw notFound();
   const dek = documentKey(ctx, id, row.dekWrapped);
 
-  // A leader's own comment is always `myComment`, never one of `comments`, whichever view they get.
-  const isLeader = reader.role === 'COURSE_LEADER';
+  // A class admin's own comment is always `myComment`, never one of `comments`, whichever view they get.
+  const isLeader = isClassAdmin(reader.role);
 
   if (view === 'owner') {
     const shown = await submittedComments(ctx, id, dek, isLeader ? reader.id : undefined);

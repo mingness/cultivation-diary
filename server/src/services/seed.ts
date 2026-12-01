@@ -84,6 +84,12 @@ export const SEED_USERS: readonly SeedUser[] = [
     deletedAfterSeed: true,
   },
   {
+    username: 'ta.helper',
+    role: 'TA',
+    profile: person('周', '靜宜'),
+    note: 'a TA (D41): reviews shared entries only; entries sent to leaders only never show',
+  },
+  {
     username: 'student.full',
     role: 'NORMAL_USER',
     profile: person('陳', '明德', { address: '[地址 1]', phone: '+852 5555 0101' }),

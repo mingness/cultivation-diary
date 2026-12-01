@@ -86,8 +86,8 @@ function ForRoles({ roles }: { roles: readonly Role[] }) {
   return roles.includes(me.role) ? <Outlet /> : <NotFound />;
 }
 
-const WRITERS: readonly Role[] = ['NORMAL_USER', 'COURSE_LEADER'];
-const LEADERS: readonly Role[] = ['COURSE_LEADER'];
+const WRITERS: readonly Role[] = ['NORMAL_USER', 'TA', 'COURSE_LEADER'];
+const CLASS_ADMINS: readonly Role[] = ['TA', 'COURSE_LEADER'];
 const ADMINS: readonly Role[] = ['SYS_ADMIN'];
 
 /** Detail screens hide the phone tab bar and show a back button instead (FRONTEND.md §3). */
@@ -243,7 +243,7 @@ const router = createBrowserRouter([
           { index: true, element: <Home /> },
           { path: '/me', element: <AccountScreen /> },
           { element: <ForRoles roles={WRITERS} />, children: diaryRoutes },
-          { element: <ForRoles roles={LEADERS} />, children: reviewRoutes },
+          { element: <ForRoles roles={CLASS_ADMINS} />, children: reviewRoutes },
           { element: <ForRoles roles={ADMINS} />, children: adminRoutes },
           countRoute,
           { path: '*', element: <NotFound /> },

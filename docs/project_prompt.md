@@ -34,10 +34,12 @@ This is a private diary platform with a supervision workflow:
 | Role | Count | Purpose |
 |---|---|---|
 | NORMAL_USER | any | Write diaries, read open diaries, report counts |
+| TA | any | Help run the class like a leader (comments, stop sharing, 持誦 settings) but read only *shared* diaries, never ones sent to leaders only; may keep their own diary (D41) |
 | COURSE_LEADER | one or more | Read all submitted diaries, write comments, stop sharing; may keep their own diary |
 | SYS_ADMIN | one or more (the last one cannot be deleted or demoted) | Manage users & documents (metadata only), reset passwords, administer 报数 |
 
 - Each account has exactly one role. A COURSE_LEADER may also keep their own diary, exactly like a NORMAL_USER. Leaders treat it like anyone's: they (and other leaders) may comment on it, and other leaders may stop sharing it.
+- A TA's own diary is read by the leaders, like a student's; other TAs never see what a TA sends to leaders only.
 - SYS_ADMIN accounts must log in with a second factor (authenticator app, TOTP).
 - **Production starts empty.** The first SYS_ADMIN is created with a server command-line tool. SYS_ADMINs then create other accounts and assign roles. Nobody registers (§4.2).
 - **Test environments** are seeded with sample accounts and diaries (§11). The seed must refuse to run against production.
@@ -70,7 +72,7 @@ This is a private diary platform with a supervision workflow:
 ### 4.1 Login
 - Username + password + **human verification** (CAPTCHA). CAPTCHA failure refreshes the question automatically. SYS_ADMIN additionally enters a 6-digit authenticator code.
 - CAPTCHA = a distorted image of a simple **addition or subtraction** question (never ×/÷). Image styling: gradient background, ~200 random colored noise dots, per-character random rotation/skew/color, 5 Bézier interference curves, 15 faint decoy characters. A "更新" refresh button sits beside it. The answer must never be sent to the client in readable form.
-- Login lands on the role home (COURSE_LEADER → leader home, SYS_ADMIN → management home, else user home); 报数 is one tab away.
+- Login lands on the role home (COURSE_LEADER or TA → leader home, SYS_ADMIN → management home, else user home); 报数 is one tab away.
 - A **"remember this device"** option keeps the user logged in on that device (browser or installed app) for up to 90 days of inactivity, without storing the password. Devices are listed on the account page and can be signed out individually.
 - Rate-limit login attempts per IP and per username.
 

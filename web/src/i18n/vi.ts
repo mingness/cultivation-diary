@@ -163,10 +163,11 @@ export const vi: Messages = {
   'audience.otherLeaders': 'Những người hướng dẫn khác',
   'audience.class': 'Người hướng dẫn và cả lớp',
   'audience.meHint': 'Chỉ bạn thấy được.',
-  'audience.leadersHint': 'Người hướng dẫn đọc được và có thể phê.',
+  // TAs (D41, 2026-12-01): drafted, for the reviewer.
+  'audience.leadersHint': 'Người hướng dẫn đọc được và có thể phê. Trợ giảng không xem được.',
   'audience.otherLeadersHint': 'Những người hướng dẫn khác đọc được và có thể phê.',
   'audience.classHint':
-    'Người hướng dẫn và các bạn cùng lớp đọc được bài này và các lời phê đã gửi.',
+    'Người hướng dẫn, trợ giảng và các bạn cùng lớp đọc được bài này và các lời phê đã gửi.',
   'audience.meLocked': 'Bài đã có lời phê nên không thể trở lại Chỉ mình tôi.',
   'audience.sendTitle': 'Gửi cho người hướng dẫn?',
   'audience.sendTitleLeader': 'Gửi cho những người hướng dẫn khác?',
@@ -612,6 +613,7 @@ export const vi: Messages = {
   'account.totpOn': 'Đã bật ứng dụng xác thực: khi đăng nhập sẽ cần mã của nó.',
 
   'admin.role.NORMAL_USER': 'Học viên',
+  'admin.role.TA': 'Trợ giảng', // D41, for the reviewer
   'admin.role.COURSE_LEADER': 'Người hướng dẫn',
   'admin.role.SYS_ADMIN': 'Quản trị viên',
   'attention.rule.limit_reached': 'Đạt giới hạn mỗi ngày',

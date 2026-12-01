@@ -1,21 +1,35 @@
 /**
- * The leader's review lists (spec §6.3, docs/FRONTEND.md §4.7): every submitted entry, the leader's own included.
+ * The review lists (spec §6.3, docs/FRONTEND.md §4.7): every submitted entry the class admin reviews, their own
+ * included. A leader reviews every submitted entry; a TA only those `taReaches` allows (D41).
  * Titles are plaintext by design (spec §3) and names come from profiles, so nothing here touches diary
  * content or the diary keyring.
  */
-import { and, asc, desc, eq, gte, isNotNull, lt, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { LeaderDocumentRow } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { documents } from '../db/schema.js';
+import type { Actor } from '../domain/authz/policy.js';
 import { ACTIVITY_RETENTION_MS } from '../jobs.js';
 import { monthDates } from '../domain/count/schedule.js';
 import { diaryKeepers, peopleByIds } from './people.js';
 
 type Row = z.infer<typeof LeaderDocumentRow>;
 
-/** Entries a leader reviews: every submitted one. */
-const reviewable: SQL[] = [isNotNull(documents.firstSubmittedAt)];
+/**
+ * The entries this class admin reviews: for a leader every submitted one; for a TA their own and the shared
+ * ones. The same rule as `documentView`/`taReaches` in domain/authz/policy.ts, in SQL; change them together.
+ * Every list and count below goes through it.
+ */
+function reviewableBy(actor: Actor): SQL[] {
+  const submitted = isNotNull(documents.firstSubmittedAt);
+  if (actor.role === 'COURSE_LEADER') return [submitted];
+  const reached = or(
+    eq(documents.ownerId, actor.id),
+    inArray(documents.access, ['course', 'everyone']),
+  );
+  return reached ? [submitted, reached] : [submitted];
+}
 
 /**
  * The leader hasn't opened the entry since its last submission (the read audit, docs/ARCHITECTURE.md §9), and
@@ -95,14 +109,14 @@ async function count(ctx: AppContext, where: SQL[]): Promise<number> {
 /** Everyone's submitted entries for one Beijing date, most recently submitted first, paged (spec §6.1). */
 export async function documentsOnDate(
   ctx: AppContext,
-  leaderId: string,
+  actor: Actor,
   date: string,
   page: number,
   size: number,
 ) {
-  const where = [...reviewable, eq(documents.diaryDate, date)];
+  const where = [...reviewableBy(actor), eq(documents.diaryDate, date)];
   const [documentsFound, total] = await Promise.all([
-    rows(ctx, leaderId, where, [desc(documents.lastSubmittedAt), asc(documents.id)], {
+    rows(ctx, actor.id, where, [desc(documents.lastSubmittedAt), asc(documents.id)], {
       limit: size,
       offset: (page - 1) * size,
     }),
@@ -115,16 +129,11 @@ export async function documentsOnDate(
  * 新: submitted entries this leader hasn't read since they were last submitted, newest first, paged. Only the
  * last 90 days count: the read audit is kept that long, so anything older would look unread for ever.
  */
-export async function unreadDocuments(
-  ctx: AppContext,
-  leaderId: string,
-  page: number,
-  size: number,
-) {
+export async function unreadDocuments(ctx: AppContext, actor: Actor, page: number, size: number) {
   const since = new Date(ctx.clock().getTime() - ACTIVITY_RETENTION_MS);
-  const where = [...reviewable, gte(documents.lastSubmittedAt, since), unreadBy(leaderId)];
+  const where = [...reviewableBy(actor), gte(documents.lastSubmittedAt, since), unreadBy(actor.id)];
   const [documentsFound, total] = await Promise.all([
-    rows(ctx, leaderId, where, [desc(documents.lastSubmittedAt), asc(documents.id)], {
+    rows(ctx, actor.id, where, [desc(documents.lastSubmittedAt), asc(documents.id)], {
       limit: size,
       offset: (page - 1) * size,
     }),
@@ -136,37 +145,40 @@ export async function unreadDocuments(
 /** One user's submitted entries for a Beijing month, newest first: a whole month is one page (spec §6.1). */
 export async function documentsOfUser(
   ctx: AppContext,
-  leaderId: string,
+  actor: Actor,
   userId: string,
   month: string,
 ) {
   const found = await rows(
     ctx,
-    leaderId,
-    [...reviewable, eq(documents.ownerId, userId), ...inMonth(month)],
+    actor.id,
+    [...reviewableBy(actor), eq(documents.ownerId, userId), ...inMonth(month)],
     [desc(documents.diaryDate), desc(documents.createdAt)],
   );
   return { documents: found, total: found.length, page: 1, size: found.length };
 }
 
-/** Submitted entries per date in the month, for the calendar's dots. */
-export async function calendarCounts(ctx: AppContext, month: string) {
+/** Submitted entries this class admin reviews per date in the month, for the calendar's dots. */
+export async function calendarCounts(ctx: AppContext, actor: Actor, month: string) {
   const found = await ctx.db
     .select({ date: documents.diaryDate, n: sql<number>`count(*)::int` })
     .from(documents)
-    .where(and(...reviewable, ...inMonth(month)))
+    .where(and(...reviewableBy(actor), ...inMonth(month)))
     .groupBy(documents.diaryDate);
   return { counts: Object.fromEntries(found.map((r) => [r.date, r.n])) };
 }
 
-/** The 學員 list: everyone who keeps a diary, with their submitted entries this month (zero included). */
-export async function usersWithMonthCounts(ctx: AppContext, month: string) {
+/**
+ * The 學員 list: everyone who keeps a diary, with the submitted entries this class admin reviews from this
+ * month (zero included).
+ */
+export async function usersWithMonthCounts(ctx: AppContext, actor: Actor, month: string) {
   const [people, counts] = await Promise.all([
     diaryKeepers(ctx),
     ctx.db
       .select({ ownerId: documents.ownerId, n: sql<number>`count(*)::int` })
       .from(documents)
-      .where(and(...reviewable, ...inMonth(month)))
+      .where(and(...reviewableBy(actor), ...inMonth(month)))
       .groupBy(documents.ownerId),
   ]);
   const byOwner = new Map(counts.map((c) => [c.ownerId, c.n]));
