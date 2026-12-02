@@ -282,6 +282,15 @@ and **my comment**. A shared entry shows its 已開放 chip with a small 取消�
 
 ### 4.9 班級 (Class): announcements and shared diaries (D32, D33; added 2026-11-13, merged with D38's 班級 2026-12-01)
 
+- **Homework (D41, 2026-12-02):** a class admin ticks "This is homework" in the announcement editor (fixed
+  once published; pinned by default) and may set a due date. Its card shows "Homework", the due date, my
+  own status ("My response: draft / sent" with Continue / Open, or Respond) and "Shared responses: N",
+  which opens the prompt's page (`/class/homework/:id`: the prompt, its questions, the shared responses).
+  My notes lists unanswered prompts above the month (Respond / Continue, Unpin), due or not. A response's
+  editor shows "Homework: title" above the title, prefilled from the prompt, and its who-can-read choice
+  reads Only me / Leaders and TAs / Leaders, TAs and class. Entries elsewhere carry the same "Homework: …"
+  link. TAs' names read "TA …" where leaders' read "Leader …".
+
 The 開放日記 feed (§4.4) grows into the class page: the leaders' announcements (公告) and the entries members
 have shared, in one month feed.
 

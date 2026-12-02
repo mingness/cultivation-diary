@@ -15,7 +15,14 @@ import {
   type OwnDocument,
 } from '@diary/shared';
 import type { AppContext } from '../../context.js';
-import { comments, documentAudio, documents, documentVersions } from '../../db/schema.js';
+import {
+  announcements,
+  comments,
+  documentAudio,
+  documents,
+  documentVersions,
+  users,
+} from '../../db/schema.js';
 import { openText, sealText } from '../../domain/crypto/aead.js';
 import { fieldAad } from '../../domain/crypto/contexts.js';
 import { beijingDate, monthDates } from '../../domain/count/schedule.js';
@@ -102,6 +109,7 @@ export function toOwnDocument(
     state: stateOf(row, pendingAudio),
     access: row.access,
     unsharedByLeader: row.unsharedByLeaderAt !== null,
+    homeworkId: row.homeworkId,
     submitted,
     draft,
     createdAt: row.createdAt.toISOString(),
@@ -120,16 +128,47 @@ async function lockOwn(tx: Tx, ownerId: string, id: string): Promise<DocumentRow
   return row;
 }
 
+/**
+ * A homework response (D41) needs a published prompt and none of the owner's own yet: 404 otherwise, or 409
+ * homework_answered naming the existing response. The owner's row is locked, so two first taps on Respond
+ * can't both pass; the unique index backs this up.
+ */
+async function checkCanAnswer(tx: Tx, ownerId: string, homeworkId: string): Promise<void> {
+  await tx.select({ id: users.id }).from(users).where(eq(users.id, ownerId)).for('update');
+  const [prompt] = await tx
+    .select({ id: announcements.id })
+    .from(announcements)
+    .where(
+      and(
+        eq(announcements.id, homeworkId),
+        eq(announcements.kind, 'homework'),
+        eq(announcements.state, 'published'),
+      ),
+    );
+  if (!prompt) throw new HttpError(404, ErrorCode.NotFound, 'No such homework');
+  const [existing] = await tx
+    .select({ id: documents.id })
+    .from(documents)
+    .where(and(eq(documents.ownerId, ownerId), eq(documents.homeworkId, homeworkId)));
+  if (existing) {
+    throw new HttpError(409, ErrorCode.HomeworkAnswered, 'You already have a response to this', {
+      documentId: existing.id,
+    });
+  }
+}
+
 /** Creates an entry dated today (Beijing), holding the first draft. Counts toward the daily create limit. */
 export async function createDocument(
   ctx: AppContext,
   ownerId: string,
-  input: { title: string; body: string },
+  input: { title: string; body: string; homeworkId?: string | undefined },
 ): Promise<Written> {
   const body = inspectBody(input.body);
   checkSize(body);
   let elevated: Elevated | null = null;
+  const homeworkId = input.homeworkId ?? null;
   const row = await ctx.db.transaction(async (tx) => {
+    if (homeworkId) await checkCanAnswer(tx, ownerId, homeworkId);
     elevated = await consumeDaily(tx, ctx, ownerId, 'create');
     const now = ctx.clock();
     const id = randomUUID();
@@ -146,6 +185,7 @@ export async function createDocument(
         draftCt: draft.ct,
         draftNonce: draft.nonce,
         draftSavedAt: now,
+        homeworkId,
         dekWrapped,
         keyVersion,
         createdAt: now,

@@ -17,8 +17,8 @@ import { diaryKeepers, peopleByIds } from './people.js';
 type Row = z.infer<typeof LeaderDocumentRow>;
 
 /**
- * The entries this class admin reviews: for a leader every submitted one; for a TA their own and the shared
- * ones. The same rule as `documentView`/`taReaches` in domain/authz/policy.ts, in SQL; change them together.
+ * The entries this class admin reviews: for a leader every submitted one; for a TA their own, homework
+ * responses and the shared ones. The same rule as `documentView`/`taReaches` in domain/authz/policy.ts, in SQL; change them together.
  * Every list and count below goes through it.
  */
 function reviewableBy(actor: Actor): SQL[] {
@@ -26,6 +26,7 @@ function reviewableBy(actor: Actor): SQL[] {
   if (actor.role === 'COURSE_LEADER') return [submitted];
   const reached = or(
     eq(documents.ownerId, actor.id),
+    isNotNull(documents.homeworkId),
     inArray(documents.access, ['course', 'everyone']),
   );
   return reached ? [submitted, reached] : [submitted];

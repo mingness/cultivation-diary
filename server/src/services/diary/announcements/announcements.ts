@@ -9,16 +9,17 @@
  * later replies do.
  */
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, gte, lt, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lt, not, or, sql, type SQL } from 'drizzle-orm';
 import {
   ENTRY_LIMITS,
   ErrorCode,
   type ActivityKind,
   type AnnouncementSummary,
+  type MyHomeworkResponse,
   type AnnouncementView,
 } from '@diary/shared';
 import type { AppContext } from '../../../context.js';
-import { announcementReads, announcements, users } from '../../../db/schema.js';
+import { announcementReads, announcements, documents, users } from '../../../db/schema.js';
 import {
   AnnouncementAction,
   canOnAnnouncement,
@@ -29,7 +30,7 @@ import {
 } from '../../../domain/authz/policy.js';
 import { openText, sealText } from '../../../domain/crypto/aead.js';
 import { fieldAad } from '../../../domain/crypto/contexts.js';
-import { beijingDayRange, monthDates } from '../../../domain/count/schedule.js';
+import { beijingDate, beijingDayRange, monthDates } from '../../../domain/count/schedule.js';
 import { inspectBody } from '../../../domain/diary/sanitize.js';
 import { forbidden, HttpError } from '../../../http-errors.js';
 import { peopleByIds } from '../../people.js';
@@ -93,6 +94,46 @@ function unreadCondition(actorId: string): SQL {
          AND r.created_at > coalesce(${lastReadAt(actorId)}, ${joinedAt(actorId)}))))`;
 }
 
+/** The actor's own responses to these homework prompts (D41), by prompt. Only ever their own. */
+async function myResponses(
+  ctx: AppContext,
+  actor: Actor,
+  promptIds: readonly string[],
+): Promise<Map<string, MyHomeworkResponse>> {
+  if (promptIds.length === 0) return new Map();
+  const rows = await ctx.db
+    .select({
+      id: documents.id,
+      homeworkId: documents.homeworkId,
+      firstSubmittedAt: documents.firstSubmittedAt,
+      commentCount: sql<number>`(
+        SELECT count(*)::int FROM comments c
+         WHERE c.document_id = documents.id AND c.state = 'submitted')`,
+      hasUnseenComment: sql<boolean>`EXISTS (
+        SELECT 1 FROM comments c
+         WHERE c.document_id = documents.id AND c.state = 'submitted' AND c.seen_by_owner_at IS NULL)`,
+    })
+    .from(documents)
+    .where(and(eq(documents.ownerId, actor.id), inArray(documents.homeworkId, [...promptIds])));
+  return new Map(
+    rows.flatMap((r) =>
+      r.homeworkId
+        ? [
+            [
+              r.homeworkId,
+              {
+                documentId: r.id,
+                state: r.firstSubmittedAt ? ('sent' as const) : ('draft' as const),
+                commentCount: r.commentCount,
+                hasUnseenComment: r.hasUnseenComment,
+              },
+            ],
+          ]
+        : [],
+    ),
+  );
+}
+
 /** Summaries of the announcements matching `where`, in `orderBy` order, as `actor` sees them. */
 async function summaries(
   ctx: AppContext,
@@ -109,6 +150,11 @@ async function summaries(
       publishedAt: announcements.publishedAt,
       editedAt: announcements.editedAt,
       pinned: announcements.pinned,
+      kind: announcements.kind,
+      dueOn: announcements.dueOn,
+      sharedResponses: sql<number>`(
+        SELECT count(*)::int FROM documents d
+         WHERE d.homework_id = ${A.id} AND d.access IN ('course', 'everyone'))`,
       replyCount: sql<number>`(
         SELECT count(*)::int FROM announcement_replies r WHERE r.announcement_id = ${A.id})`,
       unread: sql<boolean>`${unreadCondition(actor.id)}`,
@@ -130,20 +176,40 @@ async function summaries(
     rows.flatMap((r) => (r.authorId ? [r.authorId] : [])),
   );
   const leader = hasCapability(actor, Capability.PostAnnouncements);
+  const mine = await myResponses(
+    ctx,
+    actor,
+    rows.filter((r) => r.kind === 'homework').map((r) => r.id),
+  );
   return rows.map((r) => ({
     id: r.id,
     title: r.title,
     state: r.state,
     authorName: (r.authorId && authors.get(r.authorId)?.name) ?? null,
+    authorTa: r.authorId ? (authors.get(r.authorId)?.ta ?? false) : false,
     mine: r.authorId === actor.id,
     publishedAt: r.publishedAt?.toISOString() ?? null,
     editedAt: r.editedAt?.toISOString() ?? null,
     pinned: r.pinned,
+    kind: r.kind,
+    dueOn: r.dueOn,
+    myResponse: mine.get(r.id) ?? null,
+    sharedResponses: r.kind === 'homework' ? r.sharedResponses : 0,
     replyCount: r.replyCount,
     unread: r.unread,
     ...(leader && r.state === 'published' ? { seenBy: { read: r.seenRead, of: r.seenOf } } : {}),
   }));
 }
+
+/**
+ * Pinned and still current: a homework prompt leaves the pinned section once its due date has passed (D41),
+ * and is then listed in its month like any other.
+ */
+const pinnedNow = (today: string): SQL | undefined =>
+  and(
+    eq(announcements.pinned, true),
+    or(isNull(announcements.dueOn), gte(announcements.dueOn, today)),
+  );
 
 /**
  * The class page's list for a Beijing month (by publish time), newest first; pinned announcements separately
@@ -155,14 +221,15 @@ export async function listAnnouncements(ctx: AppContext, actor: Actor, month: st
   const to = beijingDayRange(next).start;
   const published = eq(announcements.state, 'published');
   const newest = [desc(announcements.publishedAt), desc(announcements.id)];
+  const top = pinnedNow(beijingDate(ctx.clock())) ?? sql`false`;
   const [pinned, inMonth, drafts] = await Promise.all([
-    summaries(ctx, actor, and(published, eq(announcements.pinned, true)), newest),
+    summaries(ctx, actor, and(published, top), newest),
     summaries(
       ctx,
       actor,
       and(
         published,
-        eq(announcements.pinned, false),
+        not(top),
         gte(announcements.publishedAt, from),
         lt(announcements.publishedAt, to),
       ),
@@ -251,13 +318,26 @@ interface SaveInput {
   readonly body: string;
   readonly state: 'draft' | 'published';
   readonly pinned: boolean;
+  /** Defaults to a notice with no due date. */
+  readonly kind?: 'notice' | 'homework';
+  readonly dueOn?: string | null;
 }
+
+/** The input with its defaults filled in. */
+const settled = (input: SaveInput) => ({
+  ...input,
+  kind: input.kind ?? 'notice',
+  dueOn: input.dueOn ?? null,
+});
 
 /**
  * Checks the per-announcement limits (the entry limits, spec §5.5). A draft may run long; publishing needs a
  * title and at most 5,000 visible characters.
  */
-function inspect(input: SaveInput) {
+function inspect(input: ReturnType<typeof settled>) {
+  if (input.dueOn !== null && input.kind !== 'homework') {
+    throw new HttpError(400, ErrorCode.ValidationFailed, 'Only homework has a due date');
+  }
   const body = inspectBody(input.body);
   checkSize(body);
   if (input.state === 'published') {
@@ -273,9 +353,10 @@ function inspect(input: SaveInput) {
 export async function createAnnouncement(
   ctx: AppContext,
   leader: Actor,
-  input: SaveInput,
+  saved: SaveInput,
 ): Promise<AnnouncementWritten> {
   if (!hasCapability(leader, Capability.PostAnnouncements)) throw forbidden();
+  const input = settled(saved);
   const body = inspect(input);
   const id = randomUUID();
   const { dek, dekWrapped, keyVersion } = newAnnouncementKey(ctx, id);
@@ -293,6 +374,8 @@ export async function createAnnouncement(
       state: input.state,
       publishedAt: publish ? now : null,
       pinned: input.pinned,
+      kind: input.kind,
+      dueOn: input.dueOn,
       dekWrapped,
       keyVersion,
       createdAt: now,
@@ -319,8 +402,9 @@ export async function saveAnnouncement(
   ctx: AppContext,
   leader: Actor,
   id: string,
-  input: SaveInput,
+  saved: SaveInput,
 ): Promise<AnnouncementWritten> {
+  const input = settled(saved);
   const body = inspect(input);
   const title = input.title.trim();
   const result = await ctx.db.transaction(async (tx) => {
@@ -334,10 +418,20 @@ export async function saveAnnouncement(
         'A published announcement cannot go back to a draft',
       );
     }
+    // Students may already be answering it (D41), so what it is can't change once the class has seen it.
+    if (row.state === 'published' && input.kind !== row.kind) {
+      throw new HttpError(
+        409,
+        ErrorCode.InvalidTransition,
+        'A published announcement cannot change between notice and homework',
+      );
+    }
     const dek = announcementKey(ctx, id, row.dekWrapped);
     const textChanged = row.title !== title || openBody(dek, row) !== body.html;
     const publishing = row.state === 'draft' && input.state === 'published';
-    if (!textChanged && !publishing && row.pinned === input.pinned) {
+    const settingsChanged =
+      row.pinned !== input.pinned || row.kind !== input.kind || row.dueOn !== input.dueOn;
+    if (!textChanged && !publishing && !settingsChanged) {
       return { activity: null, elevated: null };
     }
     const elevated = publishing ? await consumeDaily(tx, ctx, leader.id, 'announce') : null;
@@ -350,8 +444,10 @@ export async function saveAnnouncement(
         ...(sealed ? { bodyCt: sealed.ciphertext, bodyNonce: sealed.nonce } : {}),
         state: input.state,
         pinned: input.pinned,
+        kind: input.kind,
+        dueOn: input.dueOn,
         ...(publishing ? { publishedAt: now } : {}),
-        // Only a change readers already saw is an edit; pinning isn't one.
+        // Only a change readers already saw is an edit; pinning or the due date isn't one.
         ...(row.state === 'published' && textChanged ? { editedAt: now } : {}),
         updatedAt: now,
       })

@@ -95,9 +95,14 @@ function Editor({ initial }: { initial: AnnouncementView | null }) {
   });
   const [title, setTitle] = useState(initial?.title ?? '');
   const [pinned, setPinned] = useState(initial?.pinned ?? false);
+  // Homework (D41): fixed once published; the due date is optional.
+  const [homework, setHomework] = useState(initial?.kind === 'homework');
+  const [dueOn, setDueOn] = useState(initial?.dueOn ?? '');
   const [saved, setSaved] = useState({
     title: initial?.title ?? '',
     pinned: initial?.pinned ?? false,
+    homework: initial?.kind === 'homework',
+    dueOn: initial?.dueOn ?? '',
   });
   const [status, setStatus] = useState<SaveStatus>({ kind: 'idle' });
   const [message, setMessage] = useState<EditorMessage | null>(null);
@@ -138,7 +143,12 @@ function Editor({ initial }: { initial: AnnouncementView | null }) {
       },
   });
 
-  const dirty = (view?.bodyChanged ?? false) || title !== saved.title || pinned !== saved.pinned;
+  const dirty =
+    (view?.bodyChanged ?? false) ||
+    title !== saved.title ||
+    pinned !== saved.pinned ||
+    homework !== saved.homework ||
+    (homework && dueOn !== saved.dueOn);
   useReportUnsaved(dirty);
   const chars = view?.chars ?? 0;
   const saving = status.kind === 'saving';
@@ -157,13 +167,15 @@ function Editor({ initial }: { initial: AnnouncementView | null }) {
     if (!editor || busy.current) return false;
     busy.current = true;
     const doc = editor.state.doc;
-    const sent = { title, pinned };
+    const sent = { title, pinned, homework, dueOn: homework ? dueOn : '' };
     const content: AnnouncementContent = {
       title: title.trim(),
       // An empty editor still holds an empty paragraph; send nothing, so the card shows no empty box.
       body: editor.isEmpty ? '' : editor.getHTML(),
       state,
       pinned,
+      kind: homework ? 'homework' : 'notice',
+      dueOn: homework && dueOn ? dueOn : null,
     };
     setStatus({ kind: 'saving' });
     setMessage(null);
@@ -277,6 +289,29 @@ function Editor({ initial }: { initial: AnnouncementView | null }) {
         value={title}
         onChange={(e) => setTitle(e.target.value)}
       />
+      <CheckboxRow
+        label={t('announcementEditor.homework')}
+        hint={t(
+          server.published ? 'announcementEditor.homeworkFixed' : 'announcementEditor.homeworkHint',
+        )}
+        checked={homework}
+        disabled={server.published}
+        onChange={(e) => {
+          setHomework(e.target.checked);
+          // Homework is pinned unless the writer says otherwise (D41).
+          if (e.target.checked && !saved.homework) setPinned(true);
+        }}
+      />
+      {homework && (
+        <TextField
+          type="date"
+          label={t('announcementEditor.dueOn')}
+          hint={t('announcementEditor.dueOnHint')}
+          optional
+          value={dueOn}
+          onChange={(e) => setDueOn(e.target.value)}
+        />
+      )}
       <CheckboxRow
         label={t('announcementEditor.pin')}
         hint={t('announcementEditor.pinHint')}

@@ -29,6 +29,7 @@ export const diaryKeys = {
   all: ['documents'] as const,
   mine: (month: string) => ['documents', 'mine', month] as const,
   open: (month: string) => ['documents', 'open', month] as const,
+  responses: (homeworkId: string) => ['documents', 'responses', homeworkId] as const,
   entry: (id: string) => ['documents', 'entry', id] as const,
   versions: (id: string) => ['documents', 'versions', id] as const,
 };
@@ -49,6 +50,15 @@ export function useOpenDocuments(month: string, enabled = true) {
     queryKey: diaryKeys.open(month),
     queryFn: () =>
       api<z.infer<typeof OpenDocumentList>>('GET', `/api/documents/open?month=${month}`),
+  });
+}
+
+/** Every response to one homework prompt that its author shared with the class (D41). */
+export function useSharedResponses(homeworkId: string) {
+  return useQuery({
+    queryKey: diaryKeys.responses(homeworkId),
+    queryFn: () =>
+      api<z.infer<typeof OpenDocumentList>>('GET', `/api/documents/open?homework=${homeworkId}`),
   });
 }
 
@@ -75,7 +85,14 @@ export function useVersions(id: string, enabled: boolean) {
 export function storeOwnDocument(queryClient: QueryClient, document: OwnDocument): void {
   queryClient.setQueryData<EntryView>(diaryKeys.entry(document.id), (old) => {
     if (old?.view !== 'owner') {
-      return { ...document, view: 'owner', comments: [], myComment: null, audio: [] };
+      return {
+        ...document,
+        view: 'owner',
+        comments: [],
+        myComment: null,
+        audio: [],
+        homework: null,
+      };
     }
     const audio =
       document.state === 'submitted'
@@ -85,6 +102,11 @@ export function storeOwnDocument(queryClient: QueryClient, document: OwnDocument
   });
   void queryClient.invalidateQueries({ queryKey: ['documents', 'mine'] });
   void queryClient.invalidateQueries({ queryKey: diaryKeys.versions(document.id) });
+  // A homework response changes my status on its prompt and my homework list (D41).
+  if (document.homeworkId) {
+    void queryClient.invalidateQueries({ queryKey: ['announcements'] });
+    void queryClient.invalidateQueries({ queryKey: ['homework'] });
+  }
 }
 
 export interface EntryContent {
@@ -93,7 +115,9 @@ export interface EntryContent {
 }
 
 export const saveEntry = {
-  create: (content: EntryContent) => api<OwnDocument>('POST', '/api/documents', content),
+  /** `homeworkId` makes the new entry a response to that prompt, for good (D41). */
+  create: (content: EntryContent, homeworkId?: string) =>
+    api<OwnDocument>('POST', '/api/documents', homeworkId ? { ...content, homeworkId } : content),
   draft: (id: string, content: EntryContent) =>
     api<OwnDocument>('PUT', `/api/documents/${id}/draft`, content),
   submit: (id: string, content: EntryContent) =>

@@ -195,7 +195,7 @@ describe('seed entries (spec §11)', () => {
     expect(dump[0]!.text).not.toContain('計數器');
   });
 
-  it('include announcements from both leaders, one pinned and one draft, with replies (spec §11)', async () => {
+  it('include announcements from both leaders (one pinned, one draft) with replies, and a TA’s homework with responses (spec §11)', async () => {
     // Seeding again replaces them: none is left behind as a former leader's.
     await seed(t.ctx, { reset: true });
     const { rows } = await t.testDb.database.pool.query<{
@@ -203,15 +203,20 @@ describe('seed entries (spec §11)', () => {
       orphans: number;
       pinned: number;
       drafts: number;
+      homework: number;
       replies: number;
+      responses: number;
     }>(`
       SELECT count(DISTINCT author_id)::int AS authors,
              count(*) FILTER (WHERE author_id IS NULL)::int AS orphans,
-             count(*) FILTER (WHERE pinned)::int AS pinned,
+             count(*) FILTER (WHERE pinned AND kind = 'notice')::int AS pinned,
              count(*) FILTER (WHERE state = 'draft')::int AS drafts,
-             (SELECT count(*)::int FROM announcement_replies) AS replies
+             count(*) FILTER (WHERE kind = 'homework')::int AS homework,
+             (SELECT count(*)::int FROM announcement_replies) AS replies,
+             (SELECT count(*)::int FROM documents WHERE homework_id IS NOT NULL) AS responses
         FROM announcements`);
-    expect(rows[0]).toMatchObject({ authors: 2, orphans: 0, pinned: 1, drafts: 1 });
+    expect(rows[0]).toMatchObject({ authors: 3, orphans: 0, pinned: 1, drafts: 1, homework: 1 });
     expect(rows[0]!.replies).toBeGreaterThanOrEqual(2);
+    expect(rows[0]!.responses).toBeGreaterThanOrEqual(2);
   });
 });

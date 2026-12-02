@@ -16,6 +16,7 @@ import type { Access, Profile, Role } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { announcements, comments, countRecitations, users } from '../db/schema.js';
 import { generateTotpSecret } from '../domain/auth/totp.js';
+import { beijingDate } from '../domain/count/schedule.js';
 import type { AlertRule } from '../domain/limits/attention.js';
 import { raiseAlert } from './activity.js';
 import { AdminToolError, enableTotp } from './admin-tools.js';
@@ -365,6 +366,10 @@ interface SeedAnnouncement {
   readonly body: string;
   readonly state: 'draft' | 'published';
   readonly pinned?: boolean;
+  /** A homework prompt (D41), due this many days after today (negative: already past). */
+  readonly homeworkDueInDays?: number;
+  /** Homework responses: [author, text, what they did with it]. */
+  readonly responses?: readonly (readonly [string, string, 'draft' | 'sent' | 'shared'])[];
   /** [author, hours after publishing, text]. */
   readonly replies?: readonly (readonly [string, number, string])[];
 }
@@ -394,6 +399,22 @@ export const SEED_ANNOUNCEMENTS: readonly SeedAnnouncement[] = [
       ['student.commented', 3, '好的，會準備。'],
       ['ta.helper', 4, '讀書會的連結會在週六前貼出。'],
     ],
+  },
+  {
+    // A TA's prompt (D41). student.daily and student.new haven't answered it, so it's in their notes.
+    leader: 'ta.helper',
+    daysAgo: 1,
+    title: '本週作業：念佛的體會',
+    body: p('請寫下這週念佛時的一個體會，三五句即可。', '有問題可以在下面留言。'),
+    state: 'published',
+    pinned: true,
+    homeworkDueInDays: 5,
+    responses: [
+      ['student.full', '念佛時心比較靜，雜念來了也能回來。', 'sent'],
+      ['student.shared', '早上念佛十分鐘，一天都比較安定。', 'shared'],
+      ['student.commented', '還在想怎麼寫……', 'draft'],
+    ],
+    replies: [['student.new', 2, '請問要寫多長？']],
   },
   {
     leader: 'leader.voice',
@@ -582,8 +603,33 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
     const { announcement } = await createAnnouncement(
       { ...ctx, clock: () => new Date(at) },
       userNamed(spec.leader),
-      { title: spec.title, body: spec.body, state: spec.state, pinned: spec.pinned ?? false },
+      {
+        title: spec.title,
+        body: spec.body,
+        state: spec.state,
+        pinned: spec.pinned ?? false,
+        kind: spec.homeworkDueInDays === undefined ? 'notice' : 'homework',
+        dueOn:
+          spec.homeworkDueInDays === undefined
+            ? null
+            : beijingDate(new Date(now + spec.homeworkDueInDays * 86_400_000)),
+      },
     );
+    for (const [username, text, done] of spec.responses ?? []) {
+      const owner = userNamed(username);
+      const answerCtx = { ...ctx, clock: () => new Date(at + 3_600_000) };
+      const body = p(text);
+      const { document } = await createDocument(answerCtx, owner.id, {
+        title: spec.title,
+        body,
+        homeworkId: announcement.id,
+      });
+      if (done === 'draft') continue;
+      await submitDocument(answerCtx, owner.id, document.id, { title: spec.title, body });
+      if (done === 'shared') {
+        await changeAccess(answerCtx, owner, document.id, { kind: 'share', scope: 'course' });
+      }
+    }
     for (const [username, hours, text] of spec.replies ?? []) {
       const author = created.get(username);
       if (!author) throw new Error(`seed reply from unknown user ${username}`);

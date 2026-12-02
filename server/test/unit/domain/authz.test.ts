@@ -32,50 +32,49 @@ const ACTORS = {
 type ActorName = keyof typeof ACTORS;
 
 const ACCESS: readonly Access[] = ['private', 'course', 'everyone'];
-const doc = (submitted: boolean, access: Access): DocumentFacts => ({
+const doc = (submitted: boolean, access: Access, homework = false): DocumentFacts => ({
   ownerId: OWNER_ID,
   submitted,
   access,
+  homework,
 });
 
 describe('documentView', () => {
-  // [actor, submitted, access, expected view]
-  const expected: [ActorName, boolean, Access, DocumentView | null][] = [];
+  // [actor, submitted, access, homework, expected view]
+  const expected: [ActorName, boolean, Access, boolean, DocumentView | null][] = [];
   for (const access of ACCESS) {
     for (const submitted of [false, true]) {
-      expected.push(['owner', submitted, access, 'owner']);
-      expected.push(['ownerLeader', submitted, access, 'owner']);
-      expected.push(['sysAdmin', submitted, access, 'metadata']);
-      expected.push(['ownerTa', submitted, access, 'owner']);
-      expected.push(['otherLeader', submitted, access, submitted ? 'leader' : null]);
-      // D41: a TA never sees an entry sent to leaders only.
-      expected.push([
-        'otherTa',
-        submitted,
-        access,
-        submitted && access !== 'private' ? 'leader' : null,
-      ]);
-      expected.push([
-        'otherUser',
-        submitted,
-        access,
-        submitted && access !== 'private' ? 'reader' : null,
-      ]);
+      for (const homework of [false, true]) {
+        const row = (actor: ActorName, view: DocumentView | null) =>
+          expected.push([actor, submitted, access, homework, view]);
+        row('owner', 'owner');
+        row('ownerLeader', 'owner');
+        row('sysAdmin', 'metadata');
+        row('ownerTa', 'owner');
+        row('otherLeader', submitted ? 'leader' : null);
+        // D41: a TA reaches sent homework responses and shared entries, never one sent to leaders only.
+        row('otherTa', submitted && (homework || access !== 'private') ? 'leader' : null);
+        // Homework doesn't widen what classmates read: only sharing does.
+        row('otherUser', submitted && access !== 'private' ? 'reader' : null);
+      }
     }
   }
 
-  it.each(expected)('%s, submitted=%s, %s → %s', (actor, submitted, access, view) => {
-    expect(documentView(ACTORS[actor], doc(submitted, access))).toBe(view);
-  });
+  it.each(expected)(
+    '%s, submitted=%s, %s, homework=%s → %s',
+    (actor, submitted, access, hw, view) => {
+      expect(documentView(ACTORS[actor], doc(submitted, access, hw))).toBe(view);
+    },
+  );
 });
 
 describe('canOnDocument', () => {
   const A = DocumentAction;
   // Who may perform each action, by [actor kind][submitted]. Access state doesn't change WHO may act, except
-  // for a TA (D41): `shared` means only once the entry is shared with the class.
+  // for a TA (D41): `reached` means only a homework response or an entry shared with the class.
   const allowed: Record<
     DocumentAction,
-    Record<ActorName, [notSubmitted: boolean, submitted: boolean | 'shared']>
+    Record<ActorName, [notSubmitted: boolean, submitted: boolean | 'reached']>
   > = {
     [A.Edit]: {
       owner: [true, true],
@@ -102,7 +101,7 @@ describe('canOnDocument', () => {
       otherLeader: [false, true],
       sysAdmin: [false, false],
       ownerTa: [true, true],
-      otherTa: [false, 'shared'],
+      otherTa: [false, 'reached'],
     },
     [A.Unshare]: {
       owner: [true, true],
@@ -111,7 +110,7 @@ describe('canOnDocument', () => {
       otherLeader: [false, true],
       sysAdmin: [false, false],
       ownerTa: [true, true],
-      otherTa: [false, 'shared'],
+      otherTa: [false, 'reached'],
     },
     [A.Comment]: {
       owner: [false, false],
@@ -120,7 +119,7 @@ describe('canOnDocument', () => {
       otherLeader: [false, true],
       sysAdmin: [false, false],
       ownerTa: [false, true],
-      otherTa: [false, 'shared'],
+      otherTa: [false, 'reached'],
     },
     // D35: leaders record on their own entries only; students never.
     [A.RecordAudio]: {
@@ -143,20 +142,29 @@ describe('canOnDocument', () => {
     },
   };
 
-  const cases: [DocumentAction, ActorName, boolean, Access, boolean][] = [];
-  const resolve = (rule: boolean | 'shared', access: Access) =>
-    rule === 'shared' ? access !== 'private' : rule;
+  const cases: [DocumentAction, ActorName, boolean, Access, boolean, boolean][] = [];
+  const resolve = (rule: boolean | 'reached', access: Access, homework: boolean) =>
+    rule === 'reached' ? homework || access !== 'private' : rule;
   for (const [action, byActor] of Object.entries(allowed) as [
     DocumentAction,
     (typeof allowed)[DocumentAction],
   ][]) {
     for (const [actor, [whenDraft, whenSubmitted]] of Object.entries(byActor) as [
       ActorName,
-      [boolean, boolean | 'shared'],
+      [boolean, boolean | 'reached'],
     ][]) {
       for (const access of ACCESS) {
-        cases.push([action, actor, false, access, whenDraft]);
-        cases.push([action, actor, true, access, resolve(whenSubmitted, access)]);
+        for (const homework of [false, true]) {
+          cases.push([action, actor, false, access, homework, whenDraft]);
+          cases.push([
+            action,
+            actor,
+            true,
+            access,
+            homework,
+            resolve(whenSubmitted, access, homework),
+          ]);
+        }
       }
     }
   }
@@ -165,9 +173,12 @@ describe('canOnDocument', () => {
     expect(Object.keys(allowed).sort()).toEqual(Object.values(DocumentAction).sort());
   });
 
-  it.each(cases)('%s by %s (submitted=%s, %s) → %s', (action, actor, submitted, access, result) => {
-    expect(canOnDocument(ACTORS[actor], action, doc(submitted, access))).toBe(result);
-  });
+  it.each(cases)(
+    '%s by %s (submitted=%s, %s, homework=%s) → %s',
+    (action, actor, submitted, access, homework, result) => {
+      expect(canOnDocument(ACTORS[actor], action, doc(submitted, access, homework))).toBe(result);
+    },
+  );
 
   it('denies unknown actions (default deny)', () => {
     expect(canOnDocument(ACTORS.owner, 'publish' as DocumentAction, doc(true, 'course'))).toBe(

@@ -81,3 +81,9 @@
 .ownEntry:not(.leaderEntry) {
   background: var(--primary-soft);
 }
+
+/* The homework prompt a response answers (D41): a link that wraps, since prompt titles can be long. */
+.homework {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}

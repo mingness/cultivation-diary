@@ -18,6 +18,8 @@ export interface Person {
    * keeps a handful of leaders from sharing a colour.
    */
   readonly leaderColour: number | null;
+  /** A TA (D41), so the app says "TA" rather than "Leader" beside their colour. */
+  readonly ta: boolean;
 }
 
 const columns = {
@@ -30,30 +32,36 @@ const columns = {
 
 function toPerson(
   ctx: AppContext,
-  leaders: ReadonlyMap<string, number>,
+  leaders: ReadonlyMap<string, ClassAdmin>,
   row: { id: string; username: string } & Parameters<typeof openProfile>[2],
 ): Person {
   return {
     id: row.id,
     username: row.username,
-    leaderColour: leaders.get(row.id) ?? null,
+    leaderColour: leaders.get(row.id)?.colour ?? null,
+    ta: leaders.get(row.id)?.ta ?? false,
     name: displayName(openProfile(ctx.config.profileKeyring, row.id, row), row.username),
   };
 }
 
-/** Every current class admin's colour number, by user ID (see `Person.leaderColour`). */
-async function leaderColours(ctx: AppContext): Promise<Map<string, number>> {
+interface ClassAdmin {
+  readonly colour: number;
+  readonly ta: boolean;
+}
+
+/** Every current class admin's colour number and whether they're a TA, by user ID (see `Person`). */
+async function leaderColours(ctx: AppContext): Promise<Map<string, ClassAdmin>> {
   const rows = await ctx.db
-    .select({ id: users.id })
+    .select({ id: users.id, role: users.role })
     .from(users)
     .where(inArray(users.role, ['TA', 'COURSE_LEADER']))
     .orderBy(asc(users.createdAt), asc(users.id));
-  return new Map(rows.map((r, i) => [r.id, i]));
+  return new Map(rows.map((r, i) => [r.id, { colour: i, ta: r.role === 'TA' }]));
 }
 
 /** One user's colour number, or null if they aren't a class admin. */
 export async function leaderColourOf(ctx: AppContext, userId: string): Promise<number | null> {
-  return (await leaderColours(ctx)).get(userId) ?? null;
+  return (await leaderColours(ctx)).get(userId)?.colour ?? null;
 }
 
 /** The people with these IDs, keyed by ID. Unknown IDs (e.g. deleted accounts) are simply absent. */

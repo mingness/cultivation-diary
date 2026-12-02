@@ -40,7 +40,7 @@ import {
   withdrawDocument,
 } from '../services/diary/documents.js';
 import { listVersions, readEntry, type Reader } from '../services/diary/entries.js';
-import { listOpenMonth } from '../services/open-diaries.js';
+import { listOpen } from '../services/open-diaries.js';
 import { changeAccess } from '../services/sharing.js';
 import { tracked } from './tracked.js';
 
@@ -84,13 +84,13 @@ export function documentRoutes(app: FastifyInstance, ctx: AppContext): void {
       schema: {
         tags: TAG,
         summary:
-          '開放日記: open entries in a Beijing calendar month, newest first (read each with GET ' +
-          '/api/documents/:id)',
+          '開放日記: open entries in a Beijing calendar month (?month=), or every shared response to one ' +
+          'homework prompt (?homework=, D41), newest first (read each with GET /api/documents/:id)',
         querystring: OpenDocumentsQuery,
         response: { 200: OpenDocumentList },
       },
     },
-    async (request) => listOpenMonth(ctx, request.query.month),
+    async (request) => listOpen(ctx, request.query),
   );
 
   routes.post(

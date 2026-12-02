@@ -770,8 +770,9 @@ UI labels below are English first; the Chinese and Vietnamese are drafts for rev
   **due date**. In Class it stays in the pinned section until the due date passes or a class admin unpins it,
   then sits in the feed by publish date. Its reply thread stays: students ask questions there, and everyone
   in the class sees them (D32).
-- **Responding:** a **Respond** button (回應, Trả lời) on the prompt card in Class and in a **Homework** list
-  (作業, Bài tập) at the top of My notes. `POST /api/documents` with `{homeworkId}` creates the response,
+- **Responding:** a **Respond** button (回應, Trả lời) on the prompt card in Class, on the prompt's own page
+  (`/class/homework/:id`, also reached from a response's "Homework: …" link) and in a **Homework** list
+  (作業, Bài tập) at the top of My notes. The prompt's author has no Respond on their own prompt. `POST /api/documents` with `{homeworkId}` creates the response,
   titled from the prompt, and refuses a second one (409, opens the existing one instead in the app). The editor shows the
   prompt above the writing. An ordinary entry can never become a response or the other way round, so writing
   meant for leaders only never reaches a TA.
@@ -1108,7 +1109,14 @@ Built before Phase E's recordings (slices 29–30), which are set aside for now.
     entries only.)*
 38. **Prompts and responses:** `announcements.kind/due_on`, `documents.homework_id` (migration); writing a
     prompt, Respond, the homework choice of who can read, the Homework list in My notes with unpinning,
-    `myResponse` on prompt cards, shared responses labelled and listed from the prompt.
+    `myResponse` on prompt cards, shared responses labelled and listed from the prompt. *(Built 2026-12-02:
+    migration 0018; `documentFacts` in the policy (every service builds an entry's facts there);
+    `services/homework.ts` and `routes/homework.ts` (`GET /api/homework/open`, `PUT /api/homework/:id/unpin`);
+    `GET /api/documents/open?homework=`; 409 `homework_answered` names the existing response; the prompt's
+    page `/class/homework/:id` (the prompt, its questions and the shared responses); responses start at
+    `/diary/new/edit?homework=`; `EntryAuthor.ta`, `SubmittedComment.authorTa` and
+    `AnnouncementSummary.authorTa`, so TAs read as "TA …", not "Leader …"; seeded: a TA's prompt with sent,
+    shared and draft responses; `server/test/integration/homework.test.ts`, `web/e2e/homework.spec.ts`.)*
 39. **Review:** `homework_reviews`, the student's Reviewed mark, `GET /api/homework/:id/responses` and the
     class admins' who-has-responded screen.
 

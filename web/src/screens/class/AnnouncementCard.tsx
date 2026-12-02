@@ -16,10 +16,13 @@ import { Notice } from '../../components/Notice.js';
 import { ErrorState, LoadingState } from '../../components/States.js';
 import { useToast } from '../../components/Toast.js';
 import { useI18n } from '../../i18n/index.js';
-import { formatDateTime, formatTime } from '../../lib/dates.js';
+import { formatDateTime, formatDiaryDate, formatTime } from '../../lib/dates.js';
+import { CommentChip } from '../diary/chips.js';
 import { RichContent } from '../diary/RichContent.js';
 import { TranslateBlock } from '../diary/TranslateBlock.js';
 import articleStyles from '../diary/EntryArticle.module.css';
+import styles from './class.module.css';
+import { homeworkPath, respondPath } from './paths.js';
 import { ReplyThread } from './ReplyThread.js';
 
 export function AnnouncementCard({
@@ -86,8 +89,9 @@ function AnnouncementArticle({
       </div>
       <div className={articleStyles.meta}>
         <Chip tone="primary" strong>
-          {t('announcement.chip')}
+          {t(a.kind === 'homework' ? 'homework.chip' : 'announcement.chip')}
         </Chip>
+        {a.dueOn && <span>{t('homework.due', { date: formatDiaryDate(a.dueOn, lang) })}</span>}
         {a.pinned && <Chip>{t('class.pinned')}</Chip>}
         {unread && (
           <Chip tone="blue" strong>
@@ -95,7 +99,9 @@ function AnnouncementArticle({
           </Chip>
         )}
         <span>
-          {a.authorName ? t('entry.leader', { name: a.authorName }) : t('entry.formerLeader')}
+          {a.authorName
+            ? t(a.authorTa ? 'entry.ta' : 'entry.leader', { name: a.authorName })
+            : t('entry.formerLeader')}
         </span>
         {a.publishedAt && <span>{formatDateTime(a.publishedAt, lang)}</span>}
         {a.editedAt && (
@@ -118,7 +124,44 @@ function AnnouncementArticle({
           <TranslateBlock source={{ announcementId: a.id }} />
         </>
       )}
+      {a.kind === 'homework' && <HomeworkActions announcement={a} />}
       <ReplyThread announcement={a} level={level === 2 ? 3 : 4} />
     </article>
+  );
+}
+
+/**
+ * A homework prompt's actions (D41): the reader's own response (never anyone else's) with Respond, Continue
+ * or a link to it, and the responses the class shared. The prompt's author doesn't answer their own.
+ */
+function HomeworkActions({ announcement: a }: { announcement: AnnouncementView }) {
+  const { t } = useI18n();
+  const mine = a.myResponse;
+  return (
+    <div className={styles.homework}>
+      {!a.mine &&
+        (mine === null ? (
+          <Link to={respondPath(a.id)} className={buttonClass('primary', { small: true })}>
+            <Icon name="pen" />
+            {t('homework.respond')}
+          </Link>
+        ) : (
+          <p className={styles.homeworkStatus}>
+            <span>{t(mine.state === 'sent' ? 'homework.mineSent' : 'homework.mineDraft')}</span>
+            {mine.state === 'sent' && (
+              <CommentChip count={mine.commentCount} unseen={mine.hasUnseenComment} />
+            )}
+            <Link
+              to={`/diary/${mine.documentId}/edit`}
+              className={buttonClass('quiet', { small: true })}
+            >
+              {t(mine.state === 'sent' ? 'homework.openMine' : 'homework.continue')}
+            </Link>
+          </p>
+        ))}
+      {a.sharedResponses > 0 && (
+        <Link to={homeworkPath(a.id)}>{t('homework.shared', { n: a.sharedResponses })}</Link>
+      )}
+    </div>
   );
 }

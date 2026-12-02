@@ -5,9 +5,11 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { z } from 'zod';
 import type {
+  AnnouncementKind,
   AnnouncementList,
   AnnouncementState,
   AnnouncementView,
+  OpenHomeworkList,
   Reply,
   UnreadAnnouncements,
 } from '@diary/shared';
@@ -24,7 +26,26 @@ export const announcementKeys = {
   list: (month: string) => ['announcements', 'list', month] as const,
   unread: ['announcements', 'unread'] as const,
   one: (id: string) => ['announcements', 'one', id] as const,
+  openHomework: ['homework', 'open'] as const,
 };
+
+/** Homework still waiting for me in My notes (D41): not sent, not unpinned. */
+export function useOpenHomework() {
+  return useQuery({
+    queryKey: announcementKeys.openHomework,
+    queryFn: () => api<OpenHomeworkList>('GET', '/api/homework/open'),
+  });
+}
+
+/** Take a prompt off my homework list; it stays in Class. */
+export function useUnpinHomework() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<{ ok: true }>('PUT', `/api/homework/${id}/unpin`),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: announcementKeys.openHomework }),
+  });
+}
 
 export function useAnnouncements(month: string, enabled = true) {
   return useQuery({
@@ -63,11 +84,14 @@ export interface AnnouncementContent {
   body: string;
   state: AnnouncementState;
   pinned: boolean;
+  kind: AnnouncementKind;
+  dueOn: string | null;
 }
 
 /** After a write: the lists (drafts, pins, counts) and the badge may all have changed. */
 function refreshLists(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: ['announcements', 'list'] });
+  void queryClient.invalidateQueries({ queryKey: announcementKeys.openHomework });
   void queryClient.invalidateQueries({ queryKey: announcementKeys.unread });
 }
 

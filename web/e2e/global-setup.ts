@@ -44,6 +44,8 @@ function reseed(databaseUrl: string): Record<string, string> {
 
 /** The SYS_ADMIN every project's admin tests share (auth.spec signs `admin.main` in through the form). */
 export const SESSION_ADMIN = 'admin.backup';
+/** The seeded TA (D41); every project shares this session. */
+export const SESSION_TA = 'ta.helper';
 
 async function saveSession(baseURL: string, username: string, totpKey?: string): Promise<void> {
   const context = await request.newContext({ baseURL });
@@ -90,6 +92,8 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
       .filter(Boolean),
   );
   for (const user of users) await saveSession(baseURL, user!);
+  // The one seeded TA (D41), shared by every project like the admin session.
+  await saveSession(baseURL, SESSION_TA);
   await saveSession(baseURL, SESSION_ADMIN, totpKeys[SESSION_ADMIN]);
   step('ready');
 }
