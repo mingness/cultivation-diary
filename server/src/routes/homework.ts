@@ -1,11 +1,19 @@
-/** Homework for the student (D41): the prompts waiting in My notes, and unpinning one. */
+/**
+ * Homework (D41): for students, the prompts waiting in My notes and unpinning one; for class admins, who has
+ * responded.
+ */
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
-import { AnnouncementIdParams, OkResponse, OpenHomeworkList } from '@diary/shared';
+import {
+  AnnouncementIdParams,
+  HomeworkResponses,
+  OkResponse,
+  OpenHomeworkList,
+} from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { Capability } from '../domain/authz/policy.js';
 import { authOf, requireCapability } from '../plugins/auth.js';
-import { openHomework, unpinHomework } from '../services/homework.js';
+import { homeworkResponses, openHomework, unpinHomework } from '../services/homework.js';
 
 const TAG = ['homework'];
 
@@ -43,5 +51,21 @@ export function homeworkRoutes(app: FastifyInstance, ctx: AppContext): void {
       await unpinHomework(ctx, authOf(request).user.id, request.params.id);
       return { ok: true as const };
     },
+  );
+
+  routes.get(
+    '/api/homework/:id/responses',
+    {
+      onRequest: requireCapability(Capability.LeaderReview),
+      schema: {
+        tags: TAG,
+        summary:
+          'Class admins: every student (and anyone else who answered) with not_sent / sent / reviewed, ' +
+          'and who reviewed it. Drafts count as not sent. Students never see this.',
+        params: AnnouncementIdParams,
+        response: { 200: HomeworkResponses },
+      },
+    },
+    async (request) => homeworkResponses(ctx, request.params.id),
   );
 }

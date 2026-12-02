@@ -79,6 +79,8 @@ export function refreshAfterRead(queryClient: QueryClient): void {
     queryKey: ['leader', 'documents'],
     predicate: (q) => !isUnreadQuery(q.queryKey[2]),
   });
+  // Opening a homework response reviews it (D41).
+  void queryClient.invalidateQueries({ queryKey: ['homework', 'responses'] });
 }
 
 export function useStudents(month: string) {

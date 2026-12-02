@@ -9,6 +9,7 @@ import type {
   AnnouncementList,
   AnnouncementState,
   AnnouncementView,
+  HomeworkResponses,
   OpenHomeworkList,
   Reply,
   UnreadAnnouncements,
@@ -34,6 +35,15 @@ export function useOpenHomework() {
   return useQuery({
     queryKey: announcementKeys.openHomework,
     queryFn: () => api<OpenHomeworkList>('GET', '/api/homework/open'),
+  });
+}
+
+/** Class admins: who has responded to a prompt, and how far each response has got (D41). */
+export function useHomeworkResponses(id: string, enabled: boolean) {
+  return useQuery({
+    enabled,
+    queryKey: ['homework', 'responses', id],
+    queryFn: () => api<HomeworkResponses>('GET', `/api/homework/${id}/responses`),
   });
 }
 

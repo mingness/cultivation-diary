@@ -106,6 +106,9 @@ async function myResponses(
       id: documents.id,
       homeworkId: documents.homeworkId,
       firstSubmittedAt: documents.firstSubmittedAt,
+      reviewed: sql<boolean>`EXISTS (
+        SELECT 1 FROM homework_reviews hr
+         WHERE hr.document_id = documents.id AND hr.read_at >= documents.last_submitted_at)`,
       commentCount: sql<number>`(
         SELECT count(*)::int FROM comments c
          WHERE c.document_id = documents.id AND c.state = 'submitted')`,
@@ -123,7 +126,11 @@ async function myResponses(
               r.homeworkId,
               {
                 documentId: r.id,
-                state: r.firstSubmittedAt ? ('sent' as const) : ('draft' as const),
+                state: !r.firstSubmittedAt
+                  ? ('draft' as const)
+                  : r.reviewed
+                    ? ('reviewed' as const)
+                    : ('sent' as const),
                 commentCount: r.commentCount,
                 hasUnseenComment: r.hasUnseenComment,
               },

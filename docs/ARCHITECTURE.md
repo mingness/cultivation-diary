@@ -1118,7 +1118,11 @@ Built before Phase E's recordings (slices 29–30), which are set aside for now.
     `AnnouncementSummary.authorTa`, so TAs read as "TA …", not "Leader …"; seeded: a TA's prompt with sent,
     shared and draft responses; `server/test/integration/homework.test.ts`, `web/e2e/homework.spec.ts`.)*
 39. **Review:** `homework_reviews`, the student's Reviewed mark, `GET /api/homework/:id/responses` and the
-    class admins' who-has-responded screen.
+    class admins' who-has-responded screen. *(Built 2026-12-02: migration 0019; a class admin's
+    `GET /api/documents/:id` on a sent response records the review beside the read audit; `myResponse.state`
+    and the owner view's `reviewed`; the prompt's page shows class admins everyone's state (not sent / sent /
+    reviewed, with who read it) and the sent responses as a review feed, where reaching one reviews it;
+    seeded: one reviewed response. Tests in `homework.test.ts` and `homework.spec.ts`.)*
 
 ### Phase C: production
 

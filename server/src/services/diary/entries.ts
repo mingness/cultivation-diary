@@ -6,7 +6,7 @@
  *  - anyone else signed in sees an open entry's submitted version and submitted comments.
  */
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull } from 'drizzle-orm';
 import { isClassAdmin, type EntryHomework, type EntryView } from '@diary/shared';
 import type { AppContext } from '../../context.js';
 import {
@@ -14,6 +14,7 @@ import {
   comments,
   documents,
   documentVersions,
+  homeworkReviews,
   readAudit,
 } from '../../db/schema.js';
 import {
@@ -62,6 +63,34 @@ async function homeworkOf(ctx: AppContext, row: DocumentRow): Promise<EntryHomew
     .from(announcements)
     .where(eq(announcements.id, row.homeworkId));
   return prompt ?? null;
+}
+
+/**
+ * A class admin opened a sent homework response (D41): reviewed means read. Their latest opening is kept, so
+ * a response published again counts as reviewed once someone opens the new version.
+ */
+async function recordReview(ctx: AppContext, reader: Reader, documentId: string): Promise<void> {
+  const readAt = ctx.clock();
+  await ctx.db
+    .insert(homeworkReviews)
+    .values({ documentId, reviewerId: reader.id, readAt })
+    .onConflictDoUpdate({
+      target: [homeworkReviews.documentId, homeworkReviews.reviewerId],
+      set: { readAt },
+    });
+}
+
+/** Whether a class admin has opened the response since it was last sent (shown to its author, D41). */
+async function reviewedSinceSent(ctx: AppContext, row: DocumentRow): Promise<boolean> {
+  if (!row.homeworkId || !row.lastSubmittedAt) return false;
+  const [found] = await ctx.db
+    .select({ id: homeworkReviews.documentId })
+    .from(homeworkReviews)
+    .where(
+      and(eq(homeworkReviews.documentId, row.id), gte(homeworkReviews.readAt, row.lastSubmittedAt)),
+    )
+    .limit(1);
+  return found !== undefined;
 }
 
 /** One entry as the reader may see it; 404 when they may not see it at all, so existence isn't revealed. */
@@ -120,6 +149,7 @@ export async function readEntry(ctx: AppContext, reader: Reader, id: string): Pr
       myComment: isLeader ? await myComment(ctx, id, dek, reader.id) : null,
       audio,
       homework: await homeworkOf(ctx, row),
+      reviewed: await reviewedSinceSent(ctx, row),
     };
   }
 
@@ -154,6 +184,7 @@ export async function readEntry(ctx: AppContext, reader: Reader, id: string): Pr
 
   if (view === 'leader') {
     await audit(ctx, reader, id);
+    if (row.homeworkId) await recordReview(ctx, reader, id);
     return {
       view: 'leader',
       ...submitted,

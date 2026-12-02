@@ -202,6 +202,7 @@ export function EntryArticle({
           ))
         )}
         {mineElsewhere && <Chip tone="primary">{t('entry.mine')}</Chip>}
+        {ownView?.reviewed && <Chip tone="green">{t('homework.reviewed')}</Chip>}
         {entry.homework && (
           <Link to={homeworkPath(entry.homework.id)} className={styles.homework}>
             {t('homework.answering', { title: entry.homework.title || t('entry.untitled') })}

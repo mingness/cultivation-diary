@@ -7,10 +7,12 @@ import {
   AnnouncementList,
   AnnouncementView,
   ErrorBody,
+  HomeworkResponses,
   LeaderDocumentList,
   OpenDocumentList,
   OpenHomeworkList,
   OwnDocument,
+  OwnerEntryView,
   type Role,
 } from '@diary/shared';
 import { EMPTY_PROFILE } from '../../src/services/profiles.js';
@@ -44,7 +46,7 @@ async function person(role: Role = 'NORMAL_USER') {
     profile: EMPTY_PROFILE,
   });
   const signin = await login(t.app, username, TEST_PASSWORD, { remember: true });
-  return { ...signin, id: user.id };
+  return { ...signin, id: user.id, username };
 }
 type Who = Pick<Signin, 'cookie' | 'csrf'>;
 
@@ -272,5 +274,64 @@ describe('the homework list in My notes', () => {
       (await call(leader, 'POST', '/api/announcements', { ...homework(), kind: 'notice' })).json(),
     );
     expect((await call(student, 'PUT', `/api/homework/${notice.id}/unpin`)).statusCode).toBe(404);
+  });
+});
+
+describe('review (reviewed = read by a class admin)', () => {
+  const responsesOf = async (who: Who, id: string) =>
+    HomeworkResponses.parse((await call(who, 'GET', `/api/homework/${id}/responses`)).json())
+      .responses;
+  const ownView = async (who: Who, id: string) =>
+    OwnerEntryView.parse((await call(who, 'GET', `/api/documents/${id}`)).json());
+
+  it('the author sees that the version last sent was reviewed, never who', async () => {
+    const leader = await person('COURSE_LEADER');
+    const ta = await person('TA');
+    const student = await person();
+    const id = await prompt(leader);
+    const response = await sentResponse(student, id);
+    expect((await announcement(student, id)).myResponse?.state).toBe('sent');
+    expect((await ownView(student, response)).reviewed).toBe(false);
+
+    t.clock.advance(MINUTE);
+    await call(ta, 'GET', `/api/documents/${response}`);
+    expect((await announcement(student, id)).myResponse?.state).toBe('reviewed');
+    expect((await ownView(student, response)).reviewed).toBe(true);
+    expect((await responsesOf(leader, id)).find((r) => r.documentId === response)).toMatchObject({
+      state: 'reviewed',
+      // No name in the profile, so the username stands in.
+      reviewers: [ta.username],
+    });
+
+    // Publishing a change makes it new to the class admins again.
+    t.clock.advance(MINUTE);
+    await call(student, 'POST', `/api/documents/${response}/submit`, {
+      title: '本週作業',
+      body: '<p>改寫了</p>',
+    });
+    expect((await announcement(student, id)).myResponse?.state).toBe('sent');
+    expect((await responsesOf(leader, id)).find((r) => r.documentId === response)).toMatchObject({
+      state: 'sent',
+      reviewers: [],
+    });
+  });
+
+  it('class admins see every student, a draft as not sent; students can’t see the list', async () => {
+    const ta = await person('TA');
+    const [drafting, sending, silent] = [await person(), await person(), await person()];
+    const id = await prompt(ta);
+    await respond(drafting, id);
+    const sent = await sentResponse(sending, id);
+
+    const rows = await responsesOf(ta, id);
+    const of = (userId: string) => rows.find((r) => r.person.id === userId);
+    expect(of(drafting.id)).toMatchObject({ state: 'not_sent', documentId: null });
+    expect(of(sending.id)).toMatchObject({ state: 'sent', documentId: sent });
+    expect(of(silent.id)).toMatchObject({ state: 'not_sent', documentId: null });
+    // Class admins who didn't answer aren't listed.
+    expect(of(ta.id)).toBeUndefined();
+
+    const refused = await call(sending, 'GET', `/api/homework/${id}/responses`);
+    expect(refused.statusCode).toBe(403);
   });
 });

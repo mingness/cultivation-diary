@@ -26,6 +26,7 @@ import { createAnnouncement } from './diary/announcements/announcements.js';
 import { createReply } from './diary/announcements/replies.js';
 import { saveMyComment } from './diary/comments.js';
 import { createDocument, saveDraft, submitDocument } from './diary/documents.js';
+import { readEntry } from './diary/entries.js';
 import { changeAccess } from './sharing.js';
 import { submitCount, updateCountSettings } from './count.js';
 import { createUser, type UserRow } from './users.js';
@@ -368,8 +369,8 @@ interface SeedAnnouncement {
   readonly pinned?: boolean;
   /** A homework prompt (D41), due this many days after today (negative: already past). */
   readonly homeworkDueInDays?: number;
-  /** Homework responses: [author, text, what they did with it]. */
-  readonly responses?: readonly (readonly [string, string, 'draft' | 'sent' | 'shared'])[];
+  /** Homework responses: [author, text, what they did with it, the class admin who opened it]. */
+  readonly responses?: readonly (readonly [string, string, 'draft' | 'sent' | 'shared', string?])[];
   /** [author, hours after publishing, text]. */
   readonly replies?: readonly (readonly [string, number, string])[];
 }
@@ -410,7 +411,7 @@ export const SEED_ANNOUNCEMENTS: readonly SeedAnnouncement[] = [
     pinned: true,
     homeworkDueInDays: 5,
     responses: [
-      ['student.full', '念佛時心比較靜，雜念來了也能回來。', 'sent'],
+      ['student.full', '念佛時心比較靜，雜念來了也能回來。', 'sent', 'leader.voice'],
       ['student.shared', '早上念佛十分鐘，一天都比較安定。', 'shared'],
       ['student.commented', '還在想怎麼寫……', 'draft'],
     ],
@@ -615,7 +616,7 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
             : beijingDate(new Date(now + spec.homeworkDueInDays * 86_400_000)),
       },
     );
-    for (const [username, text, done] of spec.responses ?? []) {
+    for (const [username, text, done, reviewer] of spec.responses ?? []) {
       const owner = userNamed(username);
       const answerCtx = { ...ctx, clock: () => new Date(at + 3_600_000) };
       const body = p(text);
@@ -628,6 +629,15 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
       await submitDocument(answerCtx, owner.id, document.id, { title: spec.title, body });
       if (done === 'shared') {
         await changeAccess(answerCtx, owner, document.id, { kind: 'share', scope: 'course' });
+      }
+      // Opening it is what reviews it (D41).
+      if (reviewer) {
+        const admin = userNamed(reviewer);
+        await readEntry(
+          { ...ctx, clock: () => new Date(at + 2 * 3_600_000) },
+          { ...admin, username: admin.username },
+          document.id,
+        );
       }
     }
     for (const [username, hours, text] of spec.replies ?? []) {

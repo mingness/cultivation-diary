@@ -290,6 +290,10 @@ and **my comment**. A shared entry shows its 已開放 chip with a small 取消�
   editor shows "Homework: title" above the title, prefilled from the prompt, and its who-can-read choice
   reads Only me / Leaders and TAs / Leaders, TAs and class. Entries elsewhere carry the same "Homework: …"
   link. TAs' names read "TA …" where leaders' read "Leader …".
+- **Review (D41):** class admins see, on the prompt's page, "Who has responded" (each student: Not sent /
+  Sent / Reviewed, "Read by …", and "N of M sent") and then every sent response as a review feed, where
+  reaching one reviews it. The student sees "My response: reviewed" on the prompt and a Reviewed chip on
+  their entry, never who.
 
 The 開放日記 feed (§4.4) grows into the class page: the leaders' announcements (公告) and the entries members
 have shared, in one month feed.
