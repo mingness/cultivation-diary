@@ -7,7 +7,7 @@
  * address changes from /diary/new/edit to the entry's own, without remounting the editor.
  */
 import { useEffect, useRef, useState } from 'react';
-import { useBlocker, useNavigate, useParams } from 'react-router';
+import { Link, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { Placeholder, UndoRedo } from '@tiptap/extensions';
@@ -19,7 +19,9 @@ import {
   isClassAdmin,
   visibleCharCount,
   type Access,
+  type EntryHomework,
 } from '@diary/shared';
+import { useAnnouncement } from '../../api/announcements.js';
 import { ApiError, NETWORK_ERROR } from '../../api/client.js';
 import { useSession } from '../../api/session.js';
 import {
@@ -45,6 +47,7 @@ import { HistorySheet } from './HistorySheet.js';
 import { counterTone, editorButtons } from './rules.js';
 import { contentExtensions, countImages } from './schema.js';
 import { EditorVoiceNotes } from './VoiceNotes.js';
+import { homeworkPath } from '../class/paths.js';
 import { AudienceControl } from './AudienceControl.js';
 import contentStyles from './content.module.css';
 import styles from './EditorScreen.module.css';
@@ -56,7 +59,20 @@ export function EditorScreen() {
   const { id = 'new' } = useParams();
   const isNew = id === 'new';
   const query = useEntry(isNew ? null : id);
+  // A new response to a homework prompt (D41) starts from its Respond button: /diary/new/edit?homework=…
+  const [params] = useSearchParams();
+  const homeworkId = isNew ? params.get('homework') : null;
+  const prompt = useAnnouncement(homeworkId);
 
+  if (homeworkId && prompt.isPending) return <LoadingState />;
+  if (homeworkId && (prompt.isError || prompt.data?.kind !== 'homework')) {
+    return (
+      <>
+        <DetailHeader fallback="/diary" />
+        <EmptyState title={t('homework.notFound')} />
+      </>
+    );
+  }
   if (!isNew && query.isPending) return <LoadingState />;
   if (!isNew && (query.isError || query.data?.view !== 'owner')) {
     const notFound =
@@ -73,8 +89,11 @@ export function EditorScreen() {
       </>
     );
   }
+  const initial = isNew ? null : (query.data as OwnerEntry);
+  const homework =
+    initial?.homework ?? (prompt.data ? { id: prompt.data.id, title: prompt.data.title } : null);
   // Same element in both cases, so the first save of a new entry (which changes the address) keeps it mounted.
-  return <EntryEditor initial={isNew ? null : (query.data as OwnerEntry)} />;
+  return <EntryEditor initial={initial} homework={homework} />;
 }
 
 /** What the editor knows about the entry on the server, updated after every write. */
@@ -105,13 +124,20 @@ function serverStateOf(entry: OwnerEntry | null): ServerState {
   };
 }
 
-function EntryEditor({ initial }: { initial: OwnerEntry | null }) {
+function EntryEditor({
+  initial,
+  homework,
+}: {
+  initial: OwnerEntry | null;
+  /** The homework prompt this entry answers (D41), fixed when it's created. */
+  homework: EntryHomework;
+}) {
   const { t, tError, lang } = useI18n();
   const toast = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const start = initial?.draft ?? initial?.submitted ?? { title: '', body: '' };
+  const start = initial?.draft ?? initial?.submitted ?? { title: homework?.title ?? '', body: '' };
   const [server, setServer] = useState<ServerState>(() => serverStateOf(initial));
   const [title, setTitle] = useState(start.title);
   const [status, setStatus] = useState<SaveStatus>(() => ({
@@ -175,6 +201,8 @@ function EntryEditor({ initial }: { initial: OwnerEntry | null }) {
   const pendingAudio = notes.some((n) => n.pending !== null);
   const { data: session } = useSession();
   const canRecord = session?.status === 'ready' && isClassAdmin(session.me.role);
+  // A TA's own entries go to the leaders, like a student's (D41); only a leader's go to "the other leaders".
+  const isLeader = session?.status === 'ready' && session.me.role === 'COURSE_LEADER';
 
   const dirty = (view?.bodyChanged ?? false) || title !== savedTitle;
   useReportUnsaved(dirty);
@@ -211,7 +239,7 @@ function EntryEditor({ initial }: { initial: OwnerEntry | null }) {
         let saved = null;
         if (!id) {
           // The first save creates the entry, with this content as its draft.
-          saved = await saveEntry.create(content);
+          saved = await saveEntry.create(content, homework?.id);
           id = saved.id;
           storeOwnDocument(queryClient, saved);
           if (!options.leaving) {
@@ -243,6 +271,15 @@ function EntryEditor({ initial }: { initial: OwnerEntry | null }) {
         return saved.id;
       } catch (error) {
         const apiError = error instanceof ApiError ? error : null;
+        // Already answered (on another device, say): open that response instead (D41).
+        const existing =
+          apiError?.code === ErrorCode.HomeworkAnswered && apiError.details.documentId;
+        if (existing) {
+          toast.show(tError(ErrorCode.HomeworkAnswered));
+          ownAddress.current = `/diary/${String(existing)}/edit`;
+          void navigate(ownAddress.current, { replace: true });
+          return null;
+        }
         setStatus({ kind: apiError?.code === NETWORK_ERROR ? 'offline' : 'failed' });
         setMessage(messageFor(apiError));
         return null;
@@ -257,9 +294,11 @@ function EntryEditor({ initial }: { initial: OwnerEntry | null }) {
    * too. A first 提交 is never shared yet.
    */
   function submitNotice(wasSubmitted: boolean, access: Access): MessageKey {
-    if (!wasSubmitted) return canRecord ? 'editor.submittedLeader' : 'editor.submitted';
-    if (access !== 'private') return 'editor.updatedShared';
-    return canRecord ? 'editor.updatedLeader' : 'editor.updated';
+    if (access !== 'private' && wasSubmitted) return 'editor.updatedShared';
+    // A homework response reaches leaders and TAs (D41); a leader's own entry the other leaders.
+    if (homework) return wasSubmitted ? 'editor.updatedHomework' : 'editor.submittedHomework';
+    if (!wasSubmitted) return isLeader ? 'editor.submittedLeader' : 'editor.submitted';
+    return isLeader ? 'editor.updatedLeader' : 'editor.updated';
   }
 
   function messageFor(error: ApiError | null): Message {
@@ -333,6 +372,13 @@ function EntryEditor({ initial }: { initial: OwnerEntry | null }) {
         {server.id ? t('editor.editTitle') : t('editor.newTitle')}
       </h1>
 
+      {homework && (
+        <p className={styles.homework}>
+          <Link to={homeworkPath(homework.id)}>
+            {t('homework.answering', { title: homework.title || t('entry.untitled') })}
+          </Link>
+        </p>
+      )}
       <TextField
         label={t('editor.title')}
         className={styles.titleInput}
@@ -391,6 +437,7 @@ function EntryEditor({ initial }: { initial: OwnerEntry | null }) {
         hasComments={hasComments}
         canSend={buttons.canSend}
         send={({ quiet }) => persist('submit', { quiet })}
+        homework={homework !== null}
       />
 
       <div aria-live="polite">

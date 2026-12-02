@@ -38,6 +38,7 @@ import { StopSharing } from '../review/StopSharing.js';
 import { CommentEditor } from '../review/CommentEditor.js';
 import { VoiceNoteList } from './AudioPlayer.js';
 import { AudienceChips, CommentChip } from './chips.js';
+import { homeworkPath } from '../class/paths.js';
 import { AudienceControl } from './AudienceControl.js';
 import { CommentList } from './CommentList.js';
 import { RichContent } from './RichContent.js';
@@ -104,6 +105,9 @@ export function EntryArticle({
         session.me.username
       : null;
   const myColour = session?.status === 'ready' ? session.me.leaderColour : null;
+  const iAmTa = session?.status === 'ready' && session.me.role === 'TA';
+  /** A class admin's name as the class reads it: "Leader …" or, for a TA (D41), "TA …". */
+  const adminName = (name: string, ta: boolean) => t(ta ? 'entry.ta' : 'entry.leader', { name });
   const mine =
     !commenting && withMine?.myComment?.state === 'submitted' && withMine.myComment.submittedAt
       ? [
@@ -111,6 +115,7 @@ export function EntryArticle({
             id: `mine-${entry.id}`,
             authorColour: myColour,
             authorName: myName,
+            authorTa: iAmTa,
             submittedAt: withMine.myComment.submittedAt,
             body: withMine.myComment.body,
           },
@@ -183,7 +188,7 @@ export function EntryArticle({
         {entry.view !== 'owner' ? (
           authorColour !== null ? (
             <span className={styles.leaderName}>
-              {t('entry.leader', { name: entry.author.name || entry.author.username })}
+              {adminName(entry.author.name || entry.author.username, entry.author.ta)}
             </span>
           ) : (
             <span>{entry.author.name || entry.author.username}</span>
@@ -191,12 +196,17 @@ export function EntryArticle({
         ) : (
           context === 'read' &&
           (authorColour !== null ? (
-            <span className={styles.leaderName}>{t('entry.leader', { name: myName ?? '' })}</span>
+            <span className={styles.leaderName}>{adminName(myName ?? '', iAmTa)}</span>
           ) : (
             <span>{myName}</span>
           ))
         )}
         {mineElsewhere && <Chip tone="primary">{t('entry.mine')}</Chip>}
+        {entry.homework && (
+          <Link to={homeworkPath(entry.homework.id)} className={styles.homework}>
+            {t('homework.answering', { title: entry.homework.title || t('entry.untitled') })}
+          </Link>
+        )}
         {/* For reading, the comments speak for themselves and everything shown is open. */}
         {context !== 'read' && withMine && (
           <AudienceChips state={ownView?.state ?? 'submitted'} access={withMine.access} />

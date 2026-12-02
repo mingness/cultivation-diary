@@ -7,11 +7,18 @@
  */
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, isNull } from 'drizzle-orm';
-import { isClassAdmin, type EntryView } from '@diary/shared';
+import { isClassAdmin, type EntryHomework, type EntryView } from '@diary/shared';
 import type { AppContext } from '../../context.js';
-import { comments, documents, documentVersions, readAudit } from '../../db/schema.js';
+import {
+  announcements,
+  comments,
+  documents,
+  documentVersions,
+  readAudit,
+} from '../../db/schema.js';
 import {
   canOnDocument,
+  documentFacts,
   documentView,
   DocumentAction,
   type Actor,
@@ -29,11 +36,7 @@ import { documentKey } from './keys.js';
 /** Who is reading: the actor plus a username for the audit record. */
 export type Reader = Actor & { readonly username: string };
 
-const factsOf = (row: DocumentRow): DocumentFacts => ({
-  ownerId: row.ownerId,
-  submitted: row.firstSubmittedAt !== null,
-  access: row.access,
-});
+const factsOf = (row: DocumentRow): DocumentFacts => documentFacts(row);
 
 async function loadDocument(ctx: AppContext, id: string): Promise<DocumentRow> {
   const [row] = await ctx.db.select().from(documents).where(eq(documents.id, id)).limit(1);
@@ -49,6 +52,16 @@ async function audit(ctx: AppContext, reader: Reader, documentId: string): Promi
     documentId,
     readAt: ctx.clock(),
   });
+}
+
+/** The prompt a homework response answers (D41); its title is plaintext, like an entry's. */
+async function homeworkOf(ctx: AppContext, row: DocumentRow): Promise<EntryHomework> {
+  if (!row.homeworkId) return null;
+  const [prompt] = await ctx.db
+    .select({ id: announcements.id, title: announcements.title })
+    .from(announcements)
+    .where(eq(announcements.id, row.homeworkId));
+  return prompt ?? null;
 }
 
 /** One entry as the reader may see it; 404 when they may not see it at all, so existence isn't revealed. */
@@ -86,10 +99,19 @@ export async function readEntry(ctx: AppContext, reader: Reader, id: string): Pr
         audio.some((a) => a.pending !== null),
       ),
       comments: shown.map(
-        ({ id: commentId, authorColour, authorName, submittedAt, body, seenByOwnerAt }) => ({
+        ({
           id: commentId,
           authorColour,
           authorName,
+          authorTa,
+          submittedAt,
+          body,
+          seenByOwnerAt,
+        }) => ({
+          id: commentId,
+          authorColour,
+          authorName,
+          authorTa,
           submittedAt,
           body,
           isNew: seenByOwnerAt === null,
@@ -97,6 +119,7 @@ export async function readEntry(ctx: AppContext, reader: Reader, id: string): Pr
       ),
       myComment: isLeader ? await myComment(ctx, id, dek, reader.id) : null,
       audio,
+      homework: await homeworkOf(ctx, row),
     };
   }
 
@@ -116,13 +139,15 @@ export async function readEntry(ctx: AppContext, reader: Reader, id: string): Pr
     ),
     submittedAt: row.lastSubmittedAt.toISOString(),
     audio: await submittedAudioNotes(ctx, id),
+    homework: await homeworkOf(ctx, row),
   };
   const shownComments = (
     await submittedComments(ctx, id, dek, view === 'leader' ? reader.id : undefined)
-  ).map(({ id: commentId, authorColour, authorName, submittedAt, body }) => ({
+  ).map(({ id: commentId, authorColour, authorName, authorTa, submittedAt, body }) => ({
     id: commentId,
     authorColour,
     authorName,
+    authorTa,
     submittedAt,
     body,
   }));

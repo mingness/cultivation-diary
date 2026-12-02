@@ -51,6 +51,11 @@ export const ErrorCode = {
    * conversation now.
    */
   HasComments: 'has_comments',
+  /**
+   * The caller already has a response to this homework prompt (D41: one per person); `details.documentId`
+   * names it, so the app can open it instead.
+   */
+  HomeworkAnswered: 'homework_answered',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 

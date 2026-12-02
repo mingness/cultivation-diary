@@ -31,6 +31,7 @@ export function AudienceControl({
   hasComments,
   canSend,
   send,
+  homework = false,
 }: {
   /** Null for a new entry not saved yet; `send` saves it first. */
   documentId: string | null;
@@ -47,6 +48,8 @@ export function AudienceControl({
    * caller has said why). `quiet` leaves the notice to this control, when a share follows.
    */
   send: (options: { quiet: boolean }) => Promise<string | null>;
+  /** A homework response (D41): sending reaches leaders and TAs, and the words say so. */
+  homework?: boolean;
 }) {
   const t = useT();
   const toast = useToast();
@@ -119,12 +122,16 @@ export function AudienceControl({
     { value: 'me', label: 'audience.me', disabled: sent && hasComments },
     {
       value: 'leaders',
-      label: isLeader ? 'audience.otherLeaders' : 'audience.leaders',
+      label: homework
+        ? 'audience.homeworkAdmins'
+        : isLeader
+          ? 'audience.otherLeaders'
+          : 'audience.leaders',
       disabled: current === 'me' && !canSend,
     },
     {
       value: 'class',
-      label: 'audience.class',
+      label: homework ? 'audience.homeworkClass' : 'audience.class',
       disabled: (current === 'me' && !canSend) || (unsharedByLeader && current !== 'class'),
     },
   ];
@@ -133,9 +140,11 @@ export function AudienceControl({
       ? 'audience.meHint'
       : shown === 'class'
         ? 'audience.classHint'
-        : isLeader
-          ? 'audience.otherLeadersHint'
-          : 'audience.leadersHint';
+        : homework
+          ? 'audience.homeworkAdminsHint'
+          : isLeader
+            ? 'audience.otherLeadersHint'
+            : 'audience.leadersHint';
   const hintId = `${name}-hint`;
 
   const dialog: Record<
@@ -143,7 +152,11 @@ export function AudienceControl({
     { title: MessageKey; body: MessageKey; ok: MessageKey }
   > = {
     send: {
-      title: isLeader ? 'audience.sendTitleLeader' : 'audience.sendTitle',
+      title: homework
+        ? 'audience.sendTitleHomework'
+        : isLeader
+          ? 'audience.sendTitleLeader'
+          : 'audience.sendTitle',
       body: 'audience.sendBody',
       ok: 'audience.send',
     },

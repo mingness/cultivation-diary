@@ -6,7 +6,13 @@ import { eq } from 'drizzle-orm';
 import { ErrorCode, type Access } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { documents } from '../db/schema.js';
-import { canOnDocument, documentView, DocumentAction, type Actor } from '../domain/authz/policy.js';
+import {
+  canOnDocument,
+  documentFacts,
+  documentView,
+  DocumentAction,
+  type Actor,
+} from '../domain/authz/policy.js';
 import { transitionAccess, type AccessEvent } from '../domain/diary/sharing.js';
 import { forbidden, HttpError } from '../http-errors.js';
 
@@ -28,17 +34,14 @@ export async function changeAccess(
         ownerId: documents.ownerId,
         firstSubmittedAt: documents.firstSubmittedAt,
         access: documents.access,
+        homeworkId: documents.homeworkId,
         unsharedByLeaderAt: documents.unsharedByLeaderAt,
       })
       .from(documents)
       .where(eq(documents.id, documentId))
       .for('update');
     if (!doc) throw new HttpError(404, ErrorCode.NotFound, 'No such entry');
-    const facts = {
-      ownerId: doc.ownerId,
-      submitted: doc.firstSubmittedAt !== null,
-      access: doc.access,
-    };
+    const facts = documentFacts(doc);
     const view = documentView(actor, facts);
     if (view === null) throw new HttpError(404, ErrorCode.NotFound, 'No such entry');
     const action = event.kind === 'share' ? DocumentAction.Share : DocumentAction.Unshare;

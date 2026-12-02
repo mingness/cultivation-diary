@@ -20,6 +20,7 @@ export async function listAnnouncementMetadata(
       title: announcements.title,
       authorUsername: users.username,
       state: announcements.state,
+      kind: announcements.kind,
       pinned: announcements.pinned,
       publishedAt: announcements.publishedAt,
       replyCount: sql<number>`(

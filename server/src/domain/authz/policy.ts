@@ -20,6 +20,23 @@ export interface DocumentFacts {
   /** True once the owner has submitted at least once. Leaders never see a never-submitted entry. */
   readonly submitted: boolean;
   readonly access: Access;
+  /** It answers a homework prompt (D41): leaders and TAs read it once it's sent. */
+  readonly homework: boolean;
+}
+
+/** The facts from an entry's stored columns; every service builds them here, so none is forgotten. */
+export function documentFacts(row: {
+  readonly ownerId: string;
+  readonly firstSubmittedAt: Date | null;
+  readonly access: Access;
+  readonly homeworkId: string | null;
+}): DocumentFacts {
+  return {
+    ownerId: row.ownerId,
+    submitted: row.firstSubmittedAt !== null,
+    access: row.access,
+    homework: row.homeworkId !== null,
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -122,11 +139,12 @@ export function documentView(actor: Actor, doc: DocumentFacts): DocumentView | n
 }
 
 /**
- * The submitted entries a TA reviews as a class admin (D41): never one sent to leaders and not shared.
- * `reviewableBy` in services/leader.ts is the same rule in SQL; change them together.
+ * The submitted entries a TA reviews as a class admin (D41): homework responses and shared entries, never an
+ * ordinary entry sent to leaders only. `reviewableBy` in services/leader.ts is the same rule in SQL; change
+ * them together.
  */
 export function taReaches(doc: DocumentFacts): boolean {
-  return doc.submitted && sharedWithReader(doc.access);
+  return doc.submitted && (doc.homework || sharedWithReader(doc.access));
 }
 
 /**

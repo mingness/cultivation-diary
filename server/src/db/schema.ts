@@ -8,6 +8,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  type AnyPgColumn,
   boolean,
   check,
   date,
@@ -252,6 +253,13 @@ export const documents = pgTable(
      * clears this.
      */
     unsharedByLeaderAt: timestamptz('unshared_by_leader_at'),
+    /**
+     * The homework prompt this entry answers (D41), set when the entry is created and never changed, so writing
+     * meant for leaders only never reaches a TA. A deleted prompt leaves the response as an ordinary entry.
+     */
+    homeworkId: uuid('homework_id').references((): AnyPgColumn => announcements.id, {
+      onDelete: 'set null',
+    }),
     dekWrapped: bytea('dek_wrapped').notNull(),
     /** Copy of the wrapped key's version, so key rotation can find old ones with an index. */
     keyVersion: integer('key_version').notNull(),
@@ -265,6 +273,10 @@ export const documents = pgTable(
       .where(sql`${t.firstSubmittedAt} IS NOT NULL`),
     index('documents_access_idx').on(t.access),
     index('documents_key_version_idx').on(t.keyVersion),
+    // One response per person per prompt (D41).
+    uniqueIndex('documents_owner_homework_key')
+      .on(t.ownerId, t.homeworkId)
+      .where(sql`${t.homeworkId} IS NOT NULL`),
     check('documents_content_pair', sql`(${t.contentCt} IS NULL) = (${t.contentNonce} IS NULL)`),
     check('documents_draft_pair', sql`(${t.draftCt} IS NULL) = (${t.draftNonce} IS NULL)`),
     check(
@@ -410,6 +422,8 @@ export const readAudit = pgTable(
 // handles them. Titles are plaintext, like entry titles.
 
 export const announcementStateEnum = pgEnum('announcement_state', ['draft', 'published']);
+/** A notice, or a homework prompt students answer with an entry (D41). */
+export const announcementKindEnum = pgEnum('announcement_kind', ['notice', 'homework']);
 
 export const announcements = pgTable(
   'announcements',
@@ -425,6 +439,10 @@ export const announcements = pgTable(
     /** When the author last changed a published announcement's title or body (已編輯). */
     editedAt: timestamptz('edited_at'),
     pinned: boolean('pinned').notNull().default(false),
+    /** Fixed once published (D41). */
+    kind: announcementKindEnum('kind').notNull().default('notice'),
+    /** Homework only: after this Beijing date the prompt leaves Class's pinned section (D41). */
+    dueOn: date('due_on'),
     dekWrapped: bytea('dek_wrapped').notNull(),
     /** Copy of the wrapped key's version, so key rotation can find old ones with an index. */
     keyVersion: integer('key_version').notNull(),
@@ -439,7 +457,26 @@ export const announcements = pgTable(
       'announcements_published_has_time',
       sql`(${t.state} = 'published') = (${t.publishedAt} IS NOT NULL)`,
     ),
+    check('announcements_due_only_homework', sql`${t.dueOn} IS NULL OR ${t.kind} = 'homework'`),
   ],
+);
+
+/**
+ * A student took an unanswered homework prompt off their own list in My notes (D41); the prompt stays in
+ * Class.
+ */
+export const homeworkUnpins = pgTable(
+  'homework_unpins',
+  {
+    announcementId: uuid('announcement_id')
+      .notNull()
+      .references(() => announcements.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamptz('created_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.announcementId, t.userId] })],
 );
 
 /** One visible thread per announcement (D32). Plain text, sealed with the announcement's DEK. */

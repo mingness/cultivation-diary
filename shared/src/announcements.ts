@@ -9,6 +9,22 @@ import { ANNOUNCEMENT_LIMITS, visibleCharCount } from './limits.js';
 export const AnnouncementState = z.enum(['draft', 'published']);
 export type AnnouncementState = z.infer<typeof AnnouncementState>;
 
+/** A notice, or a homework prompt students answer with an entry (D41). Fixed once published. */
+export const AnnouncementKind = z.enum(['notice', 'homework']);
+export type AnnouncementKind = z.infer<typeof AnnouncementKind>;
+
+/**
+ * The caller's own response to a homework prompt (D41): `draft` until sent, then `sent`. Nobody sees anyone
+ * else's.
+ */
+export const MyHomeworkResponse = z.object({
+  documentId: z.uuid(),
+  state: z.enum(['draft', 'sent']),
+  commentCount: z.number().int(),
+  hasUnseenComment: z.boolean(),
+});
+export type MyHomeworkResponse = z.infer<typeof MyHomeworkResponse>;
+
 export const AnnouncementIdParams = z.object({ id: z.uuid() });
 export const ReplyIdParams = z.object({ id: z.uuid() });
 
@@ -21,6 +37,9 @@ export const SaveAnnouncementRequest = z.object({
   body: DocumentBody,
   state: AnnouncementState,
   pinned: z.boolean().default(false),
+  kind: AnnouncementKind.default('notice'),
+  /** Homework only: a Beijing date; after it the prompt leaves Class's pinned section. */
+  dueOn: z.iso.date().nullable().default(null),
 });
 
 /**
@@ -51,12 +70,20 @@ export const AnnouncementSummary = z.object({
   state: AnnouncementState,
   /** "family given", or the username without a name; null once the leader's account is deleted. */
   authorName: z.string().nullable(),
+  /** Posted by a TA rather than a leader (D41). */
+  authorTa: z.boolean(),
   /** The caller wrote it (only its author may edit it). */
   mine: z.boolean(),
   publishedAt: z.iso.datetime().nullable(),
   /** Set when the author changed a published announcement's title or body (shown as 已編輯). */
   editedAt: z.iso.datetime().nullable(),
   pinned: z.boolean(),
+  kind: AnnouncementKind,
+  dueOn: z.iso.date().nullable(),
+  /** Homework: the caller's own response, or null if they haven't started one. Null for notices. */
+  myResponse: MyHomeworkResponse.nullable(),
+  /** Homework: responses their authors shared with the class. 0 for notices. */
+  sharedResponses: z.number().int(),
   replyCount: z.number().int(),
   /** Never opened, or replies from others since the caller last opened it. Always false for drafts. */
   unread: z.boolean(),
@@ -114,6 +141,7 @@ export const AdminAnnouncementList = z.object({
       /** Null once the leader's account is deleted. */
       authorUsername: z.string().nullable(),
       state: AnnouncementState,
+      kind: AnnouncementKind,
       pinned: z.boolean(),
       publishedAt: z.iso.datetime().nullable(),
       replyCount: z.number().int(),
@@ -125,3 +153,20 @@ export const AdminAnnouncementList = z.object({
   page: z.number().int(),
   size: z.number().int(),
 });
+
+/**
+ * `GET /api/homework/open`: published prompts the caller hasn't sent a response to and hasn't unpinned (D41),
+ * newest first, due date or not. `draftId` is their unsent response, if they started one.
+ */
+export const OpenHomeworkList = z.object({
+  homework: z.array(
+    z.object({
+      id: z.uuid(),
+      title: z.string(),
+      dueOn: z.iso.date().nullable(),
+      publishedAt: z.iso.datetime(),
+      draftId: z.uuid().nullable(),
+    }),
+  ),
+});
+export type OpenHomeworkList = z.infer<typeof OpenHomeworkList>;

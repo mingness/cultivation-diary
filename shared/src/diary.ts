@@ -10,7 +10,13 @@ export const DocumentBody = z.string().max(ENTRY_LIMITS.bodyBytes);
 export const CreateDocumentRequest = z.object({
   title: DocumentTitle.default(''),
   body: DocumentBody.default(''),
+  /** Answer this homework prompt (D41). Set only here: an entry never becomes a response later. */
+  homeworkId: z.uuid().optional(),
 });
+
+/** The homework prompt an entry answers (D41), so it can be labelled and linked; null for other entries. */
+export const EntryHomework = z.object({ id: z.uuid(), title: z.string() }).nullable();
+export type EntryHomework = z.infer<typeof EntryHomework>;
 
 export const SaveDocumentRequest = z.object({ title: DocumentTitle, body: DocumentBody });
 
@@ -62,6 +68,8 @@ export const OwnDocument = z.object({
    * next 更新 with a change.
    */
   unsharedByLeader: z.boolean(),
+  /** The homework prompt it answers (D41); null for an ordinary entry. */
+  homeworkId: z.uuid().nullable(),
   /** What leaders currently see; null until the first 提交. */
   submitted: z.object({ title: z.string(), body: z.string(), at: z.iso.datetime() }).nullable(),
   /** The owner's working copy, if it differs from what was submitted; null when there's nothing pending. */
@@ -78,6 +86,8 @@ export const SubmittedComment = z.object({
   authorColour: z.number().int().nullable(),
   /** "family given", or the username without a name; null when the leader's account has been deleted. */
   authorName: z.string().nullable(),
+  /** Written by a TA rather than a leader (D41). */
+  authorTa: z.boolean(),
   submittedAt: z.iso.datetime(),
   body: z.string(),
 });
@@ -105,6 +115,7 @@ export const OwnerEntryView = OwnDocument.extend({
   myComment: MyComment.nullable(),
   /** Voice notes (D35), oldest first, including those waiting for 提交/更新. */
   audio: z.array(OwnAudioNote),
+  homework: EntryHomework,
 });
 
 /**
@@ -116,6 +127,8 @@ export const EntryAuthor = z.object({
   username: z.string(),
   name: z.string(),
   leaderColour: z.number().int().nullable(),
+  /** A TA rather than a leader (D41); false for students. */
+  ta: z.boolean(),
 });
 
 /**
@@ -135,6 +148,7 @@ export const LeaderEntryView = z.object({
   myComment: MyComment.nullable(),
   /** The submitted entry's voice notes (D35), oldest first. */
   audio: z.array(AudioNote),
+  homework: EntryHomework,
 });
 
 /**
@@ -152,6 +166,7 @@ export const ReaderEntryView = z.object({
   comments: z.array(SubmittedComment),
   /** The submitted entry's voice notes (D35), oldest first. */
   audio: z.array(AudioNote),
+  homework: EntryHomework,
 });
 
 export const EntryView = z.discriminatedUnion('view', [
@@ -182,8 +197,15 @@ export const Month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
 export const MyDocumentsQuery = z.object({ month: Month });
 
-/** `GET /api/documents/open`: the 開放日記 list for one Beijing month. */
-export const OpenDocumentsQuery = z.object({ month: Month });
+/**
+ * `GET /api/documents/open`: the 開放日記 list for one Beijing month, or every shared response to one homework
+ * prompt (D41), whatever its month.
+ */
+export const OpenDocumentsQuery = z
+  .object({ month: Month.optional(), homework: z.uuid().optional() })
+  .refine((q) => (q.month === undefined) !== (q.homework === undefined), {
+    message: 'Give a month or a homework prompt',
+  });
 
 /** One row of 開放日記; content comes from `GET /api/documents/:id` when the row comes into view. */
 export const OpenDocumentRow = z.object({

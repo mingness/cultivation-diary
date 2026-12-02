@@ -143,8 +143,9 @@ test('the type filter shows announcements or shared entries alone', async ({
   userPage: page,
   t,
 }) => {
-  const chip = (article: ReturnType<Page['getByRole']>) =>
-    article.getByText(t('announcement.chip'), { exact: true });
+  // A homework prompt (D41) is an announcement too, with its own chip.
+  const kinds = new RegExp(`^(${t('announcement.chip')}|${t('homework.chip')})$`);
+  const chip = (article: ReturnType<Page['getByRole']>) => article.getByText(kinds);
   await page.goto('/class?type=diaries');
   const articles = page.getByRole('article');
   await expect(articles.first()).toBeVisible();

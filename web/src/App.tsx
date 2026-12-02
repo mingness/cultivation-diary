@@ -111,6 +111,13 @@ const diaryRoutes: RouteObject[] = [
       Component: (await import('./screens/class/ClassScreen.js')).ClassScreen,
     }),
   },
+  {
+    path: '/class/homework/:id',
+    ...detail,
+    lazy: async () => ({
+      Component: (await import('./screens/class/HomeworkScreen.js')).HomeworkScreen,
+    }),
+  },
   // 開放日記 became part of 課堂 (D32): old links and bookmarks still land on the shared entries.
   { path: '/open', element: <OpenRedirect /> },
   {

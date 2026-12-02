@@ -6,7 +6,7 @@ const row = (id: string, diaryDate: string, author: string, name = ''): OpenDocu
   id,
   title: id,
   diaryDate,
-  author: { id: author, username: `u-${author}`, name, leaderColour: null },
+  author: { id: author, username: `u-${author}`, name, leaderColour: null, ta: false },
   commentCount: 0,
 });
 

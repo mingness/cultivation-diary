@@ -26,7 +26,7 @@ export function CommentList({ comments }: { comments: readonly Comment[] }) {
             <div className={styles.meta}>
               <span className={styles.author}>
                 {comment.authorName
-                  ? t('entry.leader', { name: comment.authorName })
+                  ? t(comment.authorTa ? 'entry.ta' : 'entry.leader', { name: comment.authorName })
                   : t('entry.formerLeader')}
               </span>
               <span>{formatDateTime(comment.submittedAt, lang)}</span>

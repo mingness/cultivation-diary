@@ -10,6 +10,7 @@ import type { AppContext } from '../../context.js';
 import { comments, documents } from '../../db/schema.js';
 import {
   canOnDocument,
+  documentFacts,
   documentView,
   DocumentAction,
   type Actor,
@@ -76,6 +77,7 @@ export async function submittedComments(
       id: r.id,
       authorColour: r.authorId ? (authors.get(r.authorId)?.leaderColour ?? null) : null,
       authorName: (r.authorId && authors.get(r.authorId)?.name) ?? null,
+      authorTa: r.authorId ? (authors.get(r.authorId)?.ta ?? false) : false,
       submittedAt: submittedAt.toISOString(),
       submittedAtDate: submittedAt,
       body: openComment(dek, r),
@@ -135,17 +137,14 @@ export async function saveMyComment(
         ownerId: documents.ownerId,
         firstSubmittedAt: documents.firstSubmittedAt,
         access: documents.access,
+        homeworkId: documents.homeworkId,
         dekWrapped: documents.dekWrapped,
       })
       .from(documents)
       .where(eq(documents.id, documentId))
       .for('update');
     if (!doc) throw notFound();
-    const facts = {
-      ownerId: doc.ownerId,
-      submitted: doc.firstSubmittedAt !== null,
-      access: doc.access,
-    };
+    const facts = documentFacts(doc);
     if (documentView(leader, facts) === null) throw notFound();
     if (!canOnDocument(leader, DocumentAction.Comment, facts)) throw forbidden();
 

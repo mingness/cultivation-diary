@@ -1,0 +1,276 @@
+/**
+ * Homework (D41, docs/ARCHITECTURE.md §8.16): prompts are announcements; responses are entries linked to their
+ * prompt for good, one per person, which leaders and TAs read once sent. Against a real database.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  AnnouncementList,
+  AnnouncementView,
+  ErrorBody,
+  LeaderDocumentList,
+  OpenDocumentList,
+  OpenHomeworkList,
+  OwnDocument,
+  type Role,
+} from '@diary/shared';
+import { EMPTY_PROFILE } from '../../src/services/profiles.js';
+import { createUser } from '../../src/services/users.js';
+import {
+  as,
+  createTestApp,
+  DAY,
+  login,
+  MINUTE,
+  TEST_PASSWORD,
+  type Signin,
+  type TestApp,
+} from '../helpers/app.js';
+
+let t: TestApp;
+beforeAll(async () => {
+  t = await createTestApp();
+});
+afterAll(async () => {
+  await t?.close();
+});
+
+let n = 0;
+async function person(role: Role = 'NORMAL_USER') {
+  const username = `hw${++n}`;
+  const user = await createUser(t.ctx, {
+    username,
+    password: TEST_PASSWORD,
+    role,
+    profile: EMPTY_PROFILE,
+  });
+  const signin = await login(t.app, username, TEST_PASSWORD, { remember: true });
+  return { ...signin, id: user.id };
+}
+type Who = Pick<Signin, 'cookie' | 'csrf'>;
+
+const call = (who: Who, method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: object) =>
+  t.app.inject({ method, url, headers: as(who), ...(payload ? { payload } : {}) });
+const code = (res: { json: () => unknown }) => ErrorBody.parse(res.json()).code;
+
+/** The test clock starts on 2026-10-14 in Beijing. */
+const homework = (dueOn: string | null = null, extra: object = {}) => ({
+  title: '本週作業',
+  body: '<p>寫下一個體會</p>',
+  state: 'published',
+  pinned: true,
+  kind: 'homework',
+  dueOn,
+  ...extra,
+});
+async function prompt(author: Who, dueOn: string | null = null): Promise<string> {
+  const res = await call(author, 'POST', '/api/announcements', homework(dueOn));
+  expect(res.statusCode).toBe(201);
+  return AnnouncementView.parse(res.json()).id;
+}
+const respond = (who: Who, homeworkId: string, body = '<p>我的體會</p>') =>
+  call(who, 'POST', '/api/documents', { title: '本週作業', body, homeworkId });
+async function sentResponse(who: Who, homeworkId: string): Promise<string> {
+  const { id } = OwnDocument.parse((await respond(who, homeworkId)).json());
+  await call(who, 'POST', `/api/documents/${id}/submit`, {
+    title: '本週作業',
+    body: '<p>我的體會</p>',
+  });
+  return id;
+}
+const openList = async (who: Who) =>
+  OpenHomeworkList.parse((await call(who, 'GET', '/api/homework/open')).json()).homework;
+const announcement = async (who: Who, id: string) =>
+  AnnouncementView.parse((await call(who, 'GET', `/api/announcements/${id}`)).json());
+
+describe('prompts', () => {
+  it('only homework has a due date, and a published prompt stays homework', async () => {
+    const leader = await person('COURSE_LEADER');
+    const notice = await call(leader, 'POST', '/api/announcements', {
+      ...homework('2026-10-20'),
+      kind: 'notice',
+    });
+    expect(notice.statusCode).toBe(400);
+
+    const id = await prompt(leader, '2026-10-20');
+    const res = await call(leader, 'PUT', `/api/announcements/${id}`, {
+      ...homework('2026-10-20'),
+      kind: 'notice',
+      dueOn: null,
+    });
+    expect(res.statusCode).toBe(409);
+    expect(code(res)).toBe('invalid_transition');
+  });
+
+  it('leaves the pinned section once its due date has passed', async () => {
+    const ta = await person('TA');
+    const student = await person();
+    const id = await prompt(ta, '2026-10-15');
+    const list = async () =>
+      AnnouncementList.parse(
+        (await call(student, 'GET', '/api/announcements?month=2026-10')).json(),
+      );
+    expect((await list()).pinned.map((a) => a.id)).toContain(id);
+    // The due date itself still counts; the day after, it's listed in its month instead.
+    t.clock.advance(DAY);
+    expect((await list()).pinned.map((a) => a.id)).toContain(id);
+    t.clock.advance(DAY);
+    const after = await list();
+    expect(after.pinned.map((a) => a.id)).not.toContain(id);
+    expect(after.announcements.map((a) => a.id)).toContain(id);
+  });
+});
+
+describe('responding', () => {
+  it('one response per person, created from a published prompt only', async () => {
+    const leader = await person('COURSE_LEADER');
+    const student = await person();
+    const id = await prompt(leader);
+
+    const first = await respond(student, id);
+    expect(first.statusCode).toBe(201);
+    expect(OwnDocument.parse(first.json()).homeworkId).toBe(id);
+    const again = await respond(student, id);
+    expect(again.statusCode).toBe(409);
+    expect(ErrorBody.parse(again.json())).toMatchObject({
+      code: 'homework_answered',
+      details: { documentId: OwnDocument.parse(first.json()).id },
+    });
+
+    const notice = AnnouncementView.parse(
+      (
+        await call(leader, 'POST', '/api/announcements', {
+          ...homework(),
+          kind: 'notice',
+        })
+      ).json(),
+    );
+    const draft = AnnouncementView.parse(
+      (await call(leader, 'POST', '/api/announcements', { ...homework(), state: 'draft' })).json(),
+    );
+    for (const other of [notice.id, draft.id]) {
+      expect((await respond(student, other)).statusCode).toBe(404);
+    }
+  });
+
+  it('once sent, leaders and TAs read and comment on it; classmates only if it is shared', async () => {
+    const leader = await person('COURSE_LEADER');
+    const ta = await person('TA');
+    const student = await person();
+    const classmate = await person();
+    const id = await prompt(leader);
+    const { id: response, diaryDate } = OwnDocument.parse((await respond(student, id)).json());
+
+    // A draft response is the student's alone, as any draft is.
+    expect((await call(ta, 'GET', `/api/documents/${response}`)).statusCode).toBe(404);
+    await call(student, 'POST', `/api/documents/${response}/submit`, {
+      title: '本週作業',
+      body: '<p>我的體會</p>',
+    });
+
+    const read = (await call(ta, 'GET', `/api/documents/${response}`)).json();
+    expect(read).toMatchObject({ view: 'leader', homework: { id, title: '本週作業' } });
+    expect(
+      (
+        await call(ta, 'PUT', `/api/documents/${response}/comments/mine`, {
+          body: '<p>寫得好</p>',
+          state: 'submitted',
+        })
+      ).statusCode,
+    ).toBe(200);
+    const taList = LeaderDocumentList.parse(
+      (await call(ta, 'GET', `/api/leader/documents?date=${diaryDate}&size=100`)).json(),
+    );
+    expect(taList.documents.map((d) => d.id)).toContain(response);
+
+    expect((await call(classmate, 'GET', `/api/documents/${response}`)).statusCode).toBe(404);
+    await call(student, 'POST', `/api/documents/${response}/access`, {
+      action: 'share',
+      scope: 'course',
+    });
+    expect((await call(classmate, 'GET', `/api/documents/${response}`)).json()).toMatchObject({
+      view: 'reader',
+      homework: { id },
+    });
+  });
+
+  it('a deleted prompt leaves the response an ordinary entry, which TAs no longer reach', async () => {
+    const leader = await person('COURSE_LEADER');
+    const ta = await person('TA');
+    const student = await person();
+    const id = await prompt(leader);
+    const response = await sentResponse(student, id);
+    expect((await call(ta, 'GET', `/api/documents/${response}`)).statusCode).toBe(200);
+
+    expect((await call(leader, 'DELETE', `/api/announcements/${id}`)).statusCode).toBe(200);
+    expect((await call(ta, 'GET', `/api/documents/${response}`)).statusCode).toBe(404);
+    expect((await call(leader, 'GET', `/api/documents/${response}`)).json()).toMatchObject({
+      homework: null,
+    });
+  });
+});
+
+describe('what each person sees of the responses', () => {
+  it('my own status only, and the shared responses for everyone', async () => {
+    const leader = await person('COURSE_LEADER');
+    const [a, b, c] = [await person(), await person(), await person()];
+    const id = await prompt(leader);
+
+    expect((await announcement(a, id)).myResponse).toBeNull();
+    const { id: draft } = OwnDocument.parse((await respond(a, id)).json());
+    expect((await announcement(a, id)).myResponse).toMatchObject({
+      documentId: draft,
+      state: 'draft',
+    });
+    const shared = await sentResponse(b, id);
+    await call(b, 'POST', `/api/documents/${shared}/access`, { action: 'share', scope: 'course' });
+    await sentResponse(c, id);
+
+    expect((await announcement(b, id)).myResponse).toMatchObject({ state: 'sent' });
+    // Nobody learns anyone else's: a classmate sees only their own, the author none.
+    expect((await announcement(leader, id)).myResponse).toBeNull();
+    for (const who of [a, b, c, leader])
+      expect((await announcement(who, id)).sharedResponses).toBe(1);
+
+    const listed = OpenDocumentList.parse(
+      (await call(a, 'GET', `/api/documents/open?homework=${id}`)).json(),
+    );
+    expect(listed.documents.map((d) => d.id)).toEqual([shared]);
+  });
+});
+
+describe('the homework list in My notes', () => {
+  it('holds prompts not yet answered, due or not, until sent or unpinned', async () => {
+    const leader = await person('COURSE_LEADER');
+    const student = await person();
+    const past = await prompt(leader, '2026-10-01');
+    t.clock.advance(MINUTE);
+    const current = await prompt(leader);
+    const ids = async () => (await openList(student)).map((h) => h.id);
+    const listed = await ids();
+    // Newest first.
+    expect(listed.indexOf(current)).toBe(0);
+    expect(listed).toContain(past);
+
+    const { id: draft } = OwnDocument.parse((await respond(student, current)).json());
+    expect((await openList(student)).find((h) => h.id === current)?.draftId).toBe(draft);
+    await call(student, 'POST', `/api/documents/${draft}/submit`, {
+      title: '本週作業',
+      body: '<p>x</p>',
+    });
+    expect(await ids()).not.toContain(current);
+
+    expect((await call(student, 'PUT', `/api/homework/${past}/unpin`)).statusCode).toBe(200);
+    expect(await ids()).not.toContain(past);
+    // Still in Class, and still answerable from there.
+    expect((await respond(student, past)).statusCode).toBe(201);
+  });
+
+  it('unpinning needs published homework', async () => {
+    const leader = await person('COURSE_LEADER');
+    const student = await person();
+    const notice = AnnouncementView.parse(
+      (await call(leader, 'POST', '/api/announcements', { ...homework(), kind: 'notice' })).json(),
+    );
+    expect((await call(student, 'PUT', `/api/homework/${notice.id}/unpin`)).statusCode).toBe(404);
+  });
+});

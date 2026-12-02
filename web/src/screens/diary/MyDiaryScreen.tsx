@@ -5,13 +5,16 @@
  */
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
+import { useOpenHomework, useUnpinHomework } from '../../api/announcements.js';
 import { useMyDocuments, type MyDocumentRow } from '../../api/diary.js';
-import { buttonClass } from '../../components/Button.js';
+import { Button, buttonClass } from '../../components/Button.js';
 import { Icon } from '../../components/Icon.js';
 import { MonthNav } from '../../components/MonthNav.js';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.js';
 import { useToast } from '../../components/Toast.js';
 import { useI18n } from '../../i18n/index.js';
+import { formatDiaryDate } from '../../lib/dates.js';
+import { homeworkPath, respondPath } from '../class/paths.js';
 import { EntryFeed } from './EntryFeed.js';
 import { useMonthParam } from './useMonth.js';
 import styles from './lists.module.css';
@@ -54,6 +57,7 @@ export function MyDiaryScreen() {
         <Icon name="pen" />
         {t('diary.write')}
       </Link>
+      <OpenHomework />
       <MonthNav month={month} onChange={setMonth} />
       {query.isPending ? (
         <LoadingState />
@@ -65,5 +69,62 @@ export function MyDiaryScreen() {
         <EntryFeed rows={query.data.documents} context="own" level={2} />
       )}
     </div>
+  );
+}
+
+/**
+ * Homework still waiting for me (D41): every prompt I haven't sent a response to, due date or not, until I
+ * send one or unpin it. Nothing shows when there's none, so it's never in the way.
+ */
+function OpenHomework() {
+  const { t, lang } = useI18n();
+  const toast = useToast();
+  const query = useOpenHomework();
+  const unpin = useUnpinHomework();
+  const items = query.data?.homework ?? [];
+  if (items.length === 0) return null;
+  return (
+    <section className={styles.homework} aria-labelledby="open-homework">
+      <h2 id="open-homework" className={styles.homeworkHeading}>
+        {t('homework.listTitle')}
+      </h2>
+      <ul className={styles.homeworkList}>
+        {items.map((h) => (
+          <li key={h.id} className={styles.homeworkItem}>
+            <Link to={homeworkPath(h.id)} className={styles.homeworkTitle}>
+              {h.title || t('entry.untitled')}
+            </Link>
+            {h.dueOn && (
+              <span className={styles.homeworkDue}>
+                {t('homework.due', { date: formatDiaryDate(h.dueOn, lang) })}
+              </span>
+            )}
+            <span className={styles.homeworkActions}>
+              <Link
+                to={h.draftId ? `/diary/${h.draftId}/edit` : respondPath(h.id)}
+                className={buttonClass('primary', { small: true })}
+              >
+                <Icon name="pen" />
+                {t(h.draftId ? 'homework.continue' : 'homework.respond')}
+              </Link>
+              <Button
+                small
+                variant="quiet"
+                disabled={unpin.isPending}
+                aria-label={t('homework.unpinLabel', { title: h.title || t('entry.untitled') })}
+                onClick={() =>
+                  unpin.mutate(h.id, {
+                    onSuccess: () => toast.show(t('homework.unpinned')),
+                    onError: toast.showError,
+                  })
+                }
+              >
+                {t('homework.unpin')}
+              </Button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

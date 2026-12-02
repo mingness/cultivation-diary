@@ -52,6 +52,8 @@ export interface Fixtures {
   leaderPage: Page;
   /** A page already signed in as a SYS_ADMIN (shared by every project). */
   adminPage: Page;
+  /** A page already signed in as the seeded TA (D41; shared by every project). */
+  taPage: Page;
 }
 
 export const test = base.extend<E2eOptions & Fixtures>({
@@ -79,6 +81,13 @@ export const test = base.extend<E2eOptions & Fixtures>({
 
   leaderPage: async ({ browser, lang, leader, suggestInstall }, use) => {
     const page = await signedInPage(browser, { lang, suggestInstall }, leader);
+    await use(page);
+    await page.context().close();
+  },
+
+  taPage: async ({ browser, lang, suggestInstall }, use) => {
+    // Matches SESSION_TA in global-setup.ts.
+    const page = await signedInPage(browser, { lang, suggestInstall }, 'ta.helper');
     await use(page);
     await page.context().close();
   },

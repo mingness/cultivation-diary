@@ -17,6 +17,7 @@ import type { AppContext } from '../../context.js';
 import { documentAudio, documents } from '../../db/schema.js';
 import {
   canOnDocument,
+  documentFacts,
   documentView,
   DocumentAction,
   type Actor,
@@ -33,11 +34,7 @@ type AudioRow = typeof documentAudio.$inferSelect;
 
 const audioNotFound = () => new HttpError(404, ErrorCode.NotFound, 'No such voice note');
 
-const factsOf = (row: DocumentRow) => ({
-  ownerId: row.ownerId,
-  submitted: row.firstSubmittedAt !== null,
-  access: row.access,
-});
+const factsOf = (row: DocumentRow) => documentFacts(row);
 
 /** Locks the entry, so uploads, removals and 提交/更新 on it happen one at a time (the cap counts rows). */
 async function lockDocument(tx: Tx, id: string): Promise<DocumentRow> {
