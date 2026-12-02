@@ -3,7 +3,7 @@
  * reply in one thread everyone in the class sees.
  */
 import { z } from 'zod';
-import { DocumentBody, DocumentTitle, Month } from './diary.js';
+import { DocumentBody, DocumentTitle, EntryAuthor, Month } from './diary.js';
 import { ANNOUNCEMENT_LIMITS, visibleCharCount } from './limits.js';
 
 export const AnnouncementState = z.enum(['draft', 'published']);
@@ -14,12 +14,12 @@ export const AnnouncementKind = z.enum(['notice', 'homework']);
 export type AnnouncementKind = z.infer<typeof AnnouncementKind>;
 
 /**
- * The caller's own response to a homework prompt (D41): `draft` until sent, then `sent`. Nobody sees anyone
- * else's.
+ * The caller's own response to a homework prompt (D41): `draft` until sent, then `sent`, and `reviewed` once a
+ * class admin has opened the version last sent (never who). Nobody sees anyone else's.
  */
 export const MyHomeworkResponse = z.object({
   documentId: z.uuid(),
-  state: z.enum(['draft', 'sent']),
+  state: z.enum(['draft', 'sent', 'reviewed']),
   commentCount: z.number().int(),
   hasUnseenComment: z.boolean(),
 });
@@ -170,3 +170,20 @@ export const OpenHomeworkList = z.object({
   ),
 });
 export type OpenHomeworkList = z.infer<typeof OpenHomeworkList>;
+
+/**
+ * `GET /api/homework/:id/responses` (class admins only, D41): every student, and anyone else who responded,
+ * with where their response stands. A draft counts as `not_sent` (drafts are the owner's alone), so
+ * `documentId` is set only once it's sent. `reviewers` are the class admins who opened the version last sent.
+ */
+export const HomeworkResponses = z.object({
+  responses: z.array(
+    z.object({
+      person: EntryAuthor,
+      state: z.enum(['not_sent', 'sent', 'reviewed']),
+      documentId: z.uuid().nullable(),
+      reviewers: z.array(z.string()),
+    }),
+  ),
+});
+export type HomeworkResponses = z.infer<typeof HomeworkResponses>;

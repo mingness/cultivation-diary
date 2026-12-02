@@ -462,6 +462,26 @@ export const announcements = pgTable(
 );
 
 /**
+ * A class admin (not the author) opened a sent homework response (D41): "reviewed" means read. A response is
+ * reviewed when some row's `read_at` is at or after its last submission, so publishing a change makes it
+ * "sent" again until a class admin opens the new version.
+ */
+export const homeworkReviews = pgTable(
+  'homework_reviews',
+  {
+    documentId: uuid('document_id')
+      .notNull()
+      .references(() => documents.id, { onDelete: 'cascade' }),
+    reviewerId: uuid('reviewer_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Their latest opening. */
+    readAt: timestamptz('read_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.documentId, t.reviewerId] })],
+);
+
+/**
  * A student took an unanswered homework prompt off their own list in My notes (D41); the prompt stays in
  * Class.
  */

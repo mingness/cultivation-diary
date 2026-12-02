@@ -130,6 +130,12 @@ function AnnouncementArticle({
   );
 }
 
+const MINE = {
+  draft: 'homework.mineDraft',
+  sent: 'homework.mineSent',
+  reviewed: 'homework.mineReviewed',
+} as const;
+
 /**
  * A homework prompt's actions (D41): the reader's own response (never anyone else's) with Respond, Continue
  * or a link to it, and the responses the class shared. The prompt's author doesn't answer their own.
@@ -147,15 +153,15 @@ function HomeworkActions({ announcement: a }: { announcement: AnnouncementView }
           </Link>
         ) : (
           <p className={styles.homeworkStatus}>
-            <span>{t(mine.state === 'sent' ? 'homework.mineSent' : 'homework.mineDraft')}</span>
-            {mine.state === 'sent' && (
+            <span>{t(MINE[mine.state])}</span>
+            {mine.state !== 'draft' && (
               <CommentChip count={mine.commentCount} unseen={mine.hasUnseenComment} />
             )}
             <Link
               to={`/diary/${mine.documentId}/edit`}
               className={buttonClass('quiet', { small: true })}
             >
-              {t(mine.state === 'sent' ? 'homework.openMine' : 'homework.continue')}
+              {t(mine.state === 'draft' ? 'homework.continue' : 'homework.openMine')}
             </Link>
           </p>
         ))}

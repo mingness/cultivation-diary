@@ -92,6 +92,7 @@ export function storeOwnDocument(queryClient: QueryClient, document: OwnDocument
         myComment: null,
         audio: [],
         homework: null,
+        reviewed: false,
       };
     }
     const audio =

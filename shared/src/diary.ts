@@ -116,6 +116,8 @@ export const OwnerEntryView = OwnDocument.extend({
   /** Voice notes (D35), oldest first, including those waiting for 提交/更新. */
   audio: z.array(OwnAudioNote),
   homework: EntryHomework,
+  /** A homework response a class admin has opened since it was last sent (D41); never who. */
+  reviewed: z.boolean(),
 });
 
 /**

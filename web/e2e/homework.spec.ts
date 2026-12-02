@@ -28,7 +28,7 @@ test('a student unpins homework from My notes, then answers it from Class for th
   taPage,
   t,
 }) => {
-  const title = `Homework ${Date.now().toString(36)}`;
+  const title = `Homework ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const id = await setHomework(taPage, title);
 
   await page.goto('/diary');
@@ -56,14 +56,27 @@ test('a student unpins homework from My notes, then answers it from Class for th
   const responseId = /\/diary\/([0-9a-f-]{36})\/edit/.exec(page.url())?.[1];
   expect(responseId).toBeTruthy();
 
-  // The TA reads it although it isn't shared; the student's card says it's sent.
-  expect((await taPage.request.get(`/api/documents/${responseId}`)).status()).toBe(200);
   await page.goto(`/class/homework/${id}`);
   await expect(page.getByText(t('homework.mineSent'))).toBeVisible();
+
+  // The TA sees who has sent one, and reads it although it isn't shared: that reviews it.
+  await taPage.goto(`/class/homework/${id}`);
+  const who = taPage.getByRole('region', { name: t('homework.whoTitle') });
+  await expect(who.getByText(t('homework.state.sent'), { exact: true }).first()).toBeVisible();
+  const responses = taPage.getByRole('region', { name: t('homework.responsesTitle') });
+  // Responses load as they come near the screen; this prompt has just the one.
+  await responses.getByRole('listitem').first().scrollIntoViewIfNeeded();
+  await expect(responses.getByText('Ten quiet minutes each morning.')).toBeVisible();
+
+  // The student sees that it was reviewed, not by whom.
+  await page.reload();
+  await expect(page.getByText(t('homework.mineReviewed'))).toBeVisible();
+  expect(responseId).toBeTruthy();
 });
 
 test('the homework screens pass axe in both themes and fit the phone at the largest text', async ({
   userPage: page,
+  taPage,
   t,
 }) => {
   // The seeded TA's prompt, whatever this project's student has done with it.
@@ -76,12 +89,14 @@ test('the homework screens pass axe in both themes and fit the phone at the larg
   const seeded = (list.pinned as { id: string; kind: string }[]).find((a) => a.kind === 'homework');
   expect(seeded).toBeTruthy();
 
-  const screens: [string, string][] = [
-    ['/diary', t('diary.title')],
-    [`/class/homework/${seeded!.id}`, t('homework.sharedTitle')],
-    [`/diary/new/edit?homework=${seeded!.id}`, t('editor.newTitle')],
+  const screens: [Page, string, string][] = [
+    [page, '/diary', t('diary.title')],
+    [page, `/class/homework/${seeded!.id}`, t('homework.sharedTitle')],
+    [page, `/diary/new/edit?homework=${seeded!.id}`, t('editor.newTitle')],
+    // What class admins see of a prompt: who has responded, and the responses.
+    [taPage, `/class/homework/${seeded!.id}`, t('homework.whoTitle')],
   ];
-  for (const [path, heading] of screens) {
+  for (const [page, path, heading] of screens) {
     await page.goto(path);
     await expect(page.getByRole('heading', { name: heading })).toBeAttached();
     for (const scheme of ['light', 'dark'] as const) {

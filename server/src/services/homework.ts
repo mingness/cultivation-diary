@@ -1,13 +1,14 @@
 /**
- * The student's side of homework (D41, docs/ARCHITECTURE.md §8.16): the prompts still waiting for them in My
- * notes, and taking one off that list. Titles are plaintext (like entry titles), so nothing here touches
+ * Homework outside the diary content (D41, docs/ARCHITECTURE.md §8.16): the prompts still waiting for a
+ * student in My notes, taking one off that list, and for class admins who has responded. Titles are plaintext (like entry titles), so nothing here touches
  * diary content or the diary keyring.
  */
-import { and, desc, eq, sql } from 'drizzle-orm';
-import { ErrorCode, type OpenHomeworkList } from '@diary/shared';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { ErrorCode, type HomeworkResponses, type OpenHomeworkList } from '@diary/shared';
 import type { AppContext } from '../context.js';
-import { announcements, homeworkUnpins } from '../db/schema.js';
+import { announcements, documents, homeworkReviews, homeworkUnpins, users } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
+import { peopleByIds } from './people.js';
 
 const isHomework = and(eq(announcements.kind, 'homework'), eq(announcements.state, 'published'));
 
@@ -58,4 +59,78 @@ export async function unpinHomework(ctx: AppContext, userId: string, id: string)
     .insert(homeworkUnpins)
     .values({ announcementId: id, userId, createdAt: ctx.clock() })
     .onConflictDoNothing();
+}
+
+/**
+ * Who has responded to a prompt (class admins only; the route checks): every student, plus anyone else who
+ * sent a response, in username order. Drafts count as not sent and their IDs stay hidden. A response is
+ * reviewed once a class admin opened the version last sent, and `reviewers` names them.
+ */
+export async function homeworkResponses(ctx: AppContext, id: string): Promise<HomeworkResponses> {
+  const [prompt] = await ctx.db
+    .select({ id: announcements.id })
+    .from(announcements)
+    .where(and(eq(announcements.id, id), isHomework));
+  if (!prompt) throw new HttpError(404, ErrorCode.NotFound, 'No such homework');
+
+  const sent = await ctx.db
+    .select({
+      id: documents.id,
+      ownerId: documents.ownerId,
+      lastSubmittedAt: documents.lastSubmittedAt,
+    })
+    .from(documents)
+    .where(and(eq(documents.homeworkId, id), sql`${documents.firstSubmittedAt} IS NOT NULL`));
+  const reviews = sent.length
+    ? await ctx.db
+        .select({
+          documentId: homeworkReviews.documentId,
+          reviewerId: homeworkReviews.reviewerId,
+          readAt: homeworkReviews.readAt,
+        })
+        .from(homeworkReviews)
+        .where(
+          inArray(
+            homeworkReviews.documentId,
+            sent.map((d) => d.id),
+          ),
+        )
+    : [];
+  const students = await ctx.db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.role, 'NORMAL_USER'));
+  const people = await peopleByIds(ctx, [
+    ...students.map((u) => u.id),
+    ...sent.map((d) => d.ownerId),
+    ...reviews.map((r) => r.reviewerId),
+  ]);
+  const byOwner = new Map(sent.map((d) => [d.ownerId, d]));
+  const who = [...new Set([...students.map((u) => u.id), ...sent.map((d) => d.ownerId)])]
+    .flatMap((userId) => {
+      const person = people.get(userId);
+      return person ? [person] : [];
+    })
+    .sort((a, b) => a.username.localeCompare(b.username));
+  return {
+    responses: who.map((person) => {
+      const response = byOwner.get(person.id);
+      if (!response?.lastSubmittedAt) {
+        return { person, state: 'not_sent' as const, documentId: null, reviewers: [] };
+      }
+      const since = response.lastSubmittedAt;
+      const reviewers = reviews
+        .filter((r) => r.documentId === response.id && r.readAt >= since)
+        .flatMap((r) => {
+          const reviewer = people.get(r.reviewerId);
+          return reviewer ? [reviewer.name] : [];
+        });
+      return {
+        person,
+        state: reviewers.length > 0 ? ('reviewed' as const) : ('sent' as const),
+        documentId: response.id,
+        reviewers,
+      };
+    }),
+  };
 }
