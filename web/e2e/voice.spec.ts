@@ -88,7 +88,7 @@ test('a leader records a note on a new entry, and 提交 makes it part of the en
 test('readers play the seeded notes in 開放日記', async ({ userPage: page, t }) => {
   await page.goto('/open');
   // Pinned entries may come first; an entry further down is only a title until it is scrolled near.
-  const item = page.getByRole('listitem').filter({ hasText: '今晚共修的提醒' });
+  const item = page.getByRole('listitem').filter({ hasText: 'Before tonight’s group practice' });
   await item.scrollIntoViewIfNeeded();
   const entry = item.getByRole('article');
   await expect(entry).toBeVisible();

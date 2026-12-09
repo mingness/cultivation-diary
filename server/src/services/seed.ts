@@ -62,7 +62,7 @@ export const SEED_USERS: readonly SeedUser[] = [
   {
     username: 'admin.main',
     role: 'SYS_ADMIN',
-    profile: person('李', '志強'),
+    profile: person('Taylor', 'Sam'),
     note: 'signs in through the form in e2e (auth.spec)',
   },
   {
@@ -74,7 +74,7 @@ export const SEED_USERS: readonly SeedUser[] = [
   {
     username: 'leader.voice',
     role: 'COURSE_LEADER',
-    profile: person('林', '慧君'),
+    profile: person('Lin', 'Grace'),
     note: 'own entries with voice notes (shared, pending add/remove, draft); comments',
   },
   {
@@ -86,7 +86,7 @@ export const SEED_USERS: readonly SeedUser[] = [
   {
     username: 'leader.departed',
     role: 'COURSE_LEADER',
-    profile: person('趙', '德明'),
+    profile: person('Chow', 'Daniel'),
     note: 'deleted after commenting: their comment shows as from a former leader',
     deletedAfterSeed: true,
   },
@@ -100,12 +100,12 @@ export const SEED_USERS: readonly SeedUser[] = [
     username: 'leader.english',
     role: 'COURSE_LEADER',
     profile: person('Brown', 'Alex'),
-    note: 'writes in English: a shared entry, comments, homework with no due date (translation)',
+    note: 'a shared entry, comments, homework with no due date and not pinned',
   },
   {
     username: 'student.full',
     role: 'NORMAL_USER',
-    profile: person('陳', '明德', { address: '[地址 1]', phone: '+852 5555 0101' }),
+    profile: person('Chen', 'Michael', { address: '[address 1]', phone: '+852 5555 0101' }),
     note: 'every entry state: draft, shared, unshared, history, photos, long, comments',
   },
   {
@@ -117,7 +117,7 @@ export const SEED_USERS: readonly SeedUser[] = [
   {
     username: 'student.commented',
     role: 'NORMAL_USER',
-    profile: person('王', '大同'),
+    profile: person('Wong', 'David'),
     note: 'a private entry with a submitted and a draft comment',
   },
   {
@@ -129,7 +129,7 @@ export const SEED_USERS: readonly SeedUser[] = [
   {
     username: 'student.new',
     role: 'NORMAL_USER',
-    profile: person('林', '佳穎'),
+    profile: person('Lin', 'Lily'),
     note: 'no entries yet (empty diary); one count',
   },
   {
@@ -162,10 +162,18 @@ const PHOTO =
 
 /** Paragraphs of exactly `chars` visible characters (spec §5.5 counts no whitespace). */
 function longText(chars: number): string {
-  const sentence = '今天靜坐時妄念紛飛，每次發現了，就輕輕回到佛號上。';
-  const all = [...sentence.repeat(Math.ceil(chars / [...sentence].length))].slice(0, chars);
+  const sentence =
+    'Many thoughts came up while sitting today; each time I noticed, I gently returned to the name of the Buddha. ';
+  const kept: string[] = [];
+  let visible = 0;
+  for (let i = 0; visible < chars; i++) {
+    const ch = sentence[i % sentence.length] ?? ' ';
+    kept.push(ch);
+    if (ch.trim() !== '') visible += 1;
+  }
+  const all = kept.join('').trim();
   const paragraphs: string[] = [];
-  for (let i = 0; i < all.length; i += 250) paragraphs.push(all.slice(i, i + 250).join(''));
+  for (let i = 0; i < all.length; i += 600) paragraphs.push(all.slice(i, i + 600));
   return p(...paragraphs);
 }
 
@@ -205,21 +213,25 @@ export const SEED_ENTRIES: readonly SeedEntry[] = [
   {
     owner: 'student.full',
     daysAgo: 0,
-    title: '晨起靜坐',
+    title: 'Sitting at dawn',
     submissions: [],
-    draft: p('清晨五點半起床，在佛堂靜坐四十分鐘。', '明天想試試先拜佛再靜坐。'),
+    draft: p(
+      'Up at half past five and sat for forty minutes in the shrine room.',
+      'Tomorrow I want to try bowing first, then sitting.',
+    ),
   },
   {
     owner: 'student.full',
     daysAgo: 1,
-    title: '念佛一小時',
-    submissions: [p('晚上在家念佛一小時，用計數器記了一千零八十聲。')],
+    title: 'An hour of recitation',
+    // "tally counter" is in this body only (never a title): the seed test checks it is stored encrypted.
+    submissions: [p('Recited for an hour at home this evening; my tally counter showed 1,080.')],
     access: 'course',
     comments: [
       {
         leader: 'leader.voice',
         state: 'submitted',
-        body: p('能夠持續一小時很好，數目之外，也留意心是否清楚。'),
+        body: p('A full hour is good. Beyond the number, notice whether the mind stays clear.'),
       },
       {
         leader: 'leader.reviewer',
@@ -231,12 +243,12 @@ export const SEED_ENTRIES: readonly SeedEntry[] = [
   {
     owner: 'student.full',
     daysAgo: 3,
-    title: '佛堂的花',
+    title: 'Flowers for the shrine',
     submissions: [
       p(
-        '今天換了佛堂的花。',
+        'Changed the flowers on the shrine today.',
         `<img src="${PHOTO}">`,
-        '母親說黃色的比較好看。',
+        'My mother says the yellow ones look better.',
         `<img src="${PHOTO}">`,
       ),
     ],
@@ -244,42 +256,49 @@ export const SEED_ENTRIES: readonly SeedEntry[] = [
   {
     owner: 'student.full',
     daysAgo: 5,
-    title: '與家人的對話',
-    submissions: [p('和父親談起學佛的事，他第一次沒有反對。')],
+    title: 'Talking with my family',
+    submissions: [p('Talked with my father about practice. For the first time, he didn’t object.')],
     unsharedByLeader: true,
   },
   {
     owner: 'student.full',
     daysAgo: 7,
-    title: '長篇反思（字數提示）',
+    title: 'A long reflection (length notice)',
     submissions: [longText(4_300)],
   },
   {
     owner: 'student.full',
     daysAgo: 8,
-    title: '太長的草稿（不能提交）',
+    title: 'A draft that’s too long (can’t be sent)',
     submissions: [],
     draft: longText(5_200),
   },
   {
     owner: 'student.full',
     daysAgo: 9,
-    title: '早課心得',
+    title: 'Morning chanting',
     submissions: [
-      p('早課時一直打瞌睡。'),
-      p('早課時一直打瞌睡，後來站起來繞佛才清醒。'),
-      p('早課時一直打瞌睡，後來站起來繞佛才清醒。<b>明天早點睡。</b>'),
-      p('早課時一直打瞌睡，後來站起來繞佛才清醒。<b>明天早點睡。</b>', '（第四版）'),
+      p('Kept nodding off during morning chanting.'),
+      p('Kept nodding off during morning chanting; walking around the hall woke me up.'),
       p(
-        '早課時一直打瞌睡，後來站起來繞佛才清醒。<b>明天早點睡。</b>',
-        '（第五版：最早的一版已不在歷史中）',
+        'Kept nodding off during morning chanting; walking around the hall woke me up. <b>Bed earlier tonight.</b>',
+      ),
+      p(
+        'Kept nodding off during morning chanting; walking around the hall woke me up. <b>Bed earlier tonight.</b>',
+        '(fourth version)',
+      ),
+      p(
+        'Kept nodding off during morning chanting; walking around the hall woke me up. <b>Bed earlier tonight.</b>',
+        '(fifth version: the first is no longer in the history)',
       ),
     ],
     comments: [
       {
         leader: 'leader.voice',
         state: 'submitted',
-        body: p('繞佛是好方法。早睡早起，功課自然穩定。'),
+        body: p(
+          'Walking is a good remedy. Early to bed, early to rise, and practice steadies itself.',
+        ),
       },
     ],
     commentsSeen: true,
@@ -287,28 +306,45 @@ export const SEED_ENTRIES: readonly SeedEntry[] = [
   {
     owner: 'student.full',
     daysAgo: 12,
-    title: '第一次參加共修',
-    submissions: [p('第一次參加共修，人很多，有點緊張。')],
-    draft: p('第一次參加共修，人很多，有點緊張。結束後師兄請我喝茶。'),
+    title: 'My first group practice',
+    submissions: [p('First group practice. So many people; I was a little nervous.')],
+    draft: p(
+      'First group practice. So many people; I was a little nervous. Afterwards a dharma brother took me for tea.',
+    ),
     comments: [{ leader: 'leader.reviewer', state: 'draft', body: p('歡迎你來共修，') }],
   },
   {
     owner: 'student.full',
     daysAgo: 13,
-    title: '放生',
-    submissions: [p('跟著師兄們去海邊放生，看著魚游走，心裡很安靜。')],
+    title: 'Releasing life',
+    submissions: [
+      p(
+        'Went to the shore with the others to release fish. Watching them swim off, my mind was very still.',
+      ),
+    ],
     comments: [
-      { leader: 'leader.departed', state: 'submitted', body: p('放生要發慈悲心，不只是儀式。') },
+      {
+        leader: 'leader.departed',
+        state: 'submitted',
+        body: p('Release with compassion, not just as a ritual.'),
+      },
     ],
     commentsSeen: true,
   },
-
   {
     owner: 'student.full',
     daysAgo: 35,
-    title: '上個月：開始寫日記',
-    submissions: [p('第一次寫修行日記，不知道要寫什麼，就先記下今天的功課。')],
-    comments: [{ leader: 'leader.voice', state: 'submitted', body: p('歡迎。每天記一點就好。') }],
+    title: 'Last month: starting a diary',
+    submissions: [
+      p('My first practice diary. I didn’t know what to write, so I noted today’s practice.'),
+    ],
+    comments: [
+      {
+        leader: 'leader.voice',
+        state: 'submitted',
+        body: p('Welcome. A little each day is enough.'),
+      },
+    ],
     commentsSeen: true,
   },
 
@@ -330,20 +366,32 @@ export const SEED_ENTRIES: readonly SeedEntry[] = [
   {
     owner: 'student.shared',
     daysAgo: 4,
-    title: '病房裡的念佛',
-    submissions: [p('隔壁床的阿婆聽到我念佛，也跟著念了幾句。')],
+    title: 'Reciting on the ward',
+    submissions: [
+      p('The grandmother in the next bed heard me reciting and joined in for a few lines.'),
+    ],
     access: 'course',
     comments: [
-      { leader: 'leader.voice', state: 'submitted', body: p('在病房也不忘功課，很難得。') },
+      {
+        leader: 'leader.voice',
+        state: 'submitted',
+        body: p('Keeping up practice even on the ward is rare. Well done.'),
+      },
     ],
   },
   {
     owner: 'student.commented',
     daysAgo: 0,
-    title: '讀經筆記',
-    submissions: [p('今天讀《心經》，對「心無罣礙」有新的體會。')],
+    title: 'Notes on the Heart Sutra',
+    submissions: [
+      p('Read the Heart Sutra today, and “no hindrance in the mind” meant something new.'),
+    ],
     comments: [
-      { leader: 'leader.voice', state: 'draft', body: p('可以多寫一些體會的內容') },
+      {
+        leader: 'leader.voice',
+        state: 'draft',
+        body: p('Could you say more about what you understood'),
+      },
       { leader: 'leader.reviewer', state: 'submitted', body: p('讀經後能有體會，很難得。') },
     ],
   },
@@ -353,7 +401,7 @@ export const SEED_ENTRIES: readonly SeedEntry[] = [
     title: '共修後的反省',
     submissions: [p('共修時一直在意旁邊的人念得太大聲。回家後想想，其實是自己的心不夠靜。')],
     access: 'course',
-    // A TA and a leader writing in English comment on one shared entry.
+    // A TA in Chinese and a leader in English comment on one shared entry.
     comments: [
       { leader: 'ta.helper', state: 'submitted', body: p('能回頭看自己的心，就是功課。') },
       {
@@ -407,14 +455,20 @@ export const SEED_ENTRIES: readonly SeedEntry[] = [
     title: '助教的功課',
     submissions: [p('這週準備讀書會，自己的功課反而少了。提醒自己先顧好早晚課。')],
     comments: [
-      { leader: 'leader.voice', state: 'submitted', body: p('先照顧好自己，才能照顧大家。') },
+      {
+        leader: 'leader.voice',
+        state: 'submitted',
+        body: p('Look after your own practice first; then you can look after everyone.'),
+      },
     ],
   },
   {
     owner: 'ta.helper',
     daysAgo: 5,
-    title: '帶讀書會的感想',
-    submissions: [p('第一次帶讀書會，大家問的問題比我想的深。')],
+    title: 'Leading the reading group',
+    submissions: [
+      p('My first time leading the reading group. The questions went deeper than I expected.'),
+    ],
     access: 'course',
   },
 
@@ -422,8 +476,8 @@ export const SEED_ENTRIES: readonly SeedEntry[] = [
   {
     owner: 'leader.voice',
     daysAgo: 0,
-    title: '今晚共修的提醒',
-    submissions: [p('今晚共修前，請大家先聽這兩段錄音。')],
+    title: 'Before tonight’s group practice',
+    submissions: [p('Before tonight’s group practice, please listen to these two recordings.')],
     access: 'course',
     audio: { submitted: 2 },
     comments: [{ leader: 'leader.reviewer', state: 'submitted', body: p('多聆聽，說得好。') }],
@@ -431,17 +485,17 @@ export const SEED_ENTRIES: readonly SeedEntry[] = [
   {
     owner: 'leader.voice',
     daysAgo: 2,
-    title: '給新同學的話（錄音待更新）',
-    submissions: [p('歡迎新同學。錄音裡有幾句叮嚀。')],
+    title: 'For new classmates (recording waiting for Update)',
+    submissions: [p('Welcome, new classmates. There are a few reminders in the recording.')],
     // Other leaders hear the two submitted notes until 更新 swaps the first for the pending one.
     audio: { submitted: 2, removeAfter: 1, pending: 1 },
   },
   {
     owner: 'leader.voice',
     daysAgo: 4,
-    title: '錄音草稿',
+    title: 'Recording draft',
     submissions: [],
-    draft: p('還沒想好要怎麼說，先錄一段。'),
+    draft: p('Not sure yet what to say; recording a first take.'),
     audio: { pending: 1 },
   },
   {
@@ -506,12 +560,15 @@ export const SEED_ANNOUNCEMENTS: readonly SeedAnnouncement[] = [
   {
     leader: 'leader.voice',
     daysAgo: 9,
-    title: '本期課程安排',
-    body: p('本期共修逢週六晚上七時半開始，請準時上線。', '每週請至少提交一篇日記。'),
+    title: 'This term’s schedule',
+    body: p(
+      'Group practice is on Saturday evenings at 7:30; please be online on time.',
+      'Please send at least one diary entry each week.',
+    ),
     state: 'published',
     pinned: true,
     replies: [
-      ['student.full', 2, '收到，謝謝老師。'],
+      ['student.full', 2, 'Got it, thank you.'],
       ['student.shared', 5, '請問錯過了可以補看嗎？'],
       ['leader.reviewer', 6, '可以，錄影會放在公告裡。'],
       ['student.vietnamese', 7, 'Con cảm ơn thầy, con sẽ tham gia đầy đủ.'],
@@ -522,8 +579,8 @@ export const SEED_ANNOUNCEMENTS: readonly SeedAnnouncement[] = [
     // A former leader's (deleted after the seed): it stays, under a former leader's name.
     leader: 'leader.departed',
     daysAgo: 11,
-    title: '感恩與告別',
-    body: p('這是我帶的最後一期，謝謝大家。之後由其他導師繼續。'),
+    title: 'Thank you, and goodbye',
+    body: p('This is the last term I lead. Thank you all; other leaders will carry on from here.'),
     state: 'published',
   },
   {
@@ -534,7 +591,7 @@ export const SEED_ANNOUNCEMENTS: readonly SeedAnnouncement[] = [
     editedBody: p('這週讀《普門品》，請先讀一遍，記下一個問題。'),
     state: 'published',
     replies: [
-      ['student.commented', 3, '好的，會準備。'],
+      ['student.commented', 3, 'Will do. Is there an English translation we should use?'],
       ['ta.helper', 4, '讀書會的連結會在週六前貼出。'],
     ],
   },
@@ -542,22 +599,25 @@ export const SEED_ANNOUNCEMENTS: readonly SeedAnnouncement[] = [
     // A TA's prompt (D41), due soon: student.daily and student.new haven't answered it yet.
     leader: 'ta.helper',
     daysAgo: 1,
-    title: '本週作業：念佛的體會',
+    title: 'This week: what you noticed while reciting',
     homework: true,
-    body: p('請寫下這週念佛時的一個體會，三五句即可。', '有問題可以在下面留言。'),
+    body: p(
+      'Write down one thing you noticed while reciting this week. Three to five sentences is plenty.',
+      'Questions are welcome below.',
+    ),
     state: 'published',
     pinned: true,
     homeworkDueInDays: 5,
     responses: [
       {
         author: 'student.full',
-        text: '念佛時心比較靜，雜念來了也能回來。',
+        text: 'My mind was quieter; when thoughts came, I could come back.',
         done: 'sent',
         reviewer: 'leader.voice',
-        comment: ['leader.voice', '寫得很真切，繼續保持。'],
+        comment: ['leader.voice', 'Honestly written. Keep going.'],
       },
       { author: 'student.shared', text: '早上念佛十分鐘，一天都比較安定。', done: 'shared' },
-      { author: 'student.commented', text: '還在想怎麼寫……', done: 'draft' },
+      { author: 'student.commented', text: 'Still thinking about how to put it…', done: 'draft' },
       {
         author: 'student.vietnamese',
         text: 'Khi niệm Phật, con thấy hơi thở chậm lại và tâm nhẹ nhàng hơn.',
@@ -565,8 +625,8 @@ export const SEED_ANNOUNCEMENTS: readonly SeedAnnouncement[] = [
       },
     ],
     replies: [
-      ['student.new', 2, '請問要寫多長？'],
-      ['ta.helper', 3, '三五句就好，不用長。'],
+      ['student.new', 2, 'How long should it be?'],
+      ['ta.helper', 3, 'A few sentences is enough. 三五句就好。'],
     ],
   },
   {
@@ -574,9 +634,9 @@ export const SEED_ANNOUNCEMENTS: readonly SeedAnnouncement[] = [
     // hid it, and student.full changed their response after it was reviewed.
     leader: 'leader.voice',
     daysAgo: 10,
-    title: '上週作業：一句提醒自己的話',
+    title: 'Last week: one line to remind yourself',
     homework: true,
-    body: p('寫一句這週想提醒自己的話，並說說為什麼。'),
+    body: p('Write one line you want to remind yourself of this week, and say why.'),
     state: 'published',
     pinned: true,
     homeworkDueInDays: -3,
@@ -584,10 +644,10 @@ export const SEED_ANNOUNCEMENTS: readonly SeedAnnouncement[] = [
     responses: [
       {
         author: 'student.full',
-        text: '「慢一點。」因為我做事總是太急。',
+        text: '“Slow down.” Because I always rush.',
         done: 'sent',
         reviewer: 'ta.helper',
-        revised: '「慢一點。」因為我做事總是太急，念佛也是。',
+        revised: '“Slow down.” Because I always rush, even when reciting.',
       },
       {
         author: 'student.shared',
@@ -598,7 +658,7 @@ export const SEED_ANNOUNCEMENTS: readonly SeedAnnouncement[] = [
     ],
   },
   {
-    // No due date and not pinned, in English; a TA answered it too (TAs may, D41).
+    // No due date and not pinned; a TA answered it too (TAs may, D41).
     leader: 'leader.english',
     daysAgo: 4,
     title: 'Reflection: what helps you return to practice?',
@@ -622,17 +682,17 @@ export const SEED_ANNOUNCEMENTS: readonly SeedAnnouncement[] = [
   {
     leader: 'ta.helper',
     daysAgo: 0,
-    title: '下週作業（草稿）',
+    title: 'Next week’s homework (draft)',
     homework: true,
-    body: p('還在想題目。'),
+    body: p('Still thinking of a topic.'),
     state: 'draft',
     homeworkDueInDays: 12,
   },
   {
     leader: 'leader.voice',
     daysAgo: 0,
-    title: '下月共修日程（草稿）',
-    body: p('日期待定。'),
+    title: 'Next month’s practice dates (draft)',
+    body: p('Dates to be confirmed.'),
     state: 'draft',
   },
 ];

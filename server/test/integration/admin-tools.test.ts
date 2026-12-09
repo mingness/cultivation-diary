@@ -191,8 +191,8 @@ describe('seed entries (spec §11)', () => {
       "SELECT count(*)::int AS n FROM comments WHERE author_id IS NULL AND state = 'submitted'",
     );
     expect(former[0]!.n).toBe(1);
-    // Titles are plaintext by design (spec §3); bodies never are. 計數器 appears only in a seeded body.
-    expect(dump[0]!.text).not.toContain('計數器');
+    // Titles are plaintext by design (spec §3); bodies never are. "tally counter" is only in a seeded body.
+    expect(dump[0]!.text).not.toContain('tally counter');
   });
 
   it('include announcements and homework in every state a class screen shows (spec §11, D32, D41)', async () => {

@@ -77,7 +77,7 @@ show (the seed command prints the same list; `server/src/services/seed.ts` has t
 | `leader.voice` | COURSE_LEADER | Own entries with voice notes: shared, pending add/remove, a draft with a note; comments |
 | `leader.reviewer` | COURSE_LEADER | No diary of their own (empty state); comments and unshares |
 | `ta.helper` | TA | Reviews shared entries only (D41): entries sent to leaders only never appear in their lists (no To leaders filter). Keeps a diary (one entry sent to leaders, one shared), comments, set the homework due soon, answered one, has a homework draft |
-| `leader.english` | COURSE_LEADER | Writes in English (translation): a shared entry, comments, a homework prompt with no due date and not pinned |
+| `leader.english` | COURSE_LEADER | A shared entry, comments (one on a Vietnamese entry), a homework prompt with no due date and not pinned |
 | `student.full` | NORMAL_USER | Every entry state: draft, shared, unshared by a leader, 4 updates (history keeps the newest 3), 2 photos, a long entry (length counter), a draft too long to submit, new, seen and draft comments, a former leader's comment, an entry last month. Homework: reviewed with a comment; another changed after review (sent again) |
 | `student.shared` | NORMAL_USER | Shares entries with the class (one last month) and both homework responses |
 | `student.commented` | NORMAL_USER | A private entry with a submitted and a draft comment |
@@ -87,8 +87,12 @@ show (the seed command prints the same list; `server/src/services/seed.ts` has t
 | `student.vietnamese` | NORMAL_USER | Writes in Vietnamese: a shared entry, one sent to leaders with an English comment, a draft; a homework response sent but not yet reviewed, another in draft; replies |
 | `student.locked` | NORMAL_USER | Waiting for a password reset: can't sign in until an admin sets one |
 
-`leader.departed` is created, comments and posts an announcement, and is deleted again, so `student.full`'s 放生
-shows a comment from a former leader and 感恩與告別 a former leader's announcement.
+`leader.departed` is created, comments and posts an announcement, and is deleted again, so `student.full`'s
+"Releasing life" shows a comment from a former leader, and "Thank you, and goodbye" is a former leader's
+announcement.
+
+Most sample text is in English, with Chinese and Vietnamese mixed in (names, entries, comments, replies,
+homework), so translation has something to do in every direction.
 
 Class has announcements in every state: pinned, plain, edited (週六讀書會), a draft and a former leader's;
 homework due soon (pinned), overdue (back in the feed), with no due date, and a draft; replies in all three
