@@ -179,10 +179,15 @@ describe('responding', () => {
         })
       ).statusCode,
     ).toBe(200);
-    const taList = LeaderDocumentList.parse(
-      (await call(ta, 'GET', `/api/leader/documents?date=${diaryDate}&size=100`)).json(),
+    // A sent response is in a leader's unread list, but never in To leaders (D42).
+    const list = async (who: typeof ta, query: string) =>
+      LeaderDocumentList.parse(
+        (await call(who, 'GET', `/api/leader/documents?${query}`)).json(),
+      ).documents.map((d) => d.id);
+    expect(await list(leader, 'unread=true&size=100')).toContain(response);
+    expect(await list(leader, `month=${diaryDate.slice(0, 7)}&audience=leaders`)).not.toContain(
+      response,
     );
-    expect(taList.documents.map((d) => d.id)).toContain(response);
 
     expect((await call(classmate, 'GET', `/api/documents/${response}`)).statusCode).toBe(404);
     await call(student, 'POST', `/api/documents/${response}/access`, {

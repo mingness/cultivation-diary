@@ -76,7 +76,7 @@ show (the seed command prints the same list; `server/src/services/seed.ts` has t
 | `admin.backup` | SYS_ADMIN | The e2e tests' shared admin session; sees the other admin's alerts |
 | `leader.voice` | COURSE_LEADER | Own entries with voice notes: shared, pending add/remove, a draft with a note; comments |
 | `leader.reviewer` | COURSE_LEADER | No diary of their own (empty state); comments and unshares |
-| `ta.helper` | TA | Reviews shared entries only (D41): entries sent to leaders only never appear in 批閱. Keeps a diary (one entry sent to leaders, one shared), comments, set the homework due soon, answered one, has a homework draft |
+| `ta.helper` | TA | Reviews shared entries only (D41): entries sent to leaders only never appear in their lists (no To leaders filter). Keeps a diary (one entry sent to leaders, one shared), comments, set the homework due soon, answered one, has a homework draft |
 | `leader.english` | COURSE_LEADER | Writes in English (translation): a shared entry, comments, a homework prompt with no due date and not pinned |
 | `student.full` | NORMAL_USER | Every entry state: draft, shared, unshared by a leader, 4 updates (history keeps the newest 3), 2 photos, a long entry (length counter), a draft too long to submit, new, seen and draft comments, a former leader's comment, an entry last month. Homework: reviewed with a comment; another changed after review (sent again) |
 | `student.shared` | NORMAL_USER | Shares entries with the class (one last month) and both homework responses |

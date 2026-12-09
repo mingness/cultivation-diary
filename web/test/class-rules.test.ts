@@ -4,8 +4,10 @@ import type { OpenDocumentRow } from '../src/api/diary.js';
 import {
   announcementButtons,
   announcementDayCounts,
+  announcementsOfType,
   announcementsOn,
   classFeed,
+  classTypesFor,
   parseClassType,
   replyCounter,
 } from '../src/screens/class/rules.js';
@@ -49,10 +51,26 @@ describe('課堂 feed', () => {
   });
 
   it('reads the type filter from the address, anything unknown showing everything', () => {
-    expect(parseClassType('announcements')).toBe('announcements');
-    expect(parseClassType('diaries')).toBe('diaries');
+    expect(parseClassType('homework')).toBe('homework');
     expect(parseClassType('nonsense')).toBe('all');
     expect(parseClassType(null)).toBe('all');
+  });
+
+  it('offers To leaders to a COURSE_LEADER only; anyone else asking for it sees everything (D42)', () => {
+    expect(classTypesFor(true)).toEqual(['all', 'announcements', 'homework', 'diaries', 'leaders']);
+    expect(classTypesFor(false)).toEqual(['all', 'announcements', 'homework', 'diaries']);
+    expect(parseClassType('leaders', true)).toBe('leaders');
+    expect(parseClassType('leaders', false)).toBe('all');
+  });
+
+  it('shows notices under Announcements, prompts under Homework, both under All', () => {
+    const notice = announcement('n', '2026-11-12T03:00:00Z');
+    const prompt = { ...announcement('h', '2026-11-12T03:00:00Z'), kind: 'homework' as const };
+    const ids = (type: Parameters<typeof announcementsOfType>[1]) =>
+      announcementsOfType([notice, prompt], type).map((a) => a.id);
+    expect(ids('announcements')).toEqual(['n']);
+    expect(ids('homework')).toEqual(['h']);
+    expect(ids('all')).toEqual(['n', 'h']);
   });
 });
 

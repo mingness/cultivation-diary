@@ -4,13 +4,16 @@
  * drops anything outside the allowlist a second time, in the browser.
  */
 import { EditorContent, useEditor } from '@tiptap/react';
+import { useT } from '../../i18n/index.js';
 import { contentExtensions } from './schema.js';
 import styles from './content.module.css';
 
 export function RichContent({ html }: { html: string }) {
+  const t = useT();
+  const photoLabel = t('content.photo');
   const editor = useEditor(
     {
-      extensions: contentExtensions(),
+      extensions: contentExtensions(photoLabel),
       content: html,
       editable: false,
       // Tiptap would add a <style> element, which the Content-Security-Policy blocks; content.module.css has it.
@@ -18,7 +21,7 @@ export function RichContent({ html }: { html: string }) {
       // Read-only text, not an input: without this, ProseMirror presents it as an (unnamed) text box.
       editorProps: { attributes: { role: 'none' } },
     },
-    [html],
+    [html, photoLabel],
   );
   return <EditorContent editor={editor} className={styles.content} />;
 }

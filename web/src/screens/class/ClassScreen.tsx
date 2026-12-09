@@ -1,16 +1,21 @@
 /**
- * Class (班級; FRONTEND.md §4.9, spec §6.7): class admins' announcements and the entries members shared, one
- * month at a time as one feed. Pinned announcements sit above it in every month; a class admin's own
+ * Class (班級; FRONTEND.md §4.9, spec §6.7, D42): announcements, homework prompts and the entries members shared,
+ * one month at a time as one feed. Pinned announcements sit above it in every month; a class admin's own
  * announcement drafts above that.
- * The type filter, day and author live in the address, so a filtered view can be shared or returned to. The
- * calendar shows under every type, with a dot of its own colour for each kind; the day narrows announcements
- * and shared entries alike, the author shared entries only. Pinned announcements stay above whatever the day,
- * so they get no dot.
+ *
+ * Class admins also review here (D42 merged 批閱 into Class): entries show with the other class admins'
+ * comments, my comment and Stop sharing; Unread lists what they haven't read yet, paged, in place of the month;
+ * and a COURSE_LEADER has To leaders, the month's entries sent to leaders alone, which show nowhere else.
+ *
+ * The filters live in the address, so a filtered view can be shared or returned to. The calendar shows under
+ * every type, with a dot of its own colour for each kind; the day narrows announcements and entries alike, the
+ * author entries only. Pinned announcements stay above whatever the day, so they get no dot.
  */
 import { Link, useSearchParams } from 'react-router';
 import { isClassAdmin, type AnnouncementSummary } from '@diary/shared';
 import { useAnnouncements } from '../../api/announcements.js';
 import { useOpenDocuments } from '../../api/diary.js';
+import { useLeaderDocuments, useUnreadCount } from '../../api/leader.js';
 import { useMe } from '../../api/session.js';
 import { Button, buttonClass } from '../../components/Button.js';
 import { Calendar } from '../../components/Calendar.js';
@@ -18,7 +23,9 @@ import { Chip } from '../../components/Chip.js';
 import { SegmentedControl } from '../../components/Field.js';
 import { FilterLayout } from '../../components/FilterLayout.js';
 import { Icon } from '../../components/Icon.js';
+import { Pagination } from '../../components/Pagination.js';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.js';
+import { changes, UnsavedGuard } from '../../components/UnsavedGuard.js';
 import { useI18n } from '../../i18n/index.js';
 import {
   beijingDate,
@@ -27,15 +34,19 @@ import {
   formatMonth,
   parseMonth,
 } from '../../lib/dates.js';
-import { FeedEntry, WhenNear } from '../diary/EntryFeed.js';
+import { EntryFeed, FeedEntry, WhenNear } from '../diary/EntryFeed.js';
 import feedStyles from '../diary/EntryFeed.module.css';
 import { applyFilter, authorsOf, dayCounts, type Author } from '../diary/openFilter.js';
 import { AnnouncementCard, editPath } from './AnnouncementCard.js';
 import {
   announcementDayCounts,
+  announcementsOfType,
   announcementsOn,
   classFeed,
+  classTypesFor,
   parseClassType,
+  typeShows,
+  type ClassEntryRow,
   type ClassType,
 } from './rules.js';
 import styles from './class.module.css';
@@ -43,59 +54,170 @@ import styles from './class.module.css';
 const TYPE_LABEL = {
   all: 'class.typeAll',
   announcements: 'class.typeAnnouncements',
+  homework: 'class.typeHomework',
   diaries: 'class.typeDiaries',
+  leaders: 'class.typeLeaders',
 } as const;
 
 const EMPTY_MONTH = {
   all: 'class.empty',
   announcements: 'class.emptyAnnouncements',
+  homework: 'class.emptyHomework',
   diaries: 'open.empty',
+  leaders: 'class.emptyLeaders',
 } as const;
 
 const NO_MATCH = {
   all: 'class.noMatch',
   announcements: 'class.noMatchAnnouncements',
+  homework: 'class.noMatchHomework',
   diaries: 'open.noMatch',
+  leaders: 'open.noMatch',
 } as const;
 
 /** A day's name on the calendar when it has nothing the type filter shows. */
 const EMPTY_DAY = {
   all: 'class.dayNone',
   announcements: 'class.dayNoAnnouncements',
+  homework: 'class.dayNoHomework',
   diaries: 'review.dayNone',
+  leaders: 'review.dayNone',
 } as const;
 
+const DEFAULT_SIZE = 20;
+
+function parsePositive(value: string | null, fallback: number, max: number): number {
+  const n = Math.trunc(Number(value));
+  return n >= 1 && n <= max ? n : fallback;
+}
+
 export function ClassScreen() {
+  const me = useMe();
+  const admin = isClassAdmin(me.role);
+  const [params] = useSearchParams();
+  const unread = admin && params.get('unread') === 'true';
+  return (
+    // Changing what the feed shows unmounts its comment editors: ask first if one has unsaved changes.
+    <UnsavedGuard leaves={changes('type', 'date', 'user', 'month', 'unread', 'page', 'size')}>
+      {unread ? <UnreadClass /> : <MonthClass />}
+    </UnsavedGuard>
+  );
+}
+
+/** Class admins' Unread button: the count, and pressing it again while showing it refreshes the list. */
+function UnreadButton({ active, onClick }: { active: boolean; onClick: () => void }) {
+  const { t } = useI18n();
+  const count = useUnreadCount().data;
+  return (
+    <div className={styles.quickFilters}>
+      <Button
+        small
+        variant={active ? 'primary' : 'secondary'}
+        aria-pressed={active}
+        onClick={onClick}
+      >
+        {count === undefined ? t('review.unread') : t('review.unreadCount', { n: count })}
+      </Button>
+    </div>
+  );
+}
+
+/** What this class admin hasn't read since it was last submitted (90 days), paged, in review. */
+function UnreadClass() {
+  const { t } = useI18n();
+  const [params, setParams] = useSearchParams();
+  const page = parsePositive(params.get('page'), 1, 10_000);
+  const size = parsePositive(params.get('size'), DEFAULT_SIZE, 100);
+  const list = useLeaderDocuments({ unread: 'true', page, size });
+  const show = (next: { page: number; size: number }) =>
+    setParams(
+      { unread: 'true', page: String(next.page), size: String(next.size) },
+      { replace: true },
+    );
+  const rows = list.data?.documents;
+
+  const filters = (
+    <>
+      <UnreadButton
+        active
+        // Again while showing it: refresh, since the unread list holds still while reading.
+        onClick={() => void list.refetch()}
+      />
+      <Button small variant="quiet" onClick={() => setParams({}, { replace: true })}>
+        {t('class.backToMonth')}
+      </Button>
+    </>
+  );
+
+  return (
+    <FilterLayout title={t('class.title')} summary={t('review.unreadHeading')} filters={filters}>
+      <h2>{t('review.unreadHeading')}</h2>
+      <p className={styles.muted}>{t('review.unreadHint')}</p>
+      {list.isPending ? (
+        <LoadingState />
+      ) : list.isError ? (
+        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+      ) : !rows || rows.length === 0 ? (
+        <EmptyState title={t('review.unreadEmpty')} />
+      ) : (
+        <>
+          <p className={styles.muted}>{t('review.total', { n: list.data.total })}</p>
+          <EntryFeed rows={rows} context="review" />
+        </>
+      )}
+      {list.data && list.data.total > 0 && (
+        <Pagination
+          page={page}
+          size={size}
+          total={list.data.total}
+          onPage={(p) => show({ page: p, size })}
+          onSize={(s) => show({ page: 1, size: s })}
+        />
+      )}
+    </FilterLayout>
+  );
+}
+
+function MonthClass() {
   const { t, lang } = useI18n();
   const me = useMe();
-  const canPost = isClassAdmin(me.role);
+  const admin = isClassAdmin(me.role);
+  const leader = me.role === 'COURSE_LEADER';
   const [params, setParams] = useSearchParams();
   const month = parseMonth(params.get('month')) ?? beijingMonth(new Date());
-  const type = parseClassType(params.get('type'));
-  const withEntries = type !== 'announcements';
-  const withAnnouncements = type !== 'diaries';
+  const type = parseClassType(params.get('type'), leader);
+  const shows = typeShows(type);
   const date = params.get('date')?.startsWith(month) ? params.get('date') : null;
-  const user = withEntries ? params.get('user') : null;
+  const user = shows.announcements && !shows.shared ? null : params.get('user');
 
-  const entries = useOpenDocuments(month, withEntries);
-  const announcements = useAnnouncements(month, withAnnouncements);
-  const rows = withEntries ? (entries.data?.documents ?? []) : [];
+  const shared = useOpenDocuments(month, shows.shared);
+  const toLeaders = useLeaderDocuments({ month, audience: 'leaders' }, shows.leaders);
+  const announcements = useAnnouncements(month, shows.announcements);
+  const entryQuery = shows.leaders ? toLeaders : shared;
+  const rows: readonly ClassEntryRow[] = shows.leaders
+    ? (toLeaders.data?.documents ?? [])
+    : shows.shared
+      ? (shared.data?.documents ?? [])
+      : [];
   const authors = authorsOf(rows);
   const author = authors.find((a) => a.id === user) ?? null;
   const shownEntries = applyFilter(rows, { date, user: author ? user : null });
-  const list = withAnnouncements ? announcements.data : undefined;
-  const pinned = list?.pinned ?? [];
-  const drafts = list?.drafts ?? [];
-  const monthAnnouncements = list?.announcements ?? [];
+  const list = shows.announcements ? announcements.data : undefined;
+  const pinned = announcementsOfType(list?.pinned ?? [], type);
+  const drafts = announcementsOfType(list?.drafts ?? [], type);
+  const monthAnnouncements = announcementsOfType(list?.announcements ?? [], type);
   const feed = classFeed(announcementsOn(monthAnnouncements, date), shownEntries);
   const entryCounts = dayCounts(rows);
   const announcementCounts = announcementDayCounts(monthAnnouncements);
+  // Class admins comment and stop sharing right in the feed (D42); everyone else reads.
+  const context = admin ? 'review' : 'read';
 
   function dayLabel(day: string) {
     const when = formatDiaryDate(day, lang);
     const a = announcementCounts[day] ?? 0;
     const n = entryCounts[day] ?? 0;
     if (a && n) return t('class.dayBoth', { date: when, a, n });
+    if (a && type === 'homework') return t('class.dayHomework', { date: when, n: a });
     if (a) return t('class.dayAnnouncements', { date: when, n: a });
     if (n) return t('review.dayCount', { date: when, n });
     return t(EMPTY_DAY[type], { date: when });
@@ -106,7 +228,12 @@ export function ClassScreen() {
     type?: ClassType;
     date?: string | null;
     user?: string | null;
+    unread?: boolean;
   }) {
+    if (next.unread) {
+      setParams({ unread: 'true' }, { replace: true });
+      return;
+    }
     const values: Record<string, string> = { month: next.month ?? month };
     const nextType = next.type ?? type;
     const nextDate = next.date === undefined ? date : next.date;
@@ -127,17 +254,19 @@ export function ClassScreen() {
     .filter(Boolean)
     .join(' · ');
 
+  const withEntries = shows.shared || shows.leaders;
   const filters = (
     <>
+      {admin && <UnreadButton active={false} onClick={() => set({ unread: true })} />}
       <SegmentedControl<ClassType>
         legend={t('class.type')}
         name="class-type"
-        options={(['all', 'announcements', 'diaries'] as const).map((value) => ({
+        options={classTypesFor(leader).map((value) => ({
           value,
           label: t(TYPE_LABEL[value]),
         }))}
         value={type}
-        onChange={(value) => set({ type: value })}
+        onChange={(value) => set({ type: value, user: null })}
       />
       <Calendar
         month={month}
@@ -170,11 +299,11 @@ export function ClassScreen() {
   );
 
   const pending =
-    (withEntries && entries.isPending) || (withAnnouncements && announcements.isPending);
+    (withEntries && entryQuery.isPending) || (shows.announcements && announcements.isPending);
   const failed =
-    withEntries && entries.isError
-      ? entries
-      : withAnnouncements && announcements.isError
+    withEntries && entryQuery.isError
+      ? entryQuery
+      : shows.announcements && announcements.isError
         ? announcements
         : null;
   const monthEmpty = rows.length === 0 && monthAnnouncements.length === 0;
@@ -209,7 +338,7 @@ export function ClassScreen() {
                 ) : (
                   <li key={item.row.id} className={feedStyles.item}>
                     <WhenNear title={item.row.title || t('entry.untitled')} level={2}>
-                      <FeedEntry id={item.row.id} context="read" level={2} />
+                      <FeedEntry id={item.row.id} context={context} level={2} />
                     </WhenNear>
                   </li>
                 ),
@@ -226,7 +355,7 @@ export function ClassScreen() {
 
   return (
     <FilterLayout title={t('class.title')} summary={summary} filters={filters}>
-      {canPost && (
+      {admin && (
         <div className={styles.top}>
           <Link to={editPath('new')} className={buttonClass('primary', { small: true })}>
             <Icon name="pen" />

@@ -77,16 +77,3 @@ export async function peopleByIds(
   ]);
   return new Map(rows.map((r) => [r.id, toPerson(ctx, leaders, r)]));
 }
-
-/** Everyone who keeps a diary (every role but SYS_ADMIN), ordered by username. */
-export async function diaryKeepers(ctx: AppContext): Promise<Person[]> {
-  const [rows, leaders] = await Promise.all([
-    ctx.db
-      .select(columns)
-      .from(users)
-      .where(inArray(users.role, ['NORMAL_USER', 'TA', 'COURSE_LEADER']))
-      .orderBy(users.username),
-    leaderColours(ctx),
-  ]);
-  return rows.map((r) => toPerson(ctx, leaders, r));
-}
