@@ -18,7 +18,7 @@ import { useAnnouncements, useOpenHomework } from '../../api/announcements.js';
 import { useOpenDocuments } from '../../api/diary.js';
 import { useLeaderDocuments, useUnreadCount } from '../../api/leader.js';
 import { useMe } from '../../api/session.js';
-import { Button, buttonClass } from '../../components/Button.js';
+import { Button } from '../../components/Button.js';
 import { Calendar } from '../../components/Calendar.js';
 import { Chip } from '../../components/Chip.js';
 import { SegmentedControl } from '../../components/Field.js';
@@ -40,6 +40,7 @@ import feedStyles from '../diary/EntryFeed.module.css';
 import { applyFilter, authorsOf, dayCounts, type Author } from '../diary/openFilter.js';
 import { AnnouncementCard, editPath } from './AnnouncementCard.js';
 import { ToDo } from './ToDo.js';
+import { WriteInClass } from './WriteInClass.js';
 import {
   announcementDayCounts,
   announcementsOfType,
@@ -366,14 +367,9 @@ function MonthClass() {
 
   return (
     <FilterLayout title={t('class.title')} summary={summary} filters={filters}>
-      {admin && (
-        <div className={styles.top}>
-          <Link to={editPath('new')} className={buttonClass('primary', { small: true })}>
-            <Icon name="pen" />
-            {t('class.write')}
-          </Link>
-        </div>
-      )}
+      <div className={styles.top}>
+        <WriteInClass admin={admin} />
+      </div>
       {content}
     </FilterLayout>
   );

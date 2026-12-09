@@ -1169,6 +1169,9 @@ Built before Phase E's recordings (slices 29–30), which are set aside for now.
     prompts are never in their To do (`openHomework`); tests in `homework.test.ts` and
     `web/e2e/homework.spec.ts`.)*
 42. **+ Write in Class:** the editor opened from Class; the class admins' Announcement / Homework / Entry choice.
+    *(Built 2026-12-09: `screens/class/WriteInClass.tsx`; `?kind=homework` on the announcement editor and
+    `?from=class` on the entry editor, whose Back then returns to Class; tests in `web/e2e/class.spec.ts`.
+    Naming the class waits for a second class.)*
 
 ### Phase C: production
 

@@ -337,7 +337,13 @@ have shared, in one month feed.
   from others since the reader last opened the announcement are marked 新. Below them, a plain text box
   (1,000 characters; a counter from 800) and 回覆. Authors get 編輯 and 刪除 on their own replies; leaders get
   刪除 on any (confirm).
-- **Leaders write** with 發布公告 at the top of the feed, opening the announcement editor: the diary editor
+- **+ Write (D42, 2026-12-09)** sits at the top of Class for everyone. A student goes straight to the entry
+  editor (`/diary/new/edit?from=class`); a class admin first picks, in a sheet, **Announcement**, **Homework**
+  (the announcement editor with "This is homework" and 置頂 ticked) or **Entry**. An entry written from Class
+  is an ordinary entry: its who-can-read choice decides who reads it, and Back returns to Class even when the
+  editor was opened directly (homework responses too). With one class nothing names the class; once there are
+  several, the editor will say which one.
+- **Class admins write announcements** in the announcement editor: the diary editor
   (same toolbar, limits and counters), a title (needed to publish), 置頂 checkbox, and a bottom bar with 暫存
   (secondary) and 發布 (primary; reads **更新** once published). Drafts appear only to their author, in a
   "草稿" group above the feed. On a published one the author gets 編輯; any leader gets 刪除 (confirm).

@@ -92,8 +92,10 @@ export function EditorScreen() {
   const initial = isNew ? null : (query.data as OwnerEntry);
   const homework =
     initial?.homework ?? (prompt.data ? { id: prompt.data.id, title: prompt.data.title } : null);
+  // Writing started in Class (D42) and homework responses go back to Class when opened directly.
+  const back = homework || params.get('from') === 'class' ? '/class' : '/diary';
   // Same element in both cases, so the first save of a new entry (which changes the address) keeps it mounted.
-  return <EntryEditor initial={initial} homework={homework} />;
+  return <EntryEditor initial={initial} homework={homework} back={back} />;
 }
 
 /** What the editor knows about the entry on the server, updated after every write. */
@@ -127,12 +129,17 @@ function serverStateOf(entry: OwnerEntry | null): ServerState {
 function EntryEditor({
   initial,
   homework,
+  back: backAtStart,
 }: {
   initial: OwnerEntry | null;
   /** The homework prompt this entry answers (D41), fixed when it's created. */
   homework: EntryHomework;
+  /** Where Back goes when there's no page to return to. */
+  back: string;
 }) {
   const { t, tError, lang } = useI18n();
+  // The first save drops `?from=class` from the address; Back still goes where the writing started.
+  const [back] = useState(backAtStart);
   const toast = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -367,7 +374,7 @@ function EntryEditor({
 
   return (
     <div className={styles.page}>
-      <DetailHeader fallback="/diary" aside={<StatusText status={status} dirty={dirty} />} />
+      <DetailHeader fallback={back} aside={<StatusText status={status} dirty={dirty} />} />
       <h1 className="visually-hidden">
         {server.id ? t('editor.editTitle') : t('editor.newTitle')}
       </h1>

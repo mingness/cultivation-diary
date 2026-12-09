@@ -341,7 +341,15 @@ export const vi: Messages = {
   'class.todo': 'Việc cần làm', // D42, for the reviewer
   'class.drafts': 'Bản nháp',
   'class.draftChip': 'Bản nháp · chưa đăng',
-  'class.write': 'Đăng thông báo',
+  'class.write': 'Viết', // D42, for the reviewer
+  'class.writeTitle': 'Bạn muốn viết gì?', // D42, for the reviewer
+  'class.writeAnnouncement': 'Thông báo', // D42, for the reviewer
+  'class.writeAnnouncementHint': 'Tin cho cả lớp.', // D42, for the reviewer
+  'class.writeHomework': 'Bài tập', // D42, for the reviewer
+  'class.writeHomeworkHint': 'Một đề bài để cả lớp trả lời, có thể đặt hạn nộp.', // D42, for the reviewer
+  'class.writeEntry': 'Bài viết', // D42, for the reviewer
+  'class.writeEntryHint':
+    'Bài của riêng bạn; bạn chọn ai được đọc: chỉ mình bạn, người hướng dẫn hoặc cả lớp.', // D42, for the reviewer
   'announcement.chip': 'Thông báo',
   'announcement.edited': 'Đã sửa {time}',
   'announcement.seen': '{read}/{of} người đã đọc',
