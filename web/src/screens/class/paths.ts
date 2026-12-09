@@ -9,3 +9,9 @@ export function homeworkPath(id: string): string {
 export function respondPath(homeworkId: string): string {
   return `/diary/new/edit?homework=${homeworkId}`;
 }
+
+/** A new entry started from Class (D42): back returns to Class when the editor was opened directly. */
+export const entryFromClassPath = '/diary/new/edit?from=class';
+
+/** A new announcement with "This is homework" already ticked (D42). */
+export const homeworkEditPath = '/class/announcements/new/edit?kind=homework';

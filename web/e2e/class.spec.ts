@@ -42,7 +42,14 @@ test('a leader drafts an announcement, then publishes it to the class', async ({
 }) => {
   const title = uniqueTitle('Notice');
   await page.goto('/class');
-  await page.getByRole('link', { name: t('class.write') }).click();
+  await page.getByRole('button', { name: t('class.write') }).click();
+  await page
+    .getByRole('dialog', { name: t('class.writeTitle') })
+    .getByRole('link', { name: new RegExp(`^${t('class.writeAnnouncement')}`) })
+    .click();
+  await expect(
+    page.getByRole('checkbox', { name: t('announcementEditor.homework') }),
+  ).not.toBeChecked();
 
   // No title yet: 發布 waits, 暫存 still saves the writing.
   await editorBody(page).fill('Bring your own cushion.');
@@ -67,6 +74,45 @@ test('a leader drafts an announcement, then publishes it to the class', async ({
   // Leaders see how many have read it, never who.
   await expect(published.getByText(/\d+\s*\/\s*\d+|\d+ of \d+/)).toBeVisible();
   await expect(drafts.getByRole('link', { name: title })).toHaveCount(0);
+});
+
+test('+ Write offers a class admin homework, ready ticked and pinned, and passes axe', async ({
+  taPage: page,
+  t,
+}) => {
+  await page.goto('/class');
+  await page.getByRole('button', { name: t('class.write') }).click();
+  const choices = page.getByRole('dialog', { name: t('class.writeTitle') });
+  await expect(choices.getByRole('link')).toHaveCount(3);
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await expectNoAxeViolations(page);
+  }
+  await choices.getByRole('link', { name: new RegExp(`^${t('class.writeHomework')}`) }).click();
+  await expect(
+    page.getByRole('checkbox', { name: t('announcementEditor.homework') }),
+  ).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: t('announcementEditor.pin') })).toBeChecked();
+  // Nothing written yet, so leaving doesn't ask.
+  await page.getByRole('button', { name: t('common.back') }).click();
+  await expect(page).toHaveURL(/\/class$/);
+});
+
+test('a student writes from Class, and Back returns there even after the first save', async ({
+  userPage: page,
+  t,
+}) => {
+  await page.goto('/class');
+  await page.getByRole('link', { name: t('class.write') }).click();
+  await expect(page).toHaveURL(/\/diary\/new\/edit\?from=class$/);
+  // Opened directly, there's no page to go back to: Back goes to Class all the same.
+  await page.goto('/diary/new/edit?from=class');
+  await editorBody(page).click();
+  await page.keyboard.type('Written in Class.');
+  await page.getByRole('button', { name: t('editor.save') }).click();
+  await expect(page).toHaveURL(/\/diary\/[0-9a-f-]{36}\/edit$/);
+  await page.getByRole('button', { name: t('common.back') }).click();
+  await expect(page).toHaveURL(/\/class$/);
 });
 
 test('a student sees a new announcement on the badge, reads it, and replies to the class', async ({

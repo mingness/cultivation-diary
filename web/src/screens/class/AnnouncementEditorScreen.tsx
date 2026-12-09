@@ -5,7 +5,7 @@
  * asks first. A published announcement doesn't autosave, because every save of it is seen by the class.
  */
 import { useEffect, useRef, useState } from 'react';
-import { useBlocker, useNavigate, useParams } from 'react-router';
+import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { Placeholder, UndoRedo } from '@tiptap/extensions';
@@ -55,6 +55,7 @@ export function AnnouncementEditorScreen() {
   const { id = 'new' } = useParams();
   const isNew = id === 'new';
   const query = useAnnouncement(isNew ? null : id);
+  const [params] = useSearchParams();
 
   if (!isNew && query.isPending) return <LoadingState />;
   if (!isNew && (query.isError || !query.data?.mine)) {
@@ -73,7 +74,13 @@ export function AnnouncementEditorScreen() {
     );
   }
   // Same element in both cases, so the first save of a new one (which changes the address) keeps it mounted.
-  return <Editor initial={isNew ? null : (query.data as AnnouncementView)} />;
+  return (
+    <Editor
+      initial={isNew ? null : (query.data as AnnouncementView)}
+      // Class's + Write → Homework (D42) starts with "This is homework" ticked.
+      startAsHomework={isNew && params.get('kind') === 'homework'}
+    />
+  );
 }
 
 type SaveStatus =
@@ -83,7 +90,13 @@ type SaveStatus =
   | { kind: 'offline' }
   | { kind: 'failed' };
 
-function Editor({ initial }: { initial: AnnouncementView | null }) {
+function Editor({
+  initial,
+  startAsHomework,
+}: {
+  initial: AnnouncementView | null;
+  startAsHomework: boolean;
+}) {
   const { t, tError } = useI18n();
   const toast = useToast();
   const navigate = useNavigate();
@@ -94,14 +107,16 @@ function Editor({ initial }: { initial: AnnouncementView | null }) {
     published: initial?.state === 'published',
   });
   const [title, setTitle] = useState(initial?.title ?? '');
-  const [pinned, setPinned] = useState(initial?.pinned ?? false);
+  // Homework is pinned by default (D41), so a new one started as homework is too.
+  const [pinned, setPinned] = useState(initial?.pinned ?? startAsHomework);
   // Homework (D41): fixed once published; the due date is optional.
-  const [homework, setHomework] = useState(initial?.kind === 'homework');
+  const [homework, setHomework] = useState(initial ? initial.kind === 'homework' : startAsHomework);
   const [dueOn, setDueOn] = useState(initial?.dueOn ?? '');
+  // Starting as homework isn't a change of its own: nothing is unsaved until something is written.
   const [saved, setSaved] = useState({
     title: initial?.title ?? '',
-    pinned: initial?.pinned ?? false,
-    homework: initial?.kind === 'homework',
+    pinned: initial?.pinned ?? startAsHomework,
+    homework: initial ? initial.kind === 'homework' : startAsHomework,
     dueOn: initial?.dueOn ?? '',
   });
   const [status, setStatus] = useState<SaveStatus>({ kind: 'idle' });
