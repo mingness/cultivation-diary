@@ -213,7 +213,8 @@ test('choosing a student under To leaders shows their entries', async ({
 }) => {
   const entry = await submittedEntry(userPage, 'Month');
   const me = await (await userPage.request.get('/api/me')).json();
-  const name = `${me.user.profile.familyName}${me.user.profile.givenName}`;
+  // Names show as 陳明德 or Michael Chen, depending on the script: the given name is in both.
+  const name = me.user.profile.givenName as string;
   await page.goto(toLeaders());
   await openFilters(page);
   await page.getByRole('button', { name: new RegExp(name) }).click();
