@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
-import { Placeholder, UndoRedo } from '@tiptap/extensions';
+import { Gapcursor, Placeholder, UndoRedo } from '@tiptap/extensions';
 import type { Node as PmNode } from '@tiptap/pm/model';
 import { ENTRY_LIMITS, ErrorCode, visibleCharCount, type MyComment } from '@diary/shared';
 import { ApiError } from '../../api/client.js';
@@ -116,6 +116,8 @@ function CommentForm({
     extensions: [
       ...contentExtensions(),
       UndoRedo,
+      // A cursor beside a photo with no text next to it (above the first, below the last), to write there.
+      Gapcursor,
       Placeholder.configure({ placeholder: t('comment.placeholder') }),
     ],
     content: saved?.body ?? '',

@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
-import { Placeholder, UndoRedo } from '@tiptap/extensions';
+import { Gapcursor, Placeholder, UndoRedo } from '@tiptap/extensions';
 import type { Node as PmNode } from '@tiptap/pm/model';
 import {
   DAILY_LIMITS,
@@ -130,6 +130,8 @@ function Editor({
     extensions: [
       ...contentExtensions(),
       UndoRedo,
+      // A cursor beside a photo with no text next to it (above the first, below the last), to write there.
+      Gapcursor,
       Placeholder.configure({ placeholder: t('announcementEditor.placeholder') }),
     ],
     content: initial?.body ?? '',

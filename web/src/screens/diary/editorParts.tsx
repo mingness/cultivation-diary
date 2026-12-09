@@ -4,6 +4,7 @@
  */
 import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
+import { NodeSelection } from '@tiptap/pm/state';
 import type { Editor } from '@tiptap/react';
 import { useT } from '../../i18n/index.js';
 import { formatBytes, PhotoError, preparePhoto } from '../../lib/images.js';
@@ -44,6 +45,23 @@ export interface EditorMessage {
  * A hidden file input and the steps after it: prepare the photo (ARCHITECTURE §8.3), insert it after the
  * selection, and report what was done through `onMessage`.
  */
+/**
+ * Puts the cursor on the line after a photo just inserted. Inserting leaves the photo selected, so the next
+ * key typed would replace it, and a photo at the end had no line after it to write on: use the text that
+ * follows, or start a new empty line.
+ */
+export function writeOnAfterPhoto(editor: Editor): void {
+  const { selection, doc } = editor.state;
+  if (!(selection instanceof NodeSelection) || selection.node.type.name !== 'image') return;
+  const after = selection.to;
+  if (doc.nodeAt(after)?.isTextblock)
+    editor
+      .chain()
+      .setTextSelection(after + 1)
+      .run();
+  else editor.chain().insertContentAt(after, { type: 'paragraph' }).run();
+}
+
 export function usePhotoInsert(editor: Editor | null, onMessage: (m: EditorMessage) => void) {
   const t = useT();
   const input = useRef<HTMLInputElement>(null);
@@ -66,6 +84,7 @@ export function usePhotoInsert(editor: Editor | null, onMessage: (m: EditorMessa
           attrs: { src: photo.dataUrl, alt: '' },
         })
         .run();
+      writeOnAfterPhoto(editor);
       const shrunk =
         photo.result.width !== photo.original.width || photo.result.bytes < photo.original.bytes;
       onMessage({

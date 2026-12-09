@@ -126,6 +126,43 @@ test('formatting survives saving and reopening exactly', async ({ userPage: page
 test.describe('photos (one project: generating them is slow)', () => {
   test.skip(({ lang, viewport }) => lang !== 'zh-Hant' || (viewport?.width ?? 0) >= 1024);
 
+  test('writing carries on after a photo, below it, and above the first one too', async ({
+    userPage: page,
+  }) => {
+    await page.goto('/diary/new/edit');
+    const photo = await bigPhoto(page);
+    await editorBody(page).click();
+    await page.keyboard.type('Before');
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'big.jpg',
+      mimeType: 'image/jpeg',
+      buffer: photo,
+    });
+    await expect(editorBody(page).locator('img')).toHaveCount(1, { timeout: 20_000 });
+    // Straight after inserting, typing goes on below the photo; it never replaces it.
+    await page.keyboard.type('After');
+    await expect(editorBody(page).locator('img')).toHaveCount(1);
+    await expect(editorBody(page).locator('p').last()).toHaveText('After');
+
+    // Clicking below the last photo, or above a photo at the very top, also gives a line to write on.
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('Delete');
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'big.jpg',
+      mimeType: 'image/jpeg',
+      buffer: photo,
+    });
+    await expect(editorBody(page).locator('img')).toHaveCount(1, { timeout: 20_000 });
+    await editorBody(page).locator('p').last().click();
+    await page.keyboard.type('Below');
+    await expect(editorBody(page).locator('p').last()).toHaveText('Below');
+    await editorBody(page).locator('img').click();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.type('Above');
+    await expect(editorBody(page).locator('img')).toHaveCount(1);
+    await expect(editorBody(page).locator('p').first()).toHaveText('Above');
+  });
+
   test('large photos are made smaller with a notice, and a third is refused', async ({
     userPage: page,
     t,
