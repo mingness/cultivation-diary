@@ -30,7 +30,7 @@ export const announcementKeys = {
   openHomework: ['homework', 'open'] as const,
 };
 
-/** Homework still waiting for me in My notes (D41): not sent, not unpinned. */
+/** Class's To do (D42): homework still waiting for me, not sent and not hidden. */
 export function useOpenHomework() {
   return useQuery({
     queryKey: announcementKeys.openHomework,
@@ -47,7 +47,7 @@ export function useHomeworkResponses(id: string, enabled: boolean) {
   });
 }
 
-/** Take a prompt off my homework list; it stays in Class. */
+/** Hide a prompt from my To do; it goes back to its place in Class. (The API still calls it unpin.) */
 export function useUnpinHomework() {
   const queryClient = useQueryClient();
   return useMutation({

@@ -1,6 +1,6 @@
 /**
  * Homework outside the diary content (D41, docs/ARCHITECTURE.md §8.16): the prompts still waiting for a
- * student in My notes, taking one off that list, and for class admins who has responded. Titles are plaintext (like entry titles), so nothing here touches
+ * student in Class's To do (D42), hiding one from that list, and for class admins who has responded. Titles are plaintext (like entry titles), so nothing here touches
  * diary content or the diary keyring.
  */
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
@@ -13,8 +13,9 @@ import { peopleByIds } from './people.js';
 const isHomework = and(eq(announcements.kind, 'homework'), eq(announcements.state, 'published'));
 
 /**
- * Published prompts the user hasn't sent a response to and hasn't unpinned, newest first, due date or not:
- * a late answer is still welcome. A started response comes back as `draftId`.
+ * Published prompts the user hasn't sent a response to and hasn't hidden, newest first, due date or not: a
+ * late answer is still welcome. A class admin's own prompts are never theirs to do. A started response comes
+ * back as `draftId`.
  */
 export async function openHomework(ctx: AppContext, userId: string): Promise<OpenHomeworkList> {
   const rows = await ctx.db
@@ -31,6 +32,7 @@ export async function openHomework(ctx: AppContext, userId: string): Promise<Ope
     .where(
       and(
         isHomework,
+        sql`${announcements.authorId} IS DISTINCT FROM ${userId}`,
         sql`NOT EXISTS (
           SELECT 1 FROM documents d
            WHERE d.owner_id = ${userId} AND d.homework_id = "announcements"."id"
@@ -48,7 +50,7 @@ export async function openHomework(ctx: AppContext, userId: string): Promise<Ope
   };
 }
 
-/** Takes a prompt off the user's own list (it stays in Class); 404 if it isn't published homework. */
+/** Hides a prompt from the user's To do (it goes back to its place in Class); 404 if it isn't published homework. */
 export async function unpinHomework(ctx: AppContext, userId: string, id: string): Promise<void> {
   const [prompt] = await ctx.db
     .select({ id: announcements.id })

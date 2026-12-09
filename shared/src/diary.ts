@@ -233,6 +233,8 @@ export const MyDocumentList = z.object({
       diaryDate: z.iso.date(),
       state: DocumentState,
       access: Access,
+      /** A response to a homework prompt (D41): the Diary shows these only under All my writing (D42). */
+      homework: z.boolean(),
       commentCount: z.number().int(),
       hasUnseenComment: z.boolean(),
     }),
