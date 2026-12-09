@@ -74,6 +74,8 @@ just hue.
 | SYS_ADMIN | 注意 (badge) · 用戶 (badge) · 筆記 · 持誦 · 我的 | 注意 (badge) · 用戶 (badge) · 筆記管理 · 持誦 · 我的 (報數管理 is a link on 持誦; admins take part too) |
 
 
+- **持誦 only when switched on (2026-12-09):** the tab, `/count` and `/admin/count` exist only while the
+  server has `RECITATION_ENABLED=true` (ARCHITECTURE.md §8.5); it is off for now.
 - **班級 holds announcements too (D32, merged 2026-12-01):** one tab for the class's announcements and
   shared entries (§4.9), formerly planned as a separate 課堂 tab. Its badge counts unread announcements only.
 - **Names (D38, 2026-11-16):** the screens were 我的日記 and 開放日記; they are now **我的筆記** ("My notes")

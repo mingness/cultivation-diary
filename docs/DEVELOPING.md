@@ -32,6 +32,9 @@ Changing either needs only a server restart (`docker compose up -d server`, or r
 rebuild. The end-to-end and functional tests rely on `CAPTCHA_FIXED=true`. The e2e stack always runs with
 `SKIP_TOTP=false`, so its admin signs in with a real code.
 
+The recitation page (持誦) is off unless `.env` has `RECITATION_ENABLED=true` (also a restart only). The e2e
+stack always turns it on, so its tests run whatever your `.env` says.
+
 Also, if the translation url, api-key, and models are not set in `.env` no problem, the translate button will simply not be live.
 
 ## Vietnamese

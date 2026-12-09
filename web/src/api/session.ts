@@ -53,6 +53,13 @@ export function useMe(): Me {
   return data.me;
 }
 
+/** What the server has switched on, for screens that are only shown when the session is ready. */
+export function useFeatures(): MeResponse['features'] {
+  const { data } = useSession();
+  if (data?.status !== 'ready') throw new Error('useFeatures() outside a signed-in screen');
+  return data.features;
+}
+
 /** Where a login response leaves the session; `ok` and enrolment need the full profile from `/api/me`. */
 export function afterLogin(response: LoginResponse): 'totp' | 'fetch' {
   setCsrfToken(response.csrfToken);

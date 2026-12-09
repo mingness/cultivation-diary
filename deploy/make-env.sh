@@ -42,6 +42,9 @@ PROFILE_KEYRING=v1:$(hex 32)
 SESSION_SECRET=$(hex 32)
 CRON_SECRET=$(hex 32)
 
+# The recitation page (持誦): off until the class needs it (see .env.example).
+RECITATION_ENABLED=false
+
 # Optional: admin alert emails (see .env.example). Both or neither.
 SMTP_URL=
 MAIL_FROM=

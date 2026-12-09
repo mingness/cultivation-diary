@@ -12,6 +12,7 @@ import {
   ErrorBody,
 } from '@diary/shared';
 import { activityEvents, alerts, countEntries, jobRuns } from '../../src/db/schema.js';
+import { COUNT_AUTO_SUBMIT, jobsFor } from '../../src/jobs.js';
 import { submitCount } from '../../src/services/count.js';
 import { EMPTY_PROFILE } from '../../src/services/profiles.js';
 import { createUser } from '../../src/services/users.js';
@@ -334,5 +335,38 @@ describe('SYS_ADMIN 報數 tools (spec §6.5.3)', () => {
     expect((await call(null, 'GET', '/api/count/summary')).statusCode).toBe(401);
     const admin = await signedInAdmin(t, { remember: true });
     expect((await report(admin, 108)).statusCode).toBe(201);
+  });
+});
+
+describe('switched off (RECITATION_ENABLED=false)', () => {
+  it('has no recitation API, says so in /api/me, and leaves auto-submit out of the jobs', async () => {
+    const off = await createTestApp({ env: { RECITATION_ENABLED: 'false' } });
+    try {
+      await createUser(off.ctx, {
+        username: 'offcount1',
+        password: TEST_PASSWORD,
+        role: 'NORMAL_USER',
+        profile: EMPTY_PROFILE,
+      });
+      const who = await login(off.app, 'offcount1');
+      const admin = await signedInAdmin(off);
+      const get = (w: Signin, url: string) =>
+        off.app.inject({ method: 'GET', url, headers: as(w) });
+      expect((await get(who, '/api/count/summary')).statusCode).toBe(404);
+      expect((await get(admin, '/api/admin/count/users')).statusCode).toBe(404);
+      const internal = await off.app.inject({
+        method: 'POST',
+        url: '/internal/count/auto-run',
+        headers: { authorization: `Bearer ${off.ctx.config.cronSecret}` },
+      });
+      expect(internal.statusCode).toBe(404);
+      // The app leaves out the tab from this.
+      expect((await get(who, '/api/me')).json().features.recitation).toBe(false);
+      expect(jobsFor(off.ctx.config)).not.toContain(COUNT_AUTO_SUBMIT);
+    } finally {
+      await off.close();
+    }
+    expect((await call(await counter(), 'GET', '/api/me')).json().features.recitation).toBe(true);
+    expect(jobsFor(t.ctx.config)).toContain(COUNT_AUTO_SUBMIT);
   });
 });

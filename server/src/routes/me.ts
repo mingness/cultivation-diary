@@ -52,7 +52,7 @@ export function meRoutes(app: FastifyInstance, ctx: AppContext, throttles: AuthT
         storageBytes: await storageBytesFor(ctx, user.id),
         leaderColour: await leaderColourOf(ctx, user.id),
       },
-      features: { translation: ctx.translator !== null },
+      features: { translation: ctx.translator !== null, recitation: ctx.config.recitation },
       csrfToken: session.csrfToken,
     };
   }

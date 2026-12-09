@@ -38,7 +38,7 @@ describe('sessionFromMe', () => {
       storageBytes: 0,
       leaderColour: null,
     },
-    features: { translation: false },
+    features: { translation: false, recitation: true },
     csrfToken: 't',
   });
 

@@ -504,6 +504,12 @@ traditional characters throughout (F5); no offline writing in v1 (F6).
 
 ### 8.5 报数
 
+- **Switched off until needed (2026-12-09):** `RECITATION_ENABLED` (default `false`) turns the page on. Off,
+  the 持誦 tab and its screens are gone (`features.recitation` in `/api/me`), its API (`/api/count`,
+  `/api/admin/count`, `/internal/count/auto-run`) isn't registered, so it answers 404, and the auto-submit job
+  isn't scheduled. Nothing is deleted. A server setting rather than an in-app switch, because turning it on
+  is a one-off decision and the leaders' recitation settings live on the page it hides; with groups it may
+  become a per-group setting.
 - App-wide: one shared total (agreed), for the current round (D40).
 - `normaliseDailyCount` in `shared/src/count.ts` trims non-digits and clamps to 1–5000 (a misuse guard, raised from 1080
   in D40), returning notices. The same function runs in

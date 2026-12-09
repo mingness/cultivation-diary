@@ -26,6 +26,8 @@ export function testConfig(env: Record<string, string> = {}): Config {
     PROFILE_KEYRING: `v1:${hex()}`,
     SESSION_SECRET: hex(),
     CRON_SECRET: hex(),
+    // Most tests exercise every feature; a test of the switched-off page passes 'false'.
+    RECITATION_ENABLED: 'true',
     ...env,
   });
 }
