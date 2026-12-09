@@ -102,8 +102,8 @@ export const vi: Messages = {
   'account.themeSystem': 'Theo thiết bị',
   'account.logout': 'Đăng xuất',
 
-  // Screen names (D38, 2026-11-16): drafted, for the reviewer.
-  'nav.diary': 'Ghi chép',
+  // Screen names (D38, 2026-11-16; the diary's back to its name 2026-12-09): drafted, for the reviewer.
+  'nav.diary': 'Nhật ký',
   'nav.open': 'Lớp',
   'common.back': 'Quay lại',
   'common.cancel': 'Hủy',
@@ -114,7 +114,7 @@ export const vi: Messages = {
   'month.next': 'Tháng sau',
   'month.nextYear': 'Năm sau',
 
-  'diary.title': 'Ghi chép của tôi',
+  'diary.title': 'Nhật ký của tôi',
   'diary.write': 'Viết bài',
   'diary.empty': 'Tháng này chưa có bài nào',
   'diary.newComment': 'Có lời phê mới!',
@@ -360,7 +360,7 @@ export const vi: Messages = {
     'Thông báo này đã đăng: để giữ thay đổi, hãy bấm Cập nhật, cả lớp sẽ thấy bản mới.',
 
   'nav.review': 'Duyệt bài',
-  'nav.myDiary': 'Ghi chép của tôi',
+  'nav.myDiary': 'Nhật ký của tôi',
   'nav.waiting': '{n} đang chờ',
 
   'review.title': 'Duyệt bài',

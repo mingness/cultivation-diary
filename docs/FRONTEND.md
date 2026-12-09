@@ -69,8 +69,8 @@ just hue.
 
 | Role | Phone (< 768 px): bottom tab bar | Desktop (≥ 1024 px): top bar |
 |---|---|---|
-| NORMAL_USER | 筆記 · 班級 (badge) · 持誦 · 我的 | same four, as top links |
-| COURSE_LEADER, TA | 批閱 · 筆記 · 班級 (badge) · 持誦 · 我的 | 批閱 · 我的筆記 · 班級 (badge) · 持誦 · 我的 (a TA's 批閱 lists shared entries and their own only, D41) |
+| NORMAL_USER | 日記 · 班級 (badge) · 持誦 · 我的 | same four, as top links |
+| COURSE_LEADER, TA | 批閱 · 日記 · 班級 (badge) · 持誦 · 我的 | 批閱 · 我的日記 · 班級 (badge) · 持誦 · 我的 (a TA's 批閱 lists shared entries and their own only, D41) |
 | SYS_ADMIN | 注意 (badge) · 用戶 (badge) · 筆記 · 持誦 · 我的 | 注意 (badge) · 用戶 (badge) · 筆記管理 · 持誦 · 我的 (報數管理 is a link on 持誦; admins take part too) |
 
 
@@ -83,6 +83,9 @@ just hue.
   written there too. The product keeps its name, 修行日記. These docs and the code still say 我的日記 / 開放日記
   (`MyDiaryScreen`, `OpenDiaryScreen`, `/open`) for the same two screens. The user chose the English; the
   Chinese is waiting for review.
+  - **Back to 日記 (2026-12-09):** class writing (announcements, homework) moves to 班級, so the first tab is
+    again 日記 / "Diary" / "Nhật ký" (我的日記 / "My diary" on the screen). One piece of writing stays
+    **一篇筆記** / "an entry".
 - The tab bar replaces the spec's My Diary / Open Diary toggle and its scattered header buttons (§6.2, §7.4).
   "Go Diary" from the count page is simply the 日記 tab.
 - The language switch (spec §10.1) sits top right on every screen and shows every offered language, the one in
