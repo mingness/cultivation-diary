@@ -70,7 +70,7 @@ just hue.
 | Role | Phone (< 768 px): bottom tab bar | Desktop (≥ 1024 px): top bar |
 |---|---|---|
 | NORMAL_USER | 日記 · 班級 (badge) · 持誦 · 我的 | same four, as top links |
-| COURSE_LEADER, TA | 批閱 · 日記 · 班級 (badge) · 持誦 · 我的 | 批閱 · 我的日記 · 班級 (badge) · 持誦 · 我的 (a TA's 批閱 lists shared entries and their own only, D41) |
+| COURSE_LEADER, TA | 日記 · 班級 (badge) · 持誦 · 我的 | 我的日記 · 班級 (badge) · 持誦 · 我的 (they review in 班級, D42; landing there) |
 | SYS_ADMIN | 注意 (badge) · 用戶 (badge) · 筆記 · 持誦 · 我的 | 注意 (badge) · 用戶 (badge) · 筆記管理 · 持誦 · 我的 (報數管理 is a link on 持誦; admins take part too) |
 
 
@@ -238,7 +238,11 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 - **API:** `GET/PUT me` (including `fontSize`, `theme`), `POST me/password`, `GET/DELETE me/sessions`,
   `POST me/totp/*`.
 
-### 4.7 Leader review: 批閱 (revised 2026-10-15)
+### 4.7 Leader review: 批閱 (revised 2026-10-15; merged into 班級 2026-12-09, D42)
+
+**Since D42 there is no 批閱 tab:** class admins review in 班級 (§4.9), where entries show as described here
+(my comment, the others', 取消開放), Unread is a button above the type filter, and the day and 學員 lists gave
+way to Class's calendar and authors on the To leaders filter. What follows is the original design.
 
 One tab and one feed of submitted entries, each in full: the text, translate, the other leaders' comments,
 and **my comment**. A shared entry shows its 已開放 chip with a small 取消開放 beside it (with a confirm dialog;
@@ -287,6 +291,12 @@ and **my comment**. A shared entry shows its 已開放 chip with a small 取消�
 
 ### 4.9 班級 (Class): announcements and shared diaries (D32, D33; added 2026-11-13, merged with D38's 班級 2026-12-01)
 
+- **Review in Class (D42, 2026-12-09):** class admins see the feed's entries as in §4.7 (the other class admins'
+  comments, my comment, 取消開放). Above the type filter, **Unread (n)** swaps the month for the paged list of
+  what they haven't read since it was last submitted; Back to the month returns. The type filter reads All ·
+  Announcements · Homework · Open diaries, plus **To leaders** for a COURSE_LEADER: the month's entries sent
+  to leaders only, which show nowhere else (a TA can't read them, so isn't offered it). Changing a filter with
+  an unsaved comment asks first. `/review` redirects to `/class`.
 - **Homework (D41, 2026-12-02):** a class admin ticks "This is homework" in the announcement editor (fixed
   once published; pinned by default) and may set a due date. Its card shows "Homework", the due date, my
   own status ("My response: draft / sent" with Continue / Open, or Respond) and "Shared responses: N",

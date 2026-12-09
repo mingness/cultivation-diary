@@ -345,9 +345,7 @@ bodies are ignored.
 | `POST /api/documents/:id/access` (`{action: share, scope: course}` / `{action: unshare}`) | – | own | own | ❌ |
 | `POST /api/documents/:id/withdraw` (back to 只有我, D37) | – | own, no comment by others | own, no comment by others | ❌ |
 | `POST /api/documents/:id/access` (`{action: unshare}`) | – | ❌ | ✅ submitted | ❌ |
-| `GET /api/leader/documents?date=&page=&size=`, `?user=&month=` and `?unread=true&page=&size=` → per entry `myCommentState, otherLeaderCommented, unread, access` | – | ❌ | ✅ submitted only | ❌ |
-| `GET /api/leader/calendar?month=` → submitted-entry count per day | – | ❌ | ✅ | ❌ |
-| `GET /api/leader/users?month=` → names + entries this month | – | ❌ | ✅ | ❌ |
+| `GET /api/leader/documents?month=&audience=leaders` and `?unread=true&page=&size=` (D42) → per entry `myCommentState, otherLeaderCommented, unread, access` | – | ❌ | ✅ submitted only | ❌ |
 | `PUT /api/documents/:id/comments/mine` (`{body, state}`) | – | ❌ | ✅ submitted, own included | ❌ |
 | `POST /api/documents/:id/audio?durationMs=` (raw `audio/mpeg` body), `DELETE /:id/audio/:audioId` (D35) | – | ❌ (delete: own, if once a leader) | own; daily limit | ❌ |
 | `GET /api/documents/:id/audio/:audioId` (D35) | – | per §7.1, submitted notes | per §7.1, submitted notes; own: all | ❌ |
@@ -765,8 +763,8 @@ UI labels below are English first; the Chinese and Vietnamese are drafts for rev
   read like a student's. TAs aren't expected to do homework but may. "Class admins" means leaders and TAs; it
   is a term for these docs, not a UI label. TAs get the leaders' shorter remembered-device expiry (§8.2),
   since they read others' writing, and a colour number (§8.15), which now counts class admins.
-  - `documentView` gains the rule; every review query (`/api/leader/documents`, `/calendar`, `/users`, unread
-    counts) must filter the same way, through one SQL helper, and integration tests check that a TA's lists,
+  - `documentView` gains the rule; every review query (`/api/leader/documents` and its unread count; until D42
+    also the day, calendar and 學員 lists) must filter the same way, through one SQL helper, and integration tests check that a TA's lists,
     counts and direct reads never include an ordinary sent entry. Demoting a leader to TA hides those entries
     at once; their comments stay.
   - TAs' reads go into `read_audit` like leaders' (it also drives their unread marks); the columns keep
@@ -804,6 +802,33 @@ UI labels below are English first; the Chinese and Vietnamese are drafts for rev
 - **Read counts:** unchanged. Announcements and prompts keep the "seen by N" count for class admins (§8.12).
 - **SYS_ADMIN:** prompts appear in the announcement metadata list and responses in the document list, marked
   as homework; never content.
+
+### 8.17 One Class tab; the Diary is your own writing (D42, agreed 2026-12-09)
+
+Review (批閱) merges into Class, and the first tab goes back to Diary. Everything written *for* the class
+starts in Class; the Diary holds what you wrote.
+
+- **Tabs:** everyone has Diary · Class · Me (plus 持誦 when switched on, §8.5). Class admins land on Class;
+  `/review` redirects there.
+- **Class for class admins:** the type filter reads Everything · Announcements · Homework · Shared, and a
+  COURSE_LEADER also has **To leaders**: the month's entries sent to leaders only (not shared, not homework).
+  Those appear **only** under that filter, never in Everything. A TA has no To leaders (they can't read
+  those entries; homework responses are under Homework). **Unread (n)** is the old review list of what this
+  class admin hasn't read since it was last submitted (90 days), paged, in place of the month. The calendar
+  and the authors list work on whatever the filter shows. Entries show as in review: the other class admins'
+  comments, my comment and Stop sharing.
+- **API:** `GET /api/leader/documents` takes `?month=&audience=leaders` (the To leaders month) or
+  `?unread=true` (paged). The day, student-month, calendar and 學員 lists served only the Review screen and
+  are removed.
+- **Homework (slice 41):** an unanswered prompt shows once, in **To do** at the top of Class (due, overdue or
+  with no date), with Respond / Continue and Hide, until answered or hidden; then it returns to its place
+  (pinned until due, then the feed). The Diary loses its homework list. Respond opens the editor from Class.
+- **The Diary (slice 41):** a filter **Diary entries** (default) / **All my writing**, which adds homework
+  responses. Announcements and prompts are class upkeep and never appear there. Sent entries carry their
+  audience ("To leaders", "Shared").
+- **Writing in Class (slice 42):** **+ Write** opens, for a student, the entry editor with the class chosen;
+  for a class admin, a choice of Announcement, Homework or Entry. The Diary editor keeps its who-can-read
+  choice; with several classes it names the class (one class per entry, chosen from those the writer is in).
 
 ### 8.8 Android fallback (only if D10 says so)
 
@@ -1130,6 +1155,17 @@ Built before Phase E's recordings (slices 29–30), which are set aside for now.
     reviewed, with who read it) and the sent responses as a review feed, where reaching one reviews it;
     seeded: one reviewed response. Tests in `homework.test.ts` and `homework.spec.ts`.)*
 
+### Phase K: one Class tab (D42, agreed 2026-12-09)
+
+40. **Review into Class:** the To leaders and Unread filters and review cards in Class; the Review tab, its
+    screen and the leader calendar, day, student-month and 學員 lists removed; class admins land on Class;
+    `/review` redirects. *(Built 2026-12-09: `leadersOnlyInMonth` in `services/leader.ts`; `ClassScreen.tsx`
+    (Unread and month views, review context for class admins); `classTypesFor` / `announcementsOfType` in
+    `screens/class/rules.ts`; photos in the read-only view are labelled for screen readers; tests in
+    `leader.test.ts`, `ta.test.ts`, `class-rules.test.ts`, `web/e2e/review.spec.ts`.)*
+41. **To do and the Diary:** To do in Class; the Diary's homework list removed; the Diary filter.
+42. **+ Write in Class:** the editor opened from Class; the class admins' Announcement / Homework / Entry choice.
+
 ### Phase C: production
 
 18. **Ops:** deploy to Hong Kong with TLS, backup/restore, key rotation, RUNBOOK, SECURITY.md, PRIVACY.md,
@@ -1187,4 +1223,5 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D39 | The mantra site becomes its own app | **Agreed** (2026-11-16): the community's 報數 moves to a standalone app with its own repository, server, database and accounts; it supersedes D30 and D31. The diary keeps 報數 for its members (a separate tally), has no self-registration, and drops the COUNT_USER role (any such accounts are deleted). 報數 backdating cut to 4 days (5 date chips). §8.11 |
 | D40 | What is recited | **Agreed** (2026-11-16): a COURSE_LEADER or SYS_ADMIN picks what is recited from a list a developer keeps in the code, named in every language (free text and machine translation rejected: the names must follow the reader's language and be reviewed; the leader explains the practice in class), an optional goal, and whether counting starts again from 0. Settings apply by count date and are never deleted, so the data stays and a backdated report counts in its date's round. A change of recitation switches off everyone's auto-submit, with a notice. Daily cap raised to 5000, as a misuse guard only. The tab becomes 持誦 / "Recitation". Spec §7.5, §8.5 |
 | D41 | TAs and homework | **Agreed** (2026-12-01): a TA role does everything a leader does to run the class except read entries sent to leaders and not shared; TAs keep diaries and may do homework. Homework prompts are announcements (optional due date, a question thread); responses are entries linked to their prompt for good, one per person, read by leaders and TAs once sent. Reviewed means a class admin read it, and the student sees that (an exception to D14). Class admins see who has and hasn't responded; students see only their own status. Unanswered prompts stay in a student's notes until they respond or unpin them. Read counts unchanged. §8.16 |
+| D42 | One Class tab | **Agreed** (2026-12-09): Review merges into Class (To leaders and Unread filters for class admins; leaders-only entries only under To leaders); the first tab is Diary again (日記 / Nhật ký), with Diary entries / All my writing (entries and homework responses, never announcements or prompts); unanswered homework is a To do in Class only; writing for the class starts in Class; each sent entry belongs to one class. The recitation page is off until needed (`RECITATION_ENABLED`). §8.17 |
 | F1–F6 | Frontend decisions | **Agreed**: see FRONTEND.md §11 |

@@ -5,10 +5,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ErrorBody,
-  LeaderCalendar,
   LeaderDocumentList,
   LeaderEntryView,
-  LeaderUserList,
   OwnerEntryView,
   type Role,
 } from '@diary/shared';
@@ -61,20 +59,15 @@ async function sent(owner: Who, title: string): Promise<string> {
   return id;
 }
 
-/** Every review list, count and the 學員 figure for `owner`, as `who` sees them. */
+/** Both class-admin lists (D42), as `who` sees them, narrowed to `owner`'s entries. */
 async function reviewLists(who: Who, ownerId: string) {
   const ids = async (url: string) =>
-    LeaderDocumentList.parse((await call(who, 'GET', url)).json()).documents.map((d) => d.id);
+    LeaderDocumentList.parse((await call(who, 'GET', url)).json())
+      .documents.filter((d) => d.author.id === ownerId)
+      .map((d) => d.id);
   return {
-    onDate: await ids('/api/leader/documents?date=2026-10-14&size=100'),
-    ofUser: await ids(`/api/leader/documents?user=${ownerId}&month=2026-10`),
+    toLeaders: await ids('/api/leader/documents?month=2026-10&audience=leaders'),
     unread: await ids('/api/leader/documents?unread=true&size=100'),
-    calendar:
-      LeaderCalendar.parse((await call(who, 'GET', '/api/leader/calendar?month=2026-10')).json())
-        .counts['2026-10-14'] ?? 0,
-    userEntries: LeaderUserList.parse(
-      (await call(who, 'GET', '/api/leader/users?month=2026-10')).json(),
-    ).users.find((u) => u.id === ownerId)?.entries,
   };
 }
 
@@ -86,13 +79,7 @@ describe('an entry sent to leaders only', () => {
     const id = await sent(student, 'for my leaders');
 
     // The leader reaches it, so the entry is there to be found.
-    expect(await reviewLists(leader, student.id)).toEqual({
-      onDate: [id],
-      ofUser: [id],
-      unread: [id],
-      calendar: 1,
-      userEntries: 1,
-    });
+    expect(await reviewLists(leader, student.id)).toEqual({ toLeaders: [id], unread: [id] });
     expect((await call(leader, 'GET', `/api/documents/${id}`)).statusCode).toBe(200);
 
     for (const res of [
@@ -104,13 +91,7 @@ describe('an entry sent to leaders only', () => {
       expect(res.statusCode).toBe(404);
       expect(code(res)).toBe('not_found');
     }
-    expect(await reviewLists(ta, student.id)).toEqual({
-      onDate: [],
-      ofUser: [],
-      unread: [],
-      calendar: 0,
-      userEntries: 0,
-    });
+    expect(await reviewLists(ta, student.id)).toEqual({ toLeaders: [], unread: [] });
   });
 
   it('a TA’s own goes to the leaders, not to other TAs', async () => {
@@ -121,8 +102,6 @@ describe('an entry sent to leaders only', () => {
 
     expect((await call(leader, 'GET', `/api/documents/${id}`)).statusCode).toBe(200);
     expect((await call(otherTa, 'GET', `/api/documents/${id}`)).statusCode).toBe(404);
-    // Like a leader, a TA finds their own entries in the review lists.
-    expect((await reviewLists(ta, ta.id)).ofUser).toEqual([id]);
   });
 });
 
@@ -133,7 +112,8 @@ describe('a shared entry', () => {
     const id = await sent(student, 'for the class');
     expect((await share(student, id)).statusCode).toBe(200);
 
-    expect(await reviewLists(ta, student.id)).toMatchObject({ onDate: [id], unread: [id] });
+    // A shared entry is never one of To leaders.
+    expect(await reviewLists(ta, student.id)).toEqual({ toLeaders: [], unread: [id] });
     const read = LeaderEntryView.parse((await call(ta, 'GET', `/api/documents/${id}`)).json());
     expect(read.view).toBe('leader');
     expect((await reviewLists(ta, student.id)).unread).toEqual([]);

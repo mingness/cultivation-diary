@@ -49,8 +49,12 @@ export function sizeKeyOf(value: string | null | undefined): SizeKey {
   return found ?? 'normal';
 }
 
-/** The extensions behind both the editor and the read-only view. */
-export function contentExtensions(): Extensions {
+/**
+ * The extensions behind both the editor and the read-only view. `photoLabel` is for the read-only view only: it
+ * names each photo for screen readers. The editor leaves it out, because what the editor holds is saved, and the
+ * sanitiser allows no `alt` (an entry's HTML must stay exactly what the allowlist keeps).
+ */
+export function contentExtensions(photoLabel?: string): Extensions {
   return [
     Document,
     Paragraph,
@@ -63,7 +67,11 @@ export function contentExtensions(): Extensions {
     FontFamily,
     FontSize,
     // Photos are embedded as data: URLs (they never leave the entry), one per block.
-    Image.configure({ allowBase64: true, inline: false }),
+    Image.configure({
+      allowBase64: true,
+      inline: false,
+      ...(photoLabel ? { HTMLAttributes: { alt: photoLabel } } : {}),
+    }),
   ];
 }
 

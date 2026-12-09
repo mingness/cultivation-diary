@@ -3,8 +3,8 @@ import type { Role } from '@diary/shared';
 
 const HOME: Record<Role, string> = {
   NORMAL_USER: '/diary',
-  TA: '/review',
-  COURSE_LEADER: '/review',
+  TA: '/class',
+  COURSE_LEADER: '/class',
   SYS_ADMIN: '/admin',
 };
 

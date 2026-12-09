@@ -1,33 +1,25 @@
 /**
- * The COURSE_LEADER review screens (spec §6.3, docs/FRONTEND.md §4.7). Lists show every submitted entry, the
- * leader's own included.
+ * Class admins' lists in Class (D42, docs/ARCHITECTURE.md §8.17; formerly the review screen, spec §6.3).
  */
 import { z } from 'zod';
 import { Access } from './roles.js';
 import { EntryAuthor, Month } from './diary.js';
 
 /**
- * One of: one Beijing date's entries from everyone (`date`, paged); one user's entries for a month (`user` and
- * `month`, all of them, newest first); or the entries this leader hasn't read yet (`unread=true`, paged).
+ * One of: a month's entries sent to leaders only (`month` and `audience=leaders`, all of them, newest first),
+ * or the entries this class admin hasn't read yet (`unread=true`, paged).
  */
 export const LeaderDocumentsQuery = z
   .object({
-    date: z.iso.date().optional(),
-    user: z.uuid().optional(),
     month: Month.optional(),
+    audience: z.literal('leaders').optional(),
     unread: z.literal('true').optional(),
     page: z.coerce.number().int().min(1).default(1),
     size: z.coerce.number().int().min(1).max(100).default(20),
   })
-  .refine(
-    (q) =>
-      [
-        q.date !== undefined,
-        q.user !== undefined && q.month !== undefined,
-        q.unread !== undefined,
-      ].filter(Boolean).length === 1,
-    { message: 'Give one of: date; user and month; unread=true' },
-  );
+  .refine((q) => (q.unread !== undefined) !== (q.month !== undefined && q.audience !== undefined), {
+    message: 'Give one of: month and audience=leaders; unread=true',
+  });
 
 /**
  * - none: this leader hasn't written anything.
@@ -60,14 +52,4 @@ export const LeaderDocumentList = z.object({
   total: z.number().int(),
   page: z.number().int(),
   size: z.number().int(),
-});
-
-export const LeaderMonthQuery = z.object({ month: Month });
-
-/** Submitted entries per Beijing date in the month; dates without any are left out. */
-export const LeaderCalendar = z.object({ counts: z.record(z.iso.date(), z.number().int()) });
-
-/** Everyone who keeps a diary (not SYS_ADMINs), with this month's submitted entries. */
-export const LeaderUserList = z.object({
-  users: z.array(EntryAuthor.extend({ entries: z.number().int() })),
 });

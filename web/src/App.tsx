@@ -125,6 +125,8 @@ const diaryRoutes: RouteObject[] = [
   },
   // 開放日記 became part of 課堂 (D32): old links and bookmarks still land on the shared entries.
   { path: '/open', element: <OpenRedirect /> },
+  // 批閱 became part of Class (D42): old links land there, an unread link on Unread.
+  { path: '/review', element: <ReviewRedirect /> },
   {
     path: '/diary/:id/edit',
     ...detail,
@@ -134,21 +136,14 @@ const diaryRoutes: RouteObject[] = [
   },
 ];
 
-// 批閱 shows entries and comment editors with Tiptap, so it loads on first use too.
-const reviewRoutes: RouteObject[] = [
+// Class admins' announcement editor (Tiptap, so it loads on first use too).
+const classAdminRoutes: RouteObject[] = [
   {
     path: '/class/announcements/:id/edit',
     ...detail,
     lazy: async () => ({
       Component: (await import('./screens/class/AnnouncementEditorScreen.js'))
         .AnnouncementEditorScreen,
-    }),
-  },
-  {
-    path: '/review',
-    ...wide,
-    lazy: async () => ({
-      Component: (await import('./screens/review/ReviewScreen.js')).ReviewScreen,
     }),
   },
 ];
@@ -210,6 +205,12 @@ function OpenRedirect() {
   const params = new URLSearchParams(search);
   params.set('type', 'diaries');
   return <Navigate to={`/class?${params.toString()}`} replace />;
+}
+
+function ReviewRedirect() {
+  const { search } = useLocation();
+  const unread = new URLSearchParams(search).get('unread') === 'true';
+  return <Navigate to={unread ? '/class?unread=true' : '/class'} replace />;
 }
 
 function Home() {
@@ -278,7 +279,7 @@ const router = createBrowserRouter([
           { index: true, element: <Home /> },
           { path: '/me', element: <AccountScreen /> },
           { element: <ForRoles roles={WRITERS} />, children: diaryRoutes },
-          { element: <ForRoles roles={CLASS_ADMINS} />, children: reviewRoutes },
+          { element: <ForRoles roles={CLASS_ADMINS} />, children: classAdminRoutes },
           { element: <ForRoles roles={ADMINS} />, children: adminRoutes },
           { element: <WithRecitation />, children: [countRoute] },
           { path: '*', element: <NotFound /> },

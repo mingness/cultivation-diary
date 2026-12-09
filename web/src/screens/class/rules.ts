@@ -1,18 +1,51 @@
 /**
- * 課堂's rules as pure functions, so they can be tested exactly (spec §6.7, FRONTEND.md §4.9): what the type
- * filter shows, which day an announcement belongs to, how announcements and shared entries interleave, the announcement editor's buttons, and the
+ * Class's rules as pure functions, so they can be tested exactly (spec §6.7, FRONTEND.md §4.9, D42): what the
+ * type filter offers and shows, which day an announcement belongs to, how announcements and shared entries interleave, the announcement editor's buttons, and the
  * reply box's counter.
  */
-import { ANNOUNCEMENT_LIMITS, ENTRY_LIMITS, type AnnouncementSummary } from '@diary/shared';
-import type { OpenDocumentRow } from '../../api/diary.js';
+import {
+  ANNOUNCEMENT_LIMITS,
+  ENTRY_LIMITS,
+  type AnnouncementSummary,
+  type EntryAuthor,
+} from '@diary/shared';
+import type { z } from 'zod';
 import { beijingDate } from '../../lib/dates.js';
 
-export const CLASS_TYPES = ['all', 'announcements', 'diaries'] as const;
+/**
+ * What the type filter can show (D42): everything, notices, homework prompts, shared entries, and, for a
+ * COURSE_LEADER only, the entries sent to leaders alone, which never show under 'all'.
+ */
+export const CLASS_TYPES = ['all', 'announcements', 'homework', 'diaries', 'leaders'] as const;
 export type ClassType = (typeof CLASS_TYPES)[number];
 
-/** The type filter from the address; anything else shows everything. */
-export function parseClassType(value: string | null): ClassType {
-  return CLASS_TYPES.find((type) => type === value) ?? 'all';
+/** The types this reader is offered: To leaders only for a COURSE_LEADER, who alone reads those entries. */
+export function classTypesFor(leader: boolean): readonly ClassType[] {
+  return leader ? CLASS_TYPES : CLASS_TYPES.filter((type) => type !== 'leaders');
+}
+
+/** The type filter from the address; anything else, or a type this reader isn't offered, shows everything. */
+export function parseClassType(value: string | null, leader = false): ClassType {
+  return classTypesFor(leader).find((type) => type === value) ?? 'all';
+}
+
+/** Whether a type shows announcements, shared entries or the To leaders list. */
+export function typeShows(type: ClassType) {
+  return {
+    announcements: type === 'all' || type === 'announcements' || type === 'homework',
+    shared: type === 'all' || type === 'diaries',
+    leaders: type === 'leaders',
+  };
+}
+
+/** The announcements a type shows: notices under Announcements, prompts under Homework, both under All. */
+export function announcementsOfType<T extends Pick<AnnouncementSummary, 'kind'>>(
+  announcements: readonly T[],
+  type: ClassType,
+): readonly T[] {
+  if (type === 'announcements') return announcements.filter((a) => a.kind === 'notice');
+  if (type === 'homework') return announcements.filter((a) => a.kind === 'homework');
+  return announcements;
 }
 
 /** The Beijing day an announcement was published on; null for a draft. */
@@ -40,19 +73,27 @@ export function announcementsOn(
   return date ? announcements.filter((a) => announcementDay(a) === date) : announcements;
 }
 
-export type FeedItem =
-  { kind: 'announcement'; row: AnnouncementSummary } | { kind: 'entry'; row: OpenDocumentRow };
+/** What the feed needs of an entry row, shared or sent to leaders. */
+export interface ClassEntryRow {
+  id: string;
+  title: string;
+  diaryDate: string;
+  author: z.infer<typeof EntryAuthor>;
+}
+
+export type FeedItem<E extends ClassEntryRow = ClassEntryRow> =
+  { kind: 'announcement'; row: AnnouncementSummary } | { kind: 'entry'; row: E };
 
 /**
  * One feed, newest first: announcements by the Beijing day they were published, entries by their diary date.
  * On the same day the announcements come first: they are what the class needs to know. Both lists arrive
  * newest first and keep their own order.
  */
-export function classFeed(
+export function classFeed<E extends ClassEntryRow>(
   announcements: readonly AnnouncementSummary[],
-  entries: readonly OpenDocumentRow[],
-): FeedItem[] {
-  const feed: FeedItem[] = [];
+  entries: readonly E[],
+): FeedItem<E>[] {
+  const feed: FeedItem<E>[] = [];
   let a = 0;
   let e = 0;
   while (a < announcements.length || e < entries.length) {

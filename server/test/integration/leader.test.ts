@@ -10,9 +10,7 @@ import {
   ErrorBody,
   EntryView,
   LeaderEntryView,
-  LeaderCalendar,
   LeaderDocumentList,
-  LeaderUserList,
   MyDocumentList,
   OwnerEntryView,
   type Profile,
@@ -287,27 +285,32 @@ describe('comments (spec §5.4)', () => {
   });
 });
 
-describe('review lists (spec §6.3)', () => {
-  it('the day list: every submitted entry with my comment state and other leaders’ comments, paged', async () => {
+describe('To leaders (D42): a month of entries sent to leaders only', () => {
+  it('lists them with my comment state and other class admins’ comments; never shared, unsent or other months', async () => {
     const [me, other] = [await person('COURSE_LEADER'), await person('COURSE_LEADER')];
-    const [u1, u2] = [await person(), await person()];
+    const u = await person();
     const mine = await entry(me, 'my own', '<p>x</p>');
-    const unsent = await entry(u1, 'unsent', '<p>x</p>', false);
-    const a = await entry(u1, 'a', '<p>x</p>');
-    const b = await entry(u2, 'b', '<p>x</p>');
-    const c = await entry(u2, 'c', '<p>x</p>');
+    const unsent = await entry(u, 'unsent', '<p>x</p>', false);
+    const shared = await entry(u, 'shared', '<p>x</p>');
+    await call(u, 'POST', `/api/documents/${shared}/access`, { action: 'share', scope: 'course' });
+    const a = await entry(u, 'a', '<p>x</p>');
+    const b = await entry(u, 'b', '<p>x</p>');
+    const c = await entry(u, 'c', '<p>x</p>');
     await comment(me, a, '<p>draft</p>', 'draft');
     await comment(me, b, '<p>sent</p>', 'submitted');
     await comment(other, b, '<p>sent</p>', 'submitted');
     await comment(other, c, '<p>only a draft</p>', 'draft');
 
-    const all = LeaderDocumentList.parse(
-      (await call(me, 'GET', '/api/leader/documents?date=2026-10-14&size=100')).json(),
-    );
-    const ids = all.documents.map((d) => d.id);
+    const list = async (month: string) =>
+      LeaderDocumentList.parse(
+        (await call(me, 'GET', `/api/leader/documents?month=${month}&audience=leaders`)).json(),
+      ).documents;
+    const all = await list('2026-10');
+    const ids = all.map((d) => d.id);
     expect(ids).toContain(mine);
     expect(ids).not.toContain(unsent);
-    const row = (id: string) => all.documents.find((d) => d.id === id);
+    expect(ids).not.toContain(shared);
+    const row = (id: string) => all.find((d) => d.id === id);
     expect([a, b, c].map((id) => [row(id)?.myCommentState, row(id)?.otherLeaderCommented])).toEqual(
       [
         ['draft', false],
@@ -315,67 +318,30 @@ describe('review lists (spec §6.3)', () => {
         ['none', false],
       ],
     );
-
-    const page2 = LeaderDocumentList.parse(
-      (await call(me, 'GET', '/api/leader/documents?date=2026-10-14&size=2&page=2')).json(),
-    );
-    expect(page2.total).toBe(all.total);
-    expect(page2.documents.map((d) => d.id)).toEqual(ids.slice(2, 4));
+    expect(await list('2026-09')).toEqual([]);
   });
 
-  it('one user’s month, the calendar counts and the 學員 list', async () => {
+  it('needs a month and audience=leaders, or unread=true', async () => {
     const me = await person('COURSE_LEADER');
-    const u = await person();
-    const a = await entry(u, 'a', '<p>x</p>');
-    await entry(u, 'unsent', '<p>x</p>', false);
-    const byUser = LeaderDocumentList.parse(
-      (await call(me, 'GET', `/api/leader/documents?user=${u.id}&month=2026-10`)).json(),
-    );
-    expect(byUser.documents.map((d) => d.id)).toEqual([a]);
-    expect(
-      (await call(me, 'GET', `/api/leader/documents?user=${u.id}&month=2026-09`)).json().documents,
-    ).toEqual([]);
-
-    const before = LeaderCalendar.parse(
-      (await call(me, 'GET', '/api/leader/calendar?month=2026-10')).json(),
-    ).counts['2026-10-14'];
-    await entry(u, 'b', '<p>x</p>');
-    await entry(me, 'my own counts too', '<p>x</p>');
-    const after = LeaderCalendar.parse(
-      (await call(me, 'GET', '/api/leader/calendar?month=2026-10')).json(),
-    ).counts['2026-10-14'];
-    expect((after ?? 0) - (before ?? 0)).toBe(2);
-
-    const admin = await signedInAdmin(t);
-    const users = LeaderUserList.parse(
-      (await call(me, 'GET', '/api/leader/users?month=2026-10')).json(),
-    ).users;
-    expect(users.find((x) => x.id === u.id)?.entries).toBe(2);
-    expect(users.find((x) => x.id === me.id)?.entries).toBe(1);
-    expect(users.map((x) => x.id)).not.toContain(admin.id);
-  });
-
-  it('needs either a date, or a user and a month', async () => {
-    const me = await person('COURSE_LEADER');
-    for (const q of ['', '?month=2026-10', `?user=${me.id}`]) {
-      expect((await call(me, 'GET', `/api/leader/documents${q}`)).statusCode).toBe(400);
+    for (const q of ['', '?month=2026-10', '?audience=leaders']) {
+      expect((await call(me, 'GET', `/api/leader/documents${q}`)).statusCode, q).toBe(400);
     }
   });
 
-  it('only leaders can use the review lists or comment', async () => {
+  it('only class admins can use the lists or comment', async () => {
     const owner = await person();
     const id = await entry(owner, 'x', '<p>x</p>');
-    const urls = [
-      '/api/leader/documents?date=2026-10-14',
-      '/api/leader/calendar?month=2026-10',
-      '/api/leader/users?month=2026-10',
-    ];
     for (const [who, status] of [
       [null, 401],
       [await person(), 403],
       [await signedInAdmin(t), 403],
     ] as const) {
-      for (const url of urls) expect((await call(who, 'GET', url)).statusCode, url).toBe(status);
+      for (const url of [
+        '/api/leader/documents?month=2026-10&audience=leaders',
+        '/api/leader/documents?unread=true',
+      ]) {
+        expect((await call(who, 'GET', url)).statusCode, url).toBe(status);
+      }
       expect(
         (await call(who, 'PUT', `/api/documents/${id}/comments/mine`, { body: '', state: 'draft' }))
           .statusCode,
@@ -494,18 +460,18 @@ describe('new for me: entries a leader hasn’t read yet (FRONTEND.md §4.7)', (
     expect(await unread(me)).toContain(older);
   });
 
-  it('never counts a leader’s own entries, and marks rows in the other lists too', async () => {
+  it('never counts a leader’s own entries, and marks rows in To leaders too', async () => {
     const [me, owner] = [await person('COURSE_LEADER'), await person()];
     const mine = await entry(me, 'mine', '<p>m</p>');
     const theirs = await entry(owner, 'theirs', '<p>t</p>');
     expect(await unread(me)).not.toContain(mine);
 
-    const today = (await ownerView(owner, theirs)).diaryDate;
-    const day = async () =>
+    const month = (await ownerView(owner, theirs)).diaryDate.slice(0, 7);
+    const toLeaders = async () =>
       LeaderDocumentList.parse(
-        (await call(me, 'GET', `/api/leader/documents?date=${today}&size=100`)).json(),
+        (await call(me, 'GET', `/api/leader/documents?month=${month}&audience=leaders`)).json(),
       ).documents;
-    const flag = async (id: string) => (await day()).find((d) => d.id === id)?.unread;
+    const flag = async (id: string) => (await toLeaders()).find((d) => d.id === id)?.unread;
     expect(await flag(mine)).toBe(false);
     expect(await flag(theirs)).toBe(true);
     await leaderView(me, theirs);
@@ -523,7 +489,11 @@ describe('new for me: entries a leader hasn’t read yet (FRONTEND.md §4.7)', (
 
   it('takes exactly one way of choosing the list', async () => {
     const me = await person('COURSE_LEADER');
-    const res = await call(me, 'GET', '/api/leader/documents?unread=true&date=2026-10-01');
+    const res = await call(
+      me,
+      'GET',
+      '/api/leader/documents?unread=true&month=2026-10&audience=leaders',
+    );
     expect(res.statusCode).toBe(400);
     expect(code(res)).toBe('validation_failed');
   });
