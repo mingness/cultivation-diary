@@ -88,8 +88,18 @@ function Badge({ kind }: { kind: NonNullable<NavItem['badge']> }) {
   );
 }
 
-export function AppShell({ role, children }: { role: Role; children: ReactNode }) {
+export function AppShell({
+  role,
+  recitation,
+  children,
+}: {
+  role: Role;
+  /** Whether the server has the recitation page switched on; without it there is no 持誦 tab. */
+  recitation: boolean;
+  children: ReactNode;
+}) {
   const { t } = useI18n();
+  const items = recitation ? NAV[role] : NAV[role].filter((item) => item !== COUNT);
   const isDetail = useRouteFlag('detail');
   const isWide = useRouteFlag('wide');
   return (
@@ -102,7 +112,7 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
           aria-label={t('nav.label')}
         >
           <ul className={styles.tabs}>
-            {NAV[role].map((item) => (
+            {items.map((item) => (
               <li key={item.to} className={item.desktopOnly ? styles.desktopOnly : undefined}>
                 <NavLink to={item.to} className={styles.tab ?? ''}>
                   <span className={styles.icon}>

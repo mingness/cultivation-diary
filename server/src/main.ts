@@ -3,7 +3,7 @@
  */
 import { buildApp } from './app.js';
 import { createContext } from './context.js';
-import { JOBS } from './jobs.js';
+import { jobsFor } from './jobs.js';
 import { startScheduler } from './scheduler.js';
 import { ConfigError, loadConfig } from './config.js';
 import { createDatabase } from './db/client.js';
@@ -47,7 +47,7 @@ async function main(): Promise<void> {
   const scheduler = startScheduler(
     createContext(config, database.db),
     database.pool,
-    JOBS,
+    jobsFor(config),
     app.log,
   );
   if (!config.smtp) app.log.info('SMTP_URL not set: admin alerts stay in the app (no email)');

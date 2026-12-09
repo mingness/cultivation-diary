@@ -109,8 +109,11 @@ export const MeResponse = z.object({
     /** A leader's colour number (D36, as `EntryAuthor.leaderColour`), for their own comments; null otherwise. */
     leaderColour: z.number().int().nullable(),
   }),
-  /** What this server has switched on, so the app can grey out what isn't (e.g. the translate buttons). */
-  features: z.object({ translation: z.boolean() }),
+  /**
+   * What this server has switched on, so the app can grey out what isn't (the translate buttons) or leave it
+   * out (the recitation tab).
+   */
+  features: z.object({ translation: z.boolean(), recitation: z.boolean() }),
   csrfToken: z.string(),
 });
 export type MeResponse = z.infer<typeof MeResponse>;

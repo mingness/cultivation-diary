@@ -17,7 +17,7 @@ import {
 import type { Role } from '@diary/shared';
 import { RouterProvider } from 'react-router/dom';
 import { ApiError } from './api/client.js';
-import { useMe, useSession, type Session } from './api/session.js';
+import { useFeatures, useMe, useSession, type Session } from './api/session.js';
 import { OfflineBanner, UpdateBanner } from './components/AppBanners.js';
 import { AppShell } from './components/AppShell.js';
 import { AuthLayout } from './components/AuthLayout.js';
@@ -65,7 +65,7 @@ function PrivateLayout() {
         return (
           <>
             <ApplyAppearance fontSize={session.me.fontSize} theme={session.me.theme} />
-            <AppShell role={session.me.role}>
+            <AppShell role={session.me.role} recitation={session.features.recitation}>
               <Outlet />
             </AppShell>
           </>
@@ -85,6 +85,11 @@ function ApplyAppearance({ fontSize, theme }: Parameters<typeof applyAppearance>
 function ForRoles({ roles }: { roles: readonly Role[] }) {
   const me = useMe();
   return roles.includes(me.role) ? <Outlet /> : <NotFound />;
+}
+
+/** The recitation screens exist only while the server has the page switched on (RECITATION_ENABLED). */
+function WithRecitation() {
+  return useFeatures().recitation ? <Outlet /> : <NotFound />;
 }
 
 const WRITERS: readonly Role[] = ['NORMAL_USER', 'TA', 'COURSE_LEADER'];
@@ -179,12 +184,17 @@ const adminRoutes: RouteObject[] = [
     }),
   },
   {
-    path: '/admin/count',
-    // Reached from 報數: a back button on phones, and room for the tables.
-    handle: { detail: true, wide: true },
-    lazy: async () => ({
-      Component: (await import('./screens/admin/CountAdminScreen.js')).CountAdminScreen,
-    }),
+    element: <WithRecitation />,
+    children: [
+      {
+        path: '/admin/count',
+        // Reached from 報數: a back button on phones, and room for the tables.
+        handle: { detail: true, wide: true },
+        lazy: async () => ({
+          Component: (await import('./screens/admin/CountAdminScreen.js')).CountAdminScreen,
+        }),
+      },
+    ],
   },
   {
     path: '/admin/documents',
@@ -270,7 +280,7 @@ const router = createBrowserRouter([
           { element: <ForRoles roles={WRITERS} />, children: diaryRoutes },
           { element: <ForRoles roles={CLASS_ADMINS} />, children: reviewRoutes },
           { element: <ForRoles roles={ADMINS} />, children: adminRoutes },
-          countRoute,
+          { element: <WithRecitation />, children: [countRoute] },
           { path: '*', element: <NotFound /> },
         ],
       },

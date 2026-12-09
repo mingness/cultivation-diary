@@ -216,9 +216,9 @@ describe('without a provider configured', () => {
       expect(ErrorBody.parse(res.json()).code).toBe('translation_unavailable');
       // The app greys out the translate buttons from this.
       const me = await plain.app.inject({ method: 'GET', url: '/api/me', headers: as(who) });
-      expect(me.json().features).toEqual({ translation: false });
+      expect(me.json().features.translation).toBe(false);
       const configured = await t.app.inject({ method: 'GET', url: '/api/me', headers: as(owner) });
-      expect(configured.json().features).toEqual({ translation: true });
+      expect(configured.json().features.translation).toBe(true);
     } finally {
       await plain.close();
     }

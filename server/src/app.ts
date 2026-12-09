@@ -177,9 +177,12 @@ export async function buildApp({
   announcementRoutes(app, ctx);
   homeworkRoutes(app, ctx);
   leaderRoutes(app, ctx);
-  countRoutes(app, ctx);
-  adminCountRoutes(app, ctx, database.pool);
-  internalRoutes(app, ctx, database.pool);
+  // Switched off, the recitation page's API doesn't exist (404), like any unknown route.
+  if (config.recitation) {
+    countRoutes(app, ctx);
+    adminCountRoutes(app, ctx, database.pool);
+    internalRoutes(app, ctx, database.pool);
+  }
   translateRoutes(app, ctx);
 
   return app;

@@ -1,5 +1,6 @@
 /** The scheduled jobs this server runs (docs/ARCHITECTURE.md §8.5, §8.9). */
 import { and, isNotNull, lt, or } from 'drizzle-orm';
+import type { Config } from './config.js';
 import type { AppContext } from './context.js';
 import { activityEvents, captchas, readAudit, sessions } from './db/schema.js';
 import { sendDailySummary, sendPendingAlertEmails } from './services/alerts.js';
@@ -75,3 +76,8 @@ export const JOBS: readonly Job[] = [
     run: purgeExpired,
   },
 ];
+
+/** The jobs this server's configuration calls for: no recitation auto-submit while the page is off. */
+export function jobsFor(config: Pick<Config, 'recitation'>): readonly Job[] {
+  return config.recitation ? JOBS : JOBS.filter((job) => job !== COUNT_AUTO_SUBMIT);
+}
