@@ -1,6 +1,6 @@
 /**
- * Homework (D41): for students, the prompts waiting in My notes and unpinning one; for class admins, who has
- * responded.
+ * Homework (D41): for students, the prompts waiting in Class's To do and hiding one (D42); for class admins,
+ * who has responded.
  */
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
@@ -28,8 +28,8 @@ export function homeworkRoutes(app: FastifyInstance, ctx: AppContext): void {
       schema: {
         tags: TAG,
         summary:
-          "Published homework prompts I haven't sent a response to or unpinned, newest first (due or not), " +
-          'with my unsent response if I started one',
+          "Class's To do: published homework prompts, not my own, that I haven't sent a response to or " +
+          'hidden, newest first (due or not), with my unsent response if I started one',
         response: { 200: OpenHomeworkList },
       },
     },
@@ -42,7 +42,7 @@ export function homeworkRoutes(app: FastifyInstance, ctx: AppContext): void {
       onRequest: writer,
       schema: {
         tags: TAG,
-        summary: 'Take a prompt off my homework list in My notes; it stays in Class',
+        summary: 'Hide a prompt from my To do; it goes back to its place in Class',
         params: AnnouncementIdParams,
         response: { 200: OkResponse },
       },

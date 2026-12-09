@@ -66,13 +66,23 @@ export function contentExtensions(photoLabel?: string): Extensions {
     TextStyle,
     FontFamily,
     FontSize,
-    // Photos are embedded as data: URLs (they never leave the entry), one per block.
-    Image.configure({
-      allowBase64: true,
-      inline: false,
-      ...(photoLabel ? { HTMLAttributes: { alt: photoLabel } } : {}),
-    }),
+    photoLabel ? labelledImage(photoLabel) : image,
   ];
+}
+
+// Photos are embedded as data: URLs (they never leave the entry), one per block.
+const image = Image.configure({ allowBase64: true, inline: false });
+
+/**
+ * The read-only view's photos, each named for screen readers. The label is the `alt` attribute's value itself:
+ * as an extra HTML attribute it would lose to the photo's own empty `alt`, which Tiptap merges in after it.
+ */
+function labelledImage(label: string) {
+  return image.extend({
+    addAttributes() {
+      return { ...this.parent?.(), alt: { default: label, parseHTML: () => label } };
+    },
+  });
 }
 
 /** Photos in a document, for the two-per-entry limit. */

@@ -103,7 +103,7 @@ export function storeOwnDocument(queryClient: QueryClient, document: OwnDocument
   });
   void queryClient.invalidateQueries({ queryKey: ['documents', 'mine'] });
   void queryClient.invalidateQueries({ queryKey: diaryKeys.versions(document.id) });
-  // A homework response changes my status on its prompt and my homework list (D41).
+  // A homework response changes my status on its prompt and my To do in Class (D41, D42).
   if (document.homeworkId) {
     void queryClient.invalidateQueries({ queryKey: ['announcements'] });
     void queryClient.invalidateQueries({ queryKey: ['homework'] });

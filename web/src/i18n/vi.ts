@@ -117,6 +117,10 @@ export const vi: Messages = {
   'diary.title': 'Nhật ký của tôi',
   'diary.write': 'Viết bài',
   'diary.empty': 'Tháng này chưa có bài nào',
+  'diary.emptyAll': 'Tháng này bạn chưa viết gì', // D42, for the reviewer
+  'diary.show': 'Hiển thị', // D42, for the reviewer
+  'diary.showEntries': 'Nhật ký', // D42, for the reviewer
+  'diary.showAll': 'Tất cả bài tôi viết', // D42, for the reviewer
   'diary.newComment': 'Có lời phê mới!',
   'diary.newEntry': 'Có bài mới từ một thiết bị khác.',
 
@@ -334,6 +338,7 @@ export const vi: Messages = {
   'class.dayNoAnnouncements': '{date}, không có thông báo',
   'class.dayNone': '{date}, không có thông báo hay bài',
   'class.pinned': 'Đã ghim',
+  'class.todo': 'Việc cần làm', // D42, for the reviewer
   'class.drafts': 'Bản nháp',
   'class.draftChip': 'Bản nháp · chưa đăng',
   'class.write': 'Đăng thông báo',
@@ -761,10 +766,9 @@ export const vi: Messages = {
   'homework.noShared': 'Chưa có bài trả lời nào được chia sẻ',
   'homework.answering': 'Bài tập: {title}',
   'homework.notFound': 'Không tìm thấy bài tập này.',
-  'homework.listTitle': 'Bài tập',
-  'homework.unpin': 'Bỏ ghim',
-  'homework.unpinLabel': 'Bỏ ghim {title}',
-  'homework.unpinned': 'Đã bỏ ghim. Bạn vẫn tìm thấy bài trong Lớp.',
+  'homework.hide': 'Ẩn', // D42, for the reviewer
+  'homework.hideLabel': 'Ẩn {title}', // D42, for the reviewer
+  'homework.hidden': 'Đã ẩn. Bài đã về chỗ cũ trong Lớp.', // D42, for the reviewer
   'homework.mineReviewed': 'Bài trả lời của tôi: đã xem',
   'homework.reviewed': 'Đã xem',
   'homework.state.notSent': 'Chưa gửi',

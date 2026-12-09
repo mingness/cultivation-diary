@@ -245,3 +245,51 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+/* To do (D42): homework still waiting for me, above everything else, gone when there's none. */
+.todo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  margin-bottom: var(--space-6);
+}
+
+.todoHeading {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.todoList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.todoItem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.todoTitle {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.todoDue {
+  font-size: var(--text-sm);
+}
+
+.todoActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

@@ -338,7 +338,7 @@ bodies are ignored.
 | `GET /api/auth/captcha`; `POST /api/auth/login`, `/forgot-password` | ✅ rate-limited | – | – | – |
 | `POST /api/auth/logout`; `GET/PUT /api/me` (includes `storageBytes`); `POST /api/me/password`; `GET/DELETE /api/me/sessions…` | – | ✅ | ✅ | ✅ |
 | `POST /api/me/totp/setup`, `/confirm` | – | ✅ optional | ✅ optional | ✅ required |
-| `GET /api/documents/mine?month=` → per entry `state, access, commentCount, hasUnseenComment` | – | ✅ | ✅ | ❌ |
+| `GET /api/documents/mine?month=` → per entry `state, access, homework, commentCount, hasUnseenComment` | – | ✅ | ✅ | ❌ |
 | `POST /api/documents`, `PUT /:id/draft`, `POST /:id/submit` (first submit or update) | – | own, daily limits | own, daily limits | ❌ |
 | `GET /api/documents/open?month=` | – | ✅ | ✅ | ❌ |
 | `GET /api/documents/:id`, `/:id/versions` | – | per §7.1 | per §7.1 | ❌ |
@@ -1164,6 +1164,10 @@ Built before Phase E's recordings (slices 29–30), which are set aside for now.
     `screens/class/rules.ts`; photos in the read-only view are labelled for screen readers; tests in
     `leader.test.ts`, `ta.test.ts`, `class-rules.test.ts`, `web/e2e/review.spec.ts`.)*
 41. **To do and the Diary:** To do in Class; the Diary's homework list removed; the Diary filter.
+    *(Built 2026-12-09: `screens/class/ToDo.tsx` and `withoutToDo` in `screens/class/rules.ts`; the Show
+    filter in `MyDiaryScreen.tsx` using `homework` on `GET /api/documents/mine` rows; a class admin's own
+    prompts are never in their To do (`openHomework`); tests in `homework.test.ts` and
+    `web/e2e/homework.spec.ts`.)*
 42. **+ Write in Class:** the editor opened from Class; the class admins' Announcement / Homework / Entry choice.
 
 ### Phase C: production

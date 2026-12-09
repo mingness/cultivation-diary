@@ -1,7 +1,8 @@
 /**
  * Class (班級; FRONTEND.md §4.9, spec §6.7, D42): announcements, homework prompts and the entries members shared,
  * one month at a time as one feed. Pinned announcements sit above it in every month; a class admin's own
- * announcement drafts above that.
+ * announcement drafts above that, and above everything the homework I still have to do (To do, D42), which
+ * shows nowhere else until I answer or hide it.
  *
  * Class admins also review here (D42 merged 批閱 into Class): entries show with the other class admins'
  * comments, my comment and Stop sharing; Unread lists what they haven't read yet, paged, in place of the month;
@@ -13,7 +14,7 @@
  */
 import { Link, useSearchParams } from 'react-router';
 import { isClassAdmin, type AnnouncementSummary } from '@diary/shared';
-import { useAnnouncements } from '../../api/announcements.js';
+import { useAnnouncements, useOpenHomework } from '../../api/announcements.js';
 import { useOpenDocuments } from '../../api/diary.js';
 import { useLeaderDocuments, useUnreadCount } from '../../api/leader.js';
 import { useMe } from '../../api/session.js';
@@ -38,6 +39,7 @@ import { EntryFeed, FeedEntry, WhenNear } from '../diary/EntryFeed.js';
 import feedStyles from '../diary/EntryFeed.module.css';
 import { applyFilter, authorsOf, dayCounts, type Author } from '../diary/openFilter.js';
 import { AnnouncementCard, editPath } from './AnnouncementCard.js';
+import { ToDo } from './ToDo.js';
 import {
   announcementDayCounts,
   announcementsOfType,
@@ -45,6 +47,7 @@ import {
   classFeed,
   classTypesFor,
   parseClassType,
+  withoutToDo,
   typeShows,
   type ClassEntryRow,
   type ClassType,
@@ -193,6 +196,9 @@ function MonthClass() {
   const shared = useOpenDocuments(month, shows.shared);
   const toLeaders = useLeaderDocuments({ month, audience: 'leaders' }, shows.leaders);
   const announcements = useAnnouncements(month, shows.announcements);
+  // Homework I still have to do sits in To do alone until answered or hidden (D42).
+  const todo = useOpenHomework();
+  const todoItems = type === 'all' || type === 'homework' ? (todo.data?.homework ?? []) : [];
   const entryQuery = shows.leaders ? toLeaders : shared;
   const rows: readonly ClassEntryRow[] = shows.leaders
     ? (toLeaders.data?.documents ?? [])
@@ -203,9 +209,12 @@ function MonthClass() {
   const author = authors.find((a) => a.id === user) ?? null;
   const shownEntries = applyFilter(rows, { date, user: author ? user : null });
   const list = shows.announcements ? announcements.data : undefined;
-  const pinned = announcementsOfType(list?.pinned ?? [], type);
+  const pinned = withoutToDo(announcementsOfType(list?.pinned ?? [], type), todo.data);
   const drafts = announcementsOfType(list?.drafts ?? [], type);
-  const monthAnnouncements = announcementsOfType(list?.announcements ?? [], type);
+  const monthAnnouncements = withoutToDo(
+    announcementsOfType(list?.announcements ?? [], type),
+    todo.data,
+  );
   const feed = classFeed(announcementsOn(monthAnnouncements, date), shownEntries);
   const entryCounts = dayCounts(rows);
   const announcementCounts = announcementDayCounts(monthAnnouncements);
@@ -299,14 +308,15 @@ function MonthClass() {
   );
 
   const pending =
-    (withEntries && entryQuery.isPending) || (shows.announcements && announcements.isPending);
+    (withEntries && entryQuery.isPending) ||
+    (shows.announcements && (announcements.isPending || todo.isPending));
   const failed =
     withEntries && entryQuery.isError
       ? entryQuery
       : shows.announcements && announcements.isError
         ? announcements
         : null;
-  const monthEmpty = rows.length === 0 && monthAnnouncements.length === 0;
+  const monthEmpty = rows.length === 0 && monthAnnouncements.length === 0 && todoItems.length === 0;
 
   let content;
   if (pending) content = <LoadingState />;
@@ -315,6 +325,7 @@ function MonthClass() {
   } else {
     content = (
       <>
+        <ToDo items={todoItems} />
         {drafts.length > 0 && <Drafts drafts={drafts} />}
         {pinned.length > 0 && (
           <section className={styles.group} aria-labelledby="class-pinned">

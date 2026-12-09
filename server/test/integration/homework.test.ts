@@ -9,6 +9,7 @@ import {
   ErrorBody,
   HomeworkResponses,
   LeaderDocumentList,
+  MyDocumentList,
   OpenDocumentList,
   OpenHomeworkList,
   OwnDocument,
@@ -245,8 +246,8 @@ describe('what each person sees of the responses', () => {
   });
 });
 
-describe('the homework list in My notes', () => {
-  it('holds prompts not yet answered, due or not, until sent or unpinned', async () => {
+describe('To do in Class (D42)', () => {
+  it('holds prompts not yet answered, due or not, until sent or hidden', async () => {
     const leader = await person('COURSE_LEADER');
     const student = await person();
     const past = await prompt(leader, '2026-10-01');
@@ -265,6 +266,11 @@ describe('the homework list in My notes', () => {
       body: '<p>x</p>',
     });
     expect(await ids()).not.toContain(current);
+    // The Diary shows a response only under All my writing, so its row says it is one.
+    const mine = MyDocumentList.parse(
+      (await call(student, 'GET', '/api/documents/mine?month=2026-10')).json(),
+    );
+    expect(mine.documents.find((d) => d.id === draft)?.homework).toBe(true);
 
     expect((await call(student, 'PUT', `/api/homework/${past}/unpin`)).statusCode).toBe(200);
     expect(await ids()).not.toContain(past);
@@ -272,7 +278,15 @@ describe('the homework list in My notes', () => {
     expect((await respond(student, past)).statusCode).toBe(201);
   });
 
-  it('unpinning needs published homework', async () => {
+  it('never holds a class admin’s own prompt; the other class admins’ prompts are theirs to do', async () => {
+    const leader = await person('COURSE_LEADER');
+    const ta = await person('TA');
+    const id = await prompt(ta);
+    expect((await openList(ta)).map((h) => h.id)).not.toContain(id);
+    expect((await openList(leader)).map((h) => h.id)).toContain(id);
+  });
+
+  it('hiding needs published homework', async () => {
     const leader = await person('COURSE_LEADER');
     const student = await person();
     const notice = AnnouncementView.parse(

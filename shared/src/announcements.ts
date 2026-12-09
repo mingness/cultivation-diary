@@ -155,8 +155,8 @@ export const AdminAnnouncementList = z.object({
 });
 
 /**
- * `GET /api/homework/open`: published prompts the caller hasn't sent a response to and hasn't unpinned (D41),
- * newest first, due date or not. `draftId` is their unsent response, if they started one.
+ * `GET /api/homework/open`: published prompts, not the caller's own, that they haven't sent a response to or
+ * hidden (D41, D42), newest first, due date or not. `draftId` is their unsent response, if they started one.
  */
 export const OpenHomeworkList = z.object({
   homework: z.array(

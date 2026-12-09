@@ -1,7 +1,7 @@
 /**
- * Homework (D41, FRONTEND.md §4.9): a TA sets it; a student finds it in My notes and answers it with an entry
- * the class admins read. The seeded TA serves every project and may publish 10 a day, so each project
- * publishes one prompt a run, found by a unique title.
+ * Homework (D41, FRONTEND.md §4.9): a TA sets it; a student finds it in Class's To do (D42) and answers it
+ * with an entry the class admins read. The seeded TA serves every project and may publish 10 a day, so each
+ * project publishes one prompt a run, found by a unique title.
  */
 import type { Page } from '@playwright/test';
 import { expect, expectNoAxeViolations, expectNoSidewaysScroll, test } from './fixtures.js';
@@ -23,7 +23,7 @@ async function setHomework(taPage: Page, title: string): Promise<string> {
   return (await res.json()).id as string;
 }
 
-test('a student unpins homework from My notes, then answers it from Class for the class admins', async ({
+test('a student finds homework in To do, hides it, then answers it from Class for the class admins', async ({
   userPage: page,
   taPage,
   t,
@@ -31,12 +31,24 @@ test('a student unpins homework from My notes, then answers it from Class for th
   const title = `Homework ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const id = await setHomework(taPage, title);
 
+  // Until answered or hidden it shows in To do alone: not in the feed, and not in the Diary at all.
+  await page.goto('/class');
+  const todo = page.getByRole('region', { name: t('class.todo') });
+  await expect(todo.getByRole('link', { name: title })).toBeVisible();
+  await expect(page.getByRole('heading', { name: title })).toHaveCount(0);
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await expectNoAxeViolations(page);
+  }
   await page.goto('/diary');
-  const list = page.getByRole('region', { name: t('homework.listTitle') });
-  await expect(list.getByRole('link', { name: title })).toBeVisible();
-  await list.getByRole('button', { name: t('homework.unpinLabel', { title }) }).click();
-  await expect(page.getByText(t('homework.unpinned'))).toBeVisible();
-  await expect(page.getByRole('link', { name: title })).toHaveCount(0);
+  await expect(page.getByText(title)).toHaveCount(0);
+
+  await page.goto('/class');
+  await todo.getByRole('button', { name: t('homework.hideLabel', { title }) }).click();
+  await expect(page.getByText(t('homework.hidden'))).toBeVisible();
+  await expect(todo.getByRole('link', { name: title })).toHaveCount(0);
+  // Hidden, it is back in its place: this month's feed.
+  await expect(page.getByRole('heading', { name: title })).toBeAttached();
 
   // It stays in Class: the prompt's own page offers Respond.
   await page.goto(`/class/homework/${id}`);
@@ -71,7 +83,13 @@ test('a student unpins homework from My notes, then answers it from Class for th
   // The student sees that it was reviewed, not by whom.
   await page.reload();
   await expect(page.getByText(t('homework.mineReviewed'))).toBeVisible();
-  expect(responseId).toBeTruthy();
+
+  // The Diary shows the response only under All my writing.
+  await page.goto('/diary');
+  await expect(page.getByRole('heading', { name: title })).toHaveCount(0);
+  await page.getByRole('radio', { name: t('diary.showAll'), exact: true }).click();
+  await expect(page).toHaveURL(/show=all/);
+  await expect(page.getByRole('heading', { name: title })).toBeAttached();
 });
 
 test('the homework screens pass axe in both themes and fit the phone at the largest text', async ({

@@ -112,7 +112,11 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 
 ### 4.2 My diary (users and leaders)
 
-- **Top:** the 撰寫日記 button, full width, then month navigation (« ‹ 2026 年 10 月 › », year jumps at the ends).
+- **Top:** the 撰寫日記 button, full width, then the **Show** filter, then month navigation (« ‹ 2026 年 10 月 › »,
+  year jumps at the ends).
+- **Show (D42, 2026-12-09):** **Diary entries** (default) or **All my writing**, which adds my homework
+  responses (`?show=all`). Announcements and prompts are class upkeep and never appear here; homework still to
+  do is in Class's To do (§4.9).
 - **The month as a continuous feed (2026-10-15, "fewest clicks"):** every entry in full, newest first, each
   with its state chip (草稿・未提交 / 已提交 / 已提交・有未提交的修改), access chip (私人 / 已開放),
   comment count, a small 編輯, its share box and its comments (新 on ones the owner hasn't seen). No
@@ -120,7 +124,7 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 - **Polling** every 30 s while the screen is visible. New comments raise the toast 有新批注！ and refresh the
   list. Polling stops in editors and background tabs.
 - **Empty month:** "這個月還沒有日記" plus the write button.
-- **API:** `GET documents/mine?month=` → per entry: `id, title, date, state, access, commentCount,
+- **API:** `GET documents/mine?month=` → per entry: `id, title, date, state, access, homework, commentCount,
   hasUnseenComment`. **New:** "unseen" needs a per-owner seen marker (§6).
 
 ### 4.3 Editor (users and leaders, own entries)
@@ -301,7 +305,10 @@ and **my comment**. A shared entry shows its 已開放 chip with a small 取消�
   once published; pinned by default) and may set a due date. Its card shows "Homework", the due date, my
   own status ("My response: draft / sent" with Continue / Open, or Respond) and "Shared responses: N",
   which opens the prompt's page (`/class/homework/:id`: the prompt, its questions, the shared responses).
-  My notes lists unanswered prompts above the month (Respond / Continue, Unpin), due or not. A response's
+  **To do** (D42), at the top of Class under All and Homework, lists the prompts I haven't answered, due or
+  not, with Respond / Continue and Hide; a prompt there shows nowhere else in Class until answered or hidden,
+  then returns to its place (pinned until due, then the feed). A class admin's own prompts are never in their
+  To do. The Diary has no homework list. A response's
   editor shows "Homework: title" above the title, prefilled from the prompt, and its who-can-read choice
   reads Only me / Leaders and TAs / Leaders, TAs and class. Entries elsewhere carry the same "Homework: …"
   link. TAs' names read "TA …" where leaders' read "Leader …".

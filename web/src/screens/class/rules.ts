@@ -153,3 +153,15 @@ export function replyCounter(chars: number): 'hidden' | 'quiet' | 'over' {
   if (chars >= ANNOUNCEMENT_LIMITS.replyCounterFrom) return 'quiet';
   return 'hidden';
 }
+
+/**
+ * Leaves out the prompts in To do (D42): until answered or hidden, a prompt shows there alone. While the To do
+ * list is still loading nothing is left out.
+ */
+export function withoutToDo<T extends { id: string }>(
+  list: readonly T[],
+  todo: { homework: readonly { id: string }[] } | undefined,
+): T[] {
+  const open = new Set(todo?.homework.map((h) => h.id));
+  return list.filter((a) => !open.has(a.id));
+}

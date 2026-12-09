@@ -482,7 +482,7 @@ export const homeworkReviews = pgTable(
 );
 
 /**
- * A student took an unanswered homework prompt off their own list in My notes (D41); the prompt stays in
+ * A student hid an unanswered homework prompt from their To do in Class (D41, D42); the prompt stays in
  * Class.
  */
 export const homeworkUnpins = pgTable(
