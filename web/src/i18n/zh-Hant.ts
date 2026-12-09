@@ -93,7 +93,7 @@ export const zhHant = {
   'account.themeSystem': '跟隨裝置',
   'account.logout': '登出',
 
-  'nav.diary': '筆記',
+  'nav.diary': '日記',
   'nav.open': '班級',
   'common.back': '返回',
   'common.cancel': '取消',
@@ -104,7 +104,7 @@ export const zhHant = {
   'month.next': '下個月',
   'month.nextYear': '下一年',
 
-  'diary.title': '我的筆記',
+  'diary.title': '我的日記',
   'diary.write': '寫筆記',
   'diary.empty': '這個月還沒有筆記',
   'diary.newComment': '有新批注！',
@@ -331,7 +331,7 @@ export const zhHant = {
   'announcementEditor.leaveBody': '這則公告已發布：要儲存修改，請按「更新」，全班會看到新的內容。',
 
   'nav.review': '批閱',
-  'nav.myDiary': '我的筆記',
+  'nav.myDiary': '我的日記',
   'nav.waiting': '{n} 項待處理',
 
   'review.title': '批閱',

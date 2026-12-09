@@ -94,7 +94,7 @@ export const en: Messages = {
   'account.themeSystem': 'Follow device',
   'account.logout': 'Sign out',
 
-  'nav.diary': 'Notes',
+  'nav.diary': 'Diary',
   'nav.open': 'Class',
   'common.back': 'Back',
   'common.cancel': 'Cancel',
@@ -105,7 +105,7 @@ export const en: Messages = {
   'month.next': 'Next month',
   'month.nextYear': 'Next year',
 
-  'diary.title': 'My notes',
+  'diary.title': 'My diary',
   'diary.write': 'Write an entry',
   'diary.empty': 'No entries this month yet',
   'diary.newComment': 'New comment!',
@@ -343,7 +343,7 @@ export const en: Messages = {
     'This announcement is published: to keep your changes, press Update and the class will see the new version.',
 
   'nav.review': 'Review',
-  'nav.myDiary': 'My notes',
+  'nav.myDiary': 'My diary',
   'nav.waiting': '{n} waiting',
 
   'review.title': 'Review',

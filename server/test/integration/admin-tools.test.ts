@@ -178,13 +178,13 @@ describe('seed entries (spec §11)', () => {
     const { rows: dump } = await t.testDb.database.pool.query<{ text: string }>(
       "SELECT string_agg(row_to_json(d)::text, '') AS text FROM documents d",
     );
-    // Comments in draft and submitted state, from different leaders (spec §11).
+    // Comments in draft and submitted state, from different leaders and a TA (spec §11, D41).
     const { rows: seeded } = await t.testDb.database.pool.query<{ state: string; authors: number }>(
       'SELECT state::text, count(DISTINCT author_id)::int AS authors FROM comments GROUP BY state',
     );
     expect(Object.fromEntries(seeded.map((r) => [r.state, r.authors]))).toEqual({
       draft: 2,
-      submitted: 2,
+      submitted: 4,
     });
     // A deleted leader's submitted comment stays, without an author (D18).
     const { rows: former } = await t.testDb.database.pool.query<{ n: number }>(
@@ -195,28 +195,45 @@ describe('seed entries (spec §11)', () => {
     expect(dump[0]!.text).not.toContain('計數器');
   });
 
-  it('include announcements from both leaders (one pinned, one draft) with replies, and a TA’s homework with responses (spec §11)', async () => {
-    // Seeding again replaces them: none is left behind as a former leader's.
+  it('include announcements and homework in every state a class screen shows (spec §11, D32, D41)', async () => {
+    // Seeding again replaces them: only the seed's own former leader's announcement is left without an author.
     await seed(t.ctx, { reset: true });
-    const { rows } = await t.testDb.database.pool.query<{
-      authors: number;
-      orphans: number;
-      pinned: number;
-      drafts: number;
-      homework: number;
-      replies: number;
-      responses: number;
-    }>(`
-      SELECT count(DISTINCT author_id)::int AS authors,
-             count(*) FILTER (WHERE author_id IS NULL)::int AS orphans,
+    const { rows } = await t.testDb.database.pool.query<Record<string, number>>(
+      `
+      SELECT count(*) FILTER (WHERE author_id IS NULL)::int AS orphans,
              count(*) FILTER (WHERE pinned AND kind = 'notice')::int AS pinned,
-             count(*) FILTER (WHERE state = 'draft')::int AS drafts,
-             count(*) FILTER (WHERE kind = 'homework')::int AS homework,
-             (SELECT count(*)::int FROM announcement_replies) AS replies,
-             (SELECT count(*)::int FROM documents WHERE homework_id IS NOT NULL) AS responses
-        FROM announcements`);
-    expect(rows[0]).toMatchObject({ authors: 3, orphans: 0, pinned: 1, drafts: 1, homework: 1 });
-    expect(rows[0]!.replies).toBeGreaterThanOrEqual(2);
-    expect(rows[0]!.responses).toBeGreaterThanOrEqual(2);
+             count(*) FILTER (WHERE edited_at IS NOT NULL)::int AS edited,
+             count(*) FILTER (WHERE state = 'draft' AND kind = 'notice')::int AS "draftNotices",
+             count(*) FILTER (WHERE state = 'draft' AND kind = 'homework')::int AS "draftHomework",
+             count(*) FILTER (WHERE kind = 'homework' AND state = 'published' AND due_on < $1)::int
+               AS overdue,
+             count(*) FILTER (WHERE kind = 'homework' AND state = 'published' AND due_on >= $1)::int
+               AS due,
+             count(*) FILTER (WHERE kind = 'homework' AND state = 'published' AND due_on IS NULL)::int
+               AS "noDueDate",
+             (SELECT count(*)::int FROM homework_unpins) AS hidden,
+             (SELECT count(*)::int FROM documents d JOIN users u ON u.id = d.owner_id
+               WHERE d.homework_id IS NOT NULL AND u.role = 'TA') AS "taResponses",
+             (SELECT count(DISTINCT state)::int FROM (
+                SELECT CASE WHEN d.first_submitted_at IS NULL THEN 'draft'
+                            WHEN EXISTS (SELECT 1 FROM homework_reviews r WHERE r.document_id = d.id)
+                              THEN 'reviewed' ELSE 'sent' END AS state
+                  FROM documents d WHERE d.homework_id IS NOT NULL) s) AS "responseStates"
+        FROM announcements`,
+      [t.ctx.clock().toISOString().slice(0, 10)],
+    );
+    expect(rows[0]).toEqual({
+      orphans: 1,
+      pinned: 1,
+      edited: 1,
+      draftNotices: 1,
+      draftHomework: 1,
+      overdue: 1,
+      due: 1,
+      noDueDate: 1,
+      hidden: 1,
+      taResponses: 1,
+      responseStates: 3,
+    });
   });
 });

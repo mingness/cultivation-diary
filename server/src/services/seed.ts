@@ -6,13 +6,15 @@
  *
  * Usernames say what each account is for: `<role>.<situation>`. Together they cover every state a screen can
  * show: each entry state, sharing and a leader's unshare, history, photos, the length counter, comments in
- * draft, new, seen and from a deleted leader, voice notes submitted and pending, a demoted leader, a locked
- * account and empty diaries. The e2e projects sign in
+ * draft, new, seen and from a deleted leader or a TA, voice notes submitted and pending, a demoted leader, a
+ * locked account, empty diaries, last month's entries, writing in all three languages (for translation), and
+ * announcements and homework in every state (edited, a former leader's, overdue, no due date, hidden, answered
+ * by a TA, re-sent after review). The e2e projects sign in
  * as some of these (web/playwright.config.ts); docs/DEVELOPING.md lists them all.
  */
 import { readFile } from 'node:fs/promises';
 import { eq, ne, sql } from 'drizzle-orm';
-import type { Access, Profile, Role } from '@diary/shared';
+import { isClassAdmin, type Access, type Profile, type Role } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { announcements, comments, countRecitations, users } from '../db/schema.js';
 import { generateTotpSecret } from '../domain/auth/totp.js';
@@ -22,13 +24,14 @@ import { raiseAlert } from './activity.js';
 import { AdminToolError, enableTotp } from './admin-tools.js';
 import { adminDeleteUser, adminUpdateUser } from './admin-users.js';
 import { addAudio, removeAudio } from './diary/audio.js';
-import { createAnnouncement } from './diary/announcements/announcements.js';
+import { createAnnouncement, saveAnnouncement } from './diary/announcements/announcements.js';
 import { createReply } from './diary/announcements/replies.js';
 import { saveMyComment } from './diary/comments.js';
 import { createDocument, saveDraft, submitDocument } from './diary/documents.js';
 import { readEntry } from './diary/entries.js';
 import { changeAccess } from './sharing.js';
 import { submitCount, updateCountSettings } from './count.js';
+import { unpinHomework } from './homework.js';
 import { createUser, type UserRow } from './users.js';
 
 export const SEED_PASSWORD = 'password123';
@@ -91,7 +94,13 @@ export const SEED_USERS: readonly SeedUser[] = [
     username: 'ta.helper',
     role: 'TA',
     profile: person('周', '靜宜'),
-    note: 'a TA (D41): reviews shared entries only; entries sent to leaders only never show',
+    note: 'a TA (D41): reviews shared entries only; own diary (one to leaders, one shared); comments; homework',
+  },
+  {
+    username: 'leader.english',
+    role: 'COURSE_LEADER',
+    profile: person('Brown', 'Alex'),
+    note: 'writes in English: a shared entry, comments, homework with no due date (translation)',
   },
   {
     username: 'student.full',
@@ -129,6 +138,12 @@ export const SEED_USERS: readonly SeedUser[] = [
     profile: person('李', '建國'),
     note: 'a former leader: a shared entry keeps its voice note',
     demotedAfterSeed: true,
+  },
+  {
+    username: 'student.vietnamese',
+    role: 'NORMAL_USER',
+    profile: person('Nguyễn', 'Thị Lan'),
+    note: 'writes in Vietnamese: shared, sent to leaders (English comment), draft; homework sent, not reviewed',
   },
   {
     username: 'student.locked',
@@ -288,7 +303,23 @@ export const SEED_ENTRIES: readonly SeedEntry[] = [
     commentsSeen: true,
   },
 
+  {
+    owner: 'student.full',
+    daysAgo: 35,
+    title: '上個月：開始寫日記',
+    submissions: [p('第一次寫修行日記，不知道要寫什麼，就先記下今天的功課。')],
+    comments: [{ leader: 'leader.voice', state: 'submitted', body: p('歡迎。每天記一點就好。') }],
+    commentsSeen: true,
+  },
+
   // Other students.
+  {
+    owner: 'student.shared',
+    daysAgo: 38,
+    title: '上個月的共修',
+    submissions: [p('上個月第一次在線上共修，網路斷了兩次，還是念完了。')],
+    access: 'course',
+  },
   {
     owner: 'student.shared',
     daysAgo: 0,
@@ -322,6 +353,69 @@ export const SEED_ENTRIES: readonly SeedEntry[] = [
     title: '共修後的反省',
     submissions: [p('共修時一直在意旁邊的人念得太大聲。回家後想想，其實是自己的心不夠靜。')],
     access: 'course',
+    // A TA and a leader writing in English comment on one shared entry.
+    comments: [
+      { leader: 'ta.helper', state: 'submitted', body: p('能回頭看自己的心，就是功課。') },
+      {
+        leader: 'leader.english',
+        state: 'submitted',
+        body: p('Noticing that is already practice. Thank you for sharing it.'),
+      },
+    ],
+  },
+  {
+    owner: 'student.vietnamese',
+    daysAgo: 1,
+    title: 'Niệm Phật buổi sáng',
+    submissions: [
+      p(
+        'Sáng nay con dậy sớm niệm Phật nửa giờ trước khi đi làm.',
+        'Tâm an hơn, cả ngày ít nóng giận.',
+      ),
+    ],
+    access: 'course',
+  },
+  {
+    owner: 'student.vietnamese',
+    daysAgo: 3,
+    title: 'Câu hỏi về ngồi thiền',
+    submissions: [
+      p('Khi ngồi thiền, chân con bị tê sau mười phút. Con nên đổi tư thế hay cố ngồi tiếp?'),
+    ],
+    comments: [
+      {
+        leader: 'leader.english',
+        state: 'submitted',
+        body: p(
+          'Change your posture gently; a calm mind matters more than sitting still through pain.',
+        ),
+      },
+    ],
+  },
+  {
+    owner: 'student.vietnamese',
+    daysAgo: 6,
+    title: 'Nháp',
+    submissions: [],
+    draft: p('Hôm nay đi chùa cùng mẹ…'),
+  },
+
+  // A TA's own diary (D41): leaders read what's sent to them; a TA's shared entry is the class's.
+  {
+    owner: 'ta.helper',
+    daysAgo: 2,
+    title: '助教的功課',
+    submissions: [p('這週準備讀書會，自己的功課反而少了。提醒自己先顧好早晚課。')],
+    comments: [
+      { leader: 'leader.voice', state: 'submitted', body: p('先照顧好自己，才能照顧大家。') },
+    ],
+  },
+  {
+    owner: 'ta.helper',
+    daysAgo: 5,
+    title: '帶讀書會的感想',
+    submissions: [p('第一次帶讀書會，大家問的問題比我想的深。')],
+    access: 'course',
   },
 
   // Leaders' own entries (D19), with voice notes (D35).
@@ -351,6 +445,18 @@ export const SEED_ENTRIES: readonly SeedEntry[] = [
     audio: { pending: 1 },
   },
   {
+    owner: 'leader.english',
+    daysAgo: 3,
+    title: 'Notes from Saturday’s session',
+    submissions: [
+      p(
+        'Thank you all for joining on Saturday.',
+        'Next week we will read slowly and stop after each verse for a minute of silence.',
+      ),
+    ],
+    access: 'course',
+  },
+  {
     owner: 'student.exleader',
     daysAgo: 6,
     title: '帶班的最後一週',
@@ -367,15 +473,35 @@ interface SeedAnnouncement {
   readonly body: string;
   readonly state: 'draft' | 'published';
   readonly pinned?: boolean;
-  /** A homework prompt (D41), due this many days after today (negative: already past). */
+  /** A homework prompt (D41). */
+  readonly homework?: boolean;
+  /** Its due date, this many days after today (negative: already past); none if left out. */
   readonly homeworkDueInDays?: number;
-  /** Homework responses: [author, text, what they did with it, the class admin who opened it]. */
-  readonly responses?: readonly (readonly [string, string, 'draft' | 'sent' | 'shared', string?])[];
+  readonly responses?: readonly SeedResponse[];
   /** [author, hours after publishing, text]. */
   readonly replies?: readonly (readonly [string, number, string])[];
+  /** Published, then changed by its author a few hours later, so it shows 已編輯. */
+  readonly editedBody?: string;
+  /** Students who hid the prompt from their unanswered homework. */
+  readonly hiddenBy?: readonly string[];
 }
 
-/** Class announcements (D32): one pinned, one plain, one draft; replies from students, a leader and a TA. */
+interface SeedResponse {
+  readonly author: string;
+  readonly text: string;
+  readonly done: 'draft' | 'sent' | 'shared';
+  /** The class admin who opened it, which reviews it (D41). */
+  readonly reviewer?: string;
+  /** A class admin's submitted comment on it. */
+  readonly comment?: readonly [string, string];
+  /** Published again with this text after the review, so it's "sent" again until someone reads it. */
+  readonly revised?: string;
+}
+
+/**
+ * Class announcements (D32) and homework (D41): pinned, plain, edited, a draft, a former leader's; homework due
+ * soon, overdue, with no due date and in draft. Replies in all three languages from students, leaders and a TA.
+ */
 export const SEED_ANNOUNCEMENTS: readonly SeedAnnouncement[] = [
   {
     leader: 'leader.voice',
@@ -388,13 +514,24 @@ export const SEED_ANNOUNCEMENTS: readonly SeedAnnouncement[] = [
       ['student.full', 2, '收到，謝謝老師。'],
       ['student.shared', 5, '請問錯過了可以補看嗎？'],
       ['leader.reviewer', 6, '可以，錄影會放在公告裡。'],
+      ['student.vietnamese', 7, 'Con cảm ơn thầy, con sẽ tham gia đầy đủ.'],
+      ['leader.english', 8, 'Welcome, everyone. I will post the recordings here too.'],
     ],
+  },
+  {
+    // A former leader's (deleted after the seed): it stays, under a former leader's name.
+    leader: 'leader.departed',
+    daysAgo: 11,
+    title: '感恩與告別',
+    body: p('這是我帶的最後一期，謝謝大家。之後由其他導師繼續。'),
+    state: 'published',
   },
   {
     leader: 'leader.reviewer',
     daysAgo: 2,
     title: '週六讀書會',
-    body: p('這週讀《普門品》，請先讀一遍，記下一個問題。'),
+    body: p('這週讀《普門品》，請先讀一遍。'),
+    editedBody: p('這週讀《普門品》，請先讀一遍，記下一個問題。'),
     state: 'published',
     replies: [
       ['student.commented', 3, '好的，會準備。'],
@@ -402,20 +539,94 @@ export const SEED_ANNOUNCEMENTS: readonly SeedAnnouncement[] = [
     ],
   },
   {
-    // A TA's prompt (D41). student.daily and student.new haven't answered it, so it's in their notes.
+    // A TA's prompt (D41), due soon: student.daily and student.new haven't answered it yet.
     leader: 'ta.helper',
     daysAgo: 1,
     title: '本週作業：念佛的體會',
+    homework: true,
     body: p('請寫下這週念佛時的一個體會，三五句即可。', '有問題可以在下面留言。'),
     state: 'published',
     pinned: true,
     homeworkDueInDays: 5,
     responses: [
-      ['student.full', '念佛時心比較靜，雜念來了也能回來。', 'sent', 'leader.voice'],
-      ['student.shared', '早上念佛十分鐘，一天都比較安定。', 'shared'],
-      ['student.commented', '還在想怎麼寫……', 'draft'],
+      {
+        author: 'student.full',
+        text: '念佛時心比較靜，雜念來了也能回來。',
+        done: 'sent',
+        reviewer: 'leader.voice',
+        comment: ['leader.voice', '寫得很真切，繼續保持。'],
+      },
+      { author: 'student.shared', text: '早上念佛十分鐘，一天都比較安定。', done: 'shared' },
+      { author: 'student.commented', text: '還在想怎麼寫……', done: 'draft' },
+      {
+        author: 'student.vietnamese',
+        text: 'Khi niệm Phật, con thấy hơi thở chậm lại và tâm nhẹ nhàng hơn.',
+        done: 'sent',
+      },
     ],
-    replies: [['student.new', 2, '請問要寫多長？']],
+    replies: [
+      ['student.new', 2, '請問要寫多長？'],
+      ['ta.helper', 3, '三五句就好，不用長。'],
+    ],
+  },
+  {
+    // Overdue: past its due date it leaves the pinned section; student.daily still hasn't answered, student.new
+    // hid it, and student.full changed their response after it was reviewed.
+    leader: 'leader.voice',
+    daysAgo: 10,
+    title: '上週作業：一句提醒自己的話',
+    homework: true,
+    body: p('寫一句這週想提醒自己的話，並說說為什麼。'),
+    state: 'published',
+    pinned: true,
+    homeworkDueInDays: -3,
+    hiddenBy: ['student.new'],
+    responses: [
+      {
+        author: 'student.full',
+        text: '「慢一點。」因為我做事總是太急。',
+        done: 'sent',
+        reviewer: 'ta.helper',
+        revised: '「慢一點。」因為我做事總是太急，念佛也是。',
+      },
+      {
+        author: 'student.shared',
+        text: '「先聽完再說。」',
+        done: 'shared',
+        reviewer: 'leader.voice',
+      },
+    ],
+  },
+  {
+    // No due date and not pinned, in English; a TA answered it too (TAs may, D41).
+    leader: 'leader.english',
+    daysAgo: 4,
+    title: 'Reflection: what helps you return to practice?',
+    homework: true,
+    body: p('When you have missed a few days, what helps you start again? A few lines are enough.'),
+    state: 'published',
+    responses: [
+      {
+        author: 'ta.helper',
+        text: '我會先只做五分鐘，不給自己壓力。',
+        done: 'shared',
+        reviewer: 'leader.english',
+      },
+      { author: 'student.vietnamese', text: 'Con sẽ viết sau…', done: 'draft' },
+    ],
+    replies: [
+      ['student.vietnamese', 1, 'Thầy ơi, con có thể viết bằng tiếng Việt không ạ?'],
+      ['leader.english', 2, 'Of course. Write in whichever language is easiest for you.'],
+    ],
+  },
+  {
+    leader: 'ta.helper',
+    daysAgo: 0,
+    title: '下週作業（草稿）',
+    homework: true,
+    body: p('還在想題目。'),
+    state: 'draft',
+    homeworkDueInDays: 12,
   },
   {
     leader: 'leader.voice',
@@ -434,6 +645,7 @@ export const SEED_COUNTS: readonly [string, readonly number[], boolean][] = [
   ['student.daily', [1080, 1080, 1080, 1080, 1080, 1080, 1080], false],
   ['student.new', [0, 0, 0, 0, 0, 21, 0], false],
   ['leader.voice', [108, 108, 108, 108, 108, 108, 108], true],
+  ['student.vietnamese', [0, 21, 21, 0, 21, 21, 21], false],
 ];
 
 /** Open Attention flags: at least one per e2e project, since each handles one (web/e2e/admin.spec.ts). */
@@ -585,7 +797,7 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
     }
     for (const comment of entry.comments ?? []) {
       const leader = userNamed(comment.leader);
-      if (leader.role !== 'COURSE_LEADER') throw new Error(`seed: ${comment.leader} is no leader`);
+      if (!isClassAdmin(leader.role)) throw new Error(`seed: ${comment.leader} is no class admin`);
       await saveMyComment(dayCtx, leader, document.id, {
         body: comment.body,
         state: comment.state,
@@ -601,54 +813,69 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
 
   for (const spec of SEED_ANNOUNCEMENTS) {
     const at = now - spec.daysAgo * 86_400_000;
-    const { announcement } = await createAnnouncement(
-      { ...ctx, clock: () => new Date(at) },
-      userNamed(spec.leader),
-      {
-        title: spec.title,
-        body: spec.body,
-        state: spec.state,
-        pinned: spec.pinned ?? false,
-        kind: spec.homeworkDueInDays === undefined ? 'notice' : 'homework',
-        dueOn:
-          spec.homeworkDueInDays === undefined
-            ? null
-            : beijingDate(new Date(now + spec.homeworkDueInDays * 86_400_000)),
-      },
-    );
-    for (const [username, text, done, reviewer] of spec.responses ?? []) {
-      const owner = userNamed(username);
-      const answerCtx = { ...ctx, clock: () => new Date(at + 3_600_000) };
-      const body = p(text);
-      const { document } = await createDocument(answerCtx, owner.id, {
+    const atHours = (hours: number): AppContext => ({
+      ...ctx,
+      clock: () => new Date(at + hours * 3_600_000),
+    });
+    const author = userNamed(spec.leader);
+    const content = {
+      title: spec.title,
+      state: spec.state,
+      pinned: spec.pinned ?? false,
+      kind: spec.homework ? ('homework' as const) : ('notice' as const),
+      dueOn:
+        spec.homeworkDueInDays === undefined
+          ? null
+          : beijingDate(new Date(now + spec.homeworkDueInDays * 86_400_000)),
+    };
+    const { announcement } = await createAnnouncement(atHours(0), author, {
+      ...content,
+      body: spec.body,
+    });
+    if (spec.editedBody) {
+      await saveAnnouncement(atHours(1), author, announcement.id, {
+        ...content,
+        body: spec.editedBody,
+      });
+    }
+    for (const response of spec.responses ?? []) {
+      const owner = userNamed(response.author);
+      const body = p(response.text);
+      const { document } = await createDocument(atHours(1), owner.id, {
         title: spec.title,
         body,
         homeworkId: announcement.id,
       });
-      if (done === 'draft') continue;
-      await submitDocument(answerCtx, owner.id, document.id, { title: spec.title, body });
-      if (done === 'shared') {
-        await changeAccess(answerCtx, owner, document.id, { kind: 'share', scope: 'course' });
+      if (response.done === 'draft') continue;
+      await submitDocument(atHours(1), owner.id, document.id, { title: spec.title, body });
+      if (response.done === 'shared') {
+        await changeAccess(atHours(1), owner, document.id, { kind: 'share', scope: 'course' });
       }
       // Opening it is what reviews it (D41).
-      if (reviewer) {
-        const admin = userNamed(reviewer);
-        await readEntry(
-          { ...ctx, clock: () => new Date(at + 2 * 3_600_000) },
-          { ...admin, username: admin.username },
-          document.id,
-        );
+      if (response.reviewer) {
+        const admin = userNamed(response.reviewer);
+        await readEntry(atHours(2), { ...admin, username: admin.username }, document.id);
+      }
+      if (response.comment) {
+        const [commenter, text] = response.comment;
+        await saveMyComment(atHours(3), userNamed(commenter), document.id, {
+          body: p(text),
+          state: 'submitted',
+        });
+      }
+      if (response.revised) {
+        const revised = p(response.revised);
+        await submitDocument(atHours(4), owner.id, document.id, {
+          title: spec.title,
+          body: revised,
+        });
       }
     }
+    for (const username of spec.hiddenBy ?? []) {
+      await unpinHomework(atHours(5), userNamed(username).id, announcement.id);
+    }
     for (const [username, hours, text] of spec.replies ?? []) {
-      const author = created.get(username);
-      if (!author) throw new Error(`seed reply from unknown user ${username}`);
-      await createReply(
-        { ...ctx, clock: () => new Date(at + hours * 3_600_000) },
-        author,
-        announcement.id,
-        text,
-      );
+      await createReply(atHours(hours), userNamed(username), announcement.id, text);
     }
   }
 

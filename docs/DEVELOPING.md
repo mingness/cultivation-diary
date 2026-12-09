@@ -76,17 +76,23 @@ show (the seed command prints the same list; `server/src/services/seed.ts` has t
 | `admin.backup` | SYS_ADMIN | The e2e tests' shared admin session; sees the other admin's alerts |
 | `leader.voice` | COURSE_LEADER | Own entries with voice notes: shared, pending add/remove, a draft with a note; comments |
 | `leader.reviewer` | COURSE_LEADER | No diary of their own (empty state); comments and unshares |
-| `ta.helper` | TA | Reviews shared entries only (D41): entries sent to leaders only never appear in 批閱 |
-| `student.full` | NORMAL_USER | Every entry state: draft, shared, unshared by a leader, 4 updates (history keeps the newest 3), 2 photos, a long entry (length counter), a draft too long to submit, new, seen and draft comments, a former leader's comment |
-| `student.shared` | NORMAL_USER | Shares entries with the class |
+| `ta.helper` | TA | Reviews shared entries only (D41): entries sent to leaders only never appear in 批閱. Keeps a diary (one entry sent to leaders, one shared), comments, set the homework due soon, answered one, has a homework draft |
+| `leader.english` | COURSE_LEADER | Writes in English (translation): a shared entry, comments, a homework prompt with no due date and not pinned |
+| `student.full` | NORMAL_USER | Every entry state: draft, shared, unshared by a leader, 4 updates (history keeps the newest 3), 2 photos, a long entry (length counter), a draft too long to submit, new, seen and draft comments, a former leader's comment, an entry last month. Homework: reviewed with a comment; another changed after review (sent again) |
+| `student.shared` | NORMAL_USER | Shares entries with the class (one last month) and both homework responses |
 | `student.commented` | NORMAL_USER | A private entry with a submitted and a draft comment |
-| `student.daily` | NORMAL_USER | Reports 1080 every day; one shared entry |
-| `student.new` | NORMAL_USER | No entries yet (empty diary); one count |
+| `student.daily` | NORMAL_USER | Reports 1080 every day; one shared entry with a TA's and an English comment; hasn't answered either homework (one overdue) |
+| `student.new` | NORMAL_USER | No entries yet (empty diary); one count; hid the overdue homework |
 | `student.exleader` | NORMAL_USER | A former leader: their shared entry keeps its voice note (D35) |
+| `student.vietnamese` | NORMAL_USER | Writes in Vietnamese: a shared entry, one sent to leaders with an English comment, a draft; a homework response sent but not yet reviewed, another in draft; replies |
 | `student.locked` | NORMAL_USER | Waiting for a password reset: can't sign in until an admin sets one |
 
-`leader.departed` is created, comments, and is deleted again, so `student.full`'s 放生 shows a comment from a
-former leader. Voice notes are a 6-second tone, as MP3 like the app's recordings, from `server/seed-assets/`.
+`leader.departed` is created, comments and posts an announcement, and is deleted again, so `student.full`'s 放生
+shows a comment from a former leader and 感恩與告別 a former leader's announcement.
+
+Class has announcements in every state: pinned, plain, edited (週六讀書會), a draft and a former leader's;
+homework due soon (pinned), overdue (back in the feed), with no due date, and a draft; replies in all three
+languages. Voice notes are a 6-second tone, as MP3 like the app's recordings, from `server/seed-assets/`.
 
 To start from an empty database instead: `docker compose down -v` (deletes the database volume), then
 `docker compose up -d --wait --build`. With no users at all, create the first admin as in production (see
