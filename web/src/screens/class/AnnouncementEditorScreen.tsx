@@ -288,7 +288,6 @@ function Editor({
 
   const photo = usePhotoInsert(editor, setMessage);
   const tone = counterTone(chars);
-  const imagesFull = (view?.images ?? 0) >= ENTRY_LIMITS.images;
   const blockedId = 'publish-blocked';
 
   return (
@@ -340,13 +339,12 @@ function Editor({
         <Toolbar
           editor={editor}
           state={view}
-          imagesFull={imagesFull}
+          images={view.images}
           photoBusy={photo.busy}
           onPhoto={photo.choose}
         />
       )}
       {photo.input}
-      {imagesFull && <p className={styles.help}>{t('editor.imageLimit')}</p>}
 
       <EditorContent editor={editor} className={`${contentStyles.content} ${styles.editor}`} />
 

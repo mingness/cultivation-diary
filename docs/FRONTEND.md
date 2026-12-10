@@ -135,13 +135,15 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
   entries can't be backdated), then a toolbar that wraps on phones (font, paragraph style, size, B, U, 圖片).
 - **Body** in the serif face.
 - **Image insert:** the picker accepts the photo library and camera. After downscaling (ARCHITECTURE §8.3) an
-  info notice reports original → new size and that location data was removed. After the second photo the 圖片
-  button is disabled, with the note "每篇最多 2 張相片".
+  info notice reports original → new size and that location data was removed. Once the first photo is in, "1/2" sits beside
+  the button (read out as "1 of 2 photos"); at 2/2 the 圖片 button is disabled and the count is the only
+  explanation.
 - **Length:** from 4,000 characters a quiet counter appears ("4,200 / 5,000"), turning amber, never red, near the
   limit, with the kindly framed line from spec §5.5. Over 5,000, saving still works; sending and 發佈修改 are
   disabled with the reason.
-- **Limits reached:** a notice names the limit and when it resets (midnight Beijing time); the text stays in the
-  editor.
+- **Limits reached:** a notice names the limit and when it resets ("at 4 am", the user's own day, D45); the text
+  stays in the editor. New entries have no notice: once the day's entry exists, + New (or a class's + Write) reads Today's entry, and a class that has the
+  day's entry is greyed out in the who-can-read choice (D43).
 - **誰可以閱讀 (D37, replaces the share checkbox and the 提交 button):** three radio choices, side by side
   while they fit: 只有我 / 導師 (其他導師 on a leader's own entry) / 導師和同班學員, with a muted line saying
   what the choice means. A choice takes effect at once: 導師 from 只有我 asks "交給導師閱讀？" and sends the
@@ -177,6 +179,11 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
   downloads only when play is first tapped. Readers hear the submitted notes only.
 - **Comments:** the `Comment:` label, then one card per submitted comment (leader name, date, text, its own
   translate buttons), its edge and name in that leader's colour (D36; plain blue for a former leader).
+- **Everyone comments (D44, to design):** a reader sees a small Write a comment under the others' cards (one
+  each; it becomes Edit once written). The author always sees Add a comment, and each of their comments
+  has its own Edit. Comment cards have no reply button. A class admin
+  sees Unpublish on each comment (confirm dialog); the writer then finds it back in their editor, marked
+  "Unpublished by a class admin". Members' cards are plain blue; leaders keep their colours.
 - **Who wrote it (D36):** a leader's entry shows 「name導師」 with a dot, and its body's left edge, in the
   leader's colour. The reader's own entry met outside 我的日記 is tinted (`--primary-soft`) with a 我的 chip.
 - **Owner actions:** 編輯 (opens 4.3), and 誰可以閱讀 (as in 4.3; from here, sending sends what was last
@@ -322,7 +329,7 @@ have shared, in one month feed.
 
 - **Filters:** a type filter 全部 · 公告 · 開放日記 (a `SegmentedControl`) beside the existing day and author
   filters, all kept in the address. The calendar shows under every type (revised 2026-11-14): a dot in the 公告
-  chip's colour on days with announcements (by Beijing publish day), the blue dot on days with shared entries,
+  chip's colour on days with announcements (by publish day in the reader's own time zone, D45), the blue dot on days with shared entries,
   side by side, and under 全部 a legend naming them. The day narrows announcements and shared entries alike;
   the author narrows shared entries only. Pinned announcements stay above the feed whatever the day, so they
   get no dot.

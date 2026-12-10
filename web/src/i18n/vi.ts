@@ -213,7 +213,7 @@ export const vi: Messages = {
   'editor.bold': 'Đậm',
   'editor.underline': 'Gạch dưới',
   'editor.image': 'Ảnh',
-  'editor.imageLimit': 'Mỗi bài tối đa 2 ảnh',
+  'editor.imageCount': '{n}/{max} ảnh', // for the reviewer
   'editor.imageWorking': 'Đang chuẩn bị ảnh…',
   'editor.imageShrunk': 'Đã thu nhỏ ảnh: {from} → {to}. Đã xóa vị trí và các dữ liệu khác của ảnh.',
   'editor.imageStripped': 'Đã xóa vị trí và các dữ liệu khác khỏi ảnh.',
