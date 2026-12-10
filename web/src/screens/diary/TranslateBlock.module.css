@@ -13,6 +13,11 @@
   gap: var(--space-1);
 }
 
+/* The owner's Edit at the start of the row, translate still at the right. */
+.split {
+  justify-content: space-between;
+}
+
 .result {
   white-space: pre-wrap;
   padding: var(--space-3) var(--space-4);

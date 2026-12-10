@@ -159,7 +159,7 @@ export function announcementButtons(input: AnnouncementButtonInput): Announcemen
   };
 }
 
-/** The reply box's counter: from 800 characters, amber over 1,000 (FRONTEND.md §4.9). */
+/** The reply box's counter: from 112 characters, amber over 140 (FRONTEND.md §4.9). */
 export function replyCounter(chars: number): 'hidden' | 'quiet' | 'over' {
   if (chars > ANNOUNCEMENT_LIMITS.replyChars) return 'over';
   if (chars >= ANNOUNCEMENT_LIMITS.replyCounterFrom) return 'quiet';

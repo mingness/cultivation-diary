@@ -27,6 +27,14 @@
   min-height: 12rem;
 }
 
+.placeholderSmall {
+  min-height: 4rem;
+}
+
+.placeholderName {
+  font-size: 1rem;
+}
+
 .placeholderTitle {
   font-family: var(--font-serif);
   font-size: var(--text-title);

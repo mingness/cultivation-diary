@@ -54,6 +54,7 @@ interface SeedUser {
 const person = (name: string, more: Partial<Profile> = {}): Profile => ({
   name,
   phone: '',
+  contact: 'email',
   photo: null,
   ...more,
 });
@@ -105,7 +106,7 @@ export const SEED_USERS: readonly SeedUser[] = [
   {
     username: 'student.full',
     role: 'NORMAL_USER',
-    profile: person('Michael Chen', { phone: '+852 5555 0101' }),
+    profile: person('Michael Chen', { phone: '+852 5555 0101', contact: 'phone' }),
     note: 'every entry state: draft, shared, unshared, history, photos, long, comments',
   },
   {

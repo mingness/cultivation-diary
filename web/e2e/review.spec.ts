@@ -6,8 +6,8 @@
  * on each other or on the other project sharing the same leader.
  */
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
-import { clearToday, expect, test, thisMonth } from './fixtures.js';
+import type { Locator, Page } from '@playwright/test';
+import { clearToday, expect, test, thisMonth, type Fixtures } from './fixtures.js';
 
 interface Created {
   id: string;
@@ -55,10 +55,11 @@ async function ownerView(page: Page, id: string) {
 }
 
 /** Opens the filters, which fold under a summary line on phones. */
-async function openFilters(page: Page) {
+async function openFilters(page: Page, t: Fixtures['t']) {
   // The screen loads lazily: wait for its filters, folded (phones) or beside the feed.
   await expect(page.locator('details, aside').first()).toBeVisible();
-  const fold = page.locator('details');
+  // The filters' fold, not an entry's folded comments.
+  const fold = page.locator('details').filter({ hasText: t('open.filters') });
   if ((await fold.count()) > 0 && !(await fold.evaluate((d) => (d as HTMLDetailsElement).open))) {
     await fold.locator('summary').click();
   }
@@ -73,6 +74,14 @@ async function inFeed(page: Page, title: string) {
     await expect(item.getByRole('article')).toBeVisible({ timeout: 2_000 });
   }).toPass();
   return item;
+}
+
+/** Unfolds an entry's comments (they start folded unless one is new to the reader). */
+async function openComments(item: Locator) {
+  const fold = item.locator('details');
+  if (!(await fold.evaluate((d) => (d as HTMLDetailsElement).open))) {
+    await fold.locator('summary').click();
+  }
 }
 
 /** A COURSE_LEADER's To leaders month (D42): entries sent to leaders and nobody else. */
@@ -106,6 +115,8 @@ test('an entry sent to leaders is under To leaders; a draft comment stays hidden
   // can read it is chosen) it can't go back to only me (D37).
   await userPage.goto('/diary');
   const own = await inFeed(userPage, entry.title);
+  // Already seen through the API above, so not new: folded until opened.
+  await openComments(own);
   await expect(own.getByText('Keep going.')).toBeVisible();
   await expect(own.getByRole('group', { name: t('audience.label') })).toHaveCount(0);
   await userPage.goto(`/diary/${entry.id}/edit`);
@@ -148,7 +159,7 @@ test('a shared entry is in Class with its chip and a small Stop sharing, never u
   await expect(page.getByRole('listitem').filter({ hasText: entry.title })).toHaveCount(0);
   await page.goto(`/class?type=diaries&month=${thisMonth()}`);
   const item = await inFeed(page, entry.title);
-  await expect(item.getByText(t('chip.class'), { exact: true })).toBeVisible();
+  await expect(item.getByText(t('chip.visibleClass'), { exact: true })).toBeVisible();
   await item.getByRole('button', { name: t('unshare.button') }).click();
   const dialog = page.getByRole('dialog', { name: t('unshare.title') });
   await dialog.getByRole('button', { name: t('unshare.button') }).click();
@@ -176,7 +187,7 @@ test('changing the filter with an unsaved comment asks first', async ({
   await item.getByRole('textbox', { name: t('comment.body') }).click();
   await page.keyboard.type('Half a thought');
 
-  await openFilters(page);
+  await openFilters(page, t);
   await page.getByRole('button', { name: new RegExp(t('review.unread'), 'i') }).click();
   const dialog = page.getByRole('dialog', { name: t('leave.title') });
   await dialog.getByRole('button', { name: t('leave.stay') }).click();
@@ -220,6 +231,7 @@ test('everyone comments on a shared entry: a classmate once, the author their ow
   // A leader unpublishes the classmate's comment; it goes back to them as a draft, marked.
   await page.goto(shared);
   const reviewed = await inFeed(page, entry.title);
+  await openComments(reviewed);
   await reviewed
     .getByRole('listitem')
     .filter({ hasText: 'That sounds hard.' })
@@ -251,7 +263,7 @@ test(
       .getByRole('button', { name: t('comment.write') })
       .first()
       .click();
-    await openFilters(page);
+    await openFilters(page, t);
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       const results = await new AxeBuilder({ page }).analyze();

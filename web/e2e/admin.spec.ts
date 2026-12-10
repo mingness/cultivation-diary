@@ -47,6 +47,8 @@ test(
   'the admin screens pass axe in both themes and fit at the largest text size',
   { tag: '@every' },
   async ({ adminPage: page }) => {
+    // Five screens, each checked in two themes, and the seeded history makes Activity and Entries long.
+    test.slow();
     for (const path of [
       '/admin/attention',
       '/admin/users',

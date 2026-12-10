@@ -94,7 +94,7 @@ test('write and save, send to the leaders, then publish changes with the earlier
   await page.getByRole('button', { name: t('common.back') }).click();
   const item = page.getByRole('listitem').filter({ hasText: title });
   await item.scrollIntoViewIfNeeded();
-  await expect(item).toContainText(t('chip.leaders'));
+  await expect(item).toContainText(t('chip.visibleLeaders'));
   // One Diary entry a day (D43): the write button now opens this one.
   await page.getByRole('link', { name: t('diary.today') }).click();
   await expect(page).toHaveURL(SAVED);
@@ -214,7 +214,7 @@ test('leaving with unsaved changes asks first, and keeping on writing loses noth
   await page.getByRole('button', { name: t('common.back') }).click();
   await dialog.getByRole('button', { name: t('leave.save') }).click();
   await expect(page.getByRole('heading', { name: t('diary.title') })).toBeVisible();
-  await expect(page.getByText(t('chip.me')).first()).toBeVisible();
+  await expect(page.getByText(t('chip.visibleMe')).first()).toBeVisible();
 });
 
 test('over 5,000 characters sending waits, but saving still works', async ({

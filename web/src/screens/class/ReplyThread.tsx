@@ -1,8 +1,9 @@
 /**
  * The replies under an announcement (FRONTEND.md §4.9): one thread the whole class sees, oldest first, then
- * a plain text box. Under homework they are questions about it. Folded to one line unless something in it is
- * new, so a long thread doesn't bury the prompt; small text, with class admins' answers marked as theirs.
- * Authors edit or delete their own replies; leaders may delete any.
+ * a plain text box. Under homework they are questions about it. Folded to one line (with an arrow that says it
+ * opens) unless something in it is new, so a long thread doesn't bury the prompt. Short (140 characters) and
+ * lean: set in from the announcement, small text, no boxes, class admins' names marked as theirs. Authors edit
+ * or delete their own replies; leaders may delete any.
  */
 import { useId, useState } from 'react';
 import {
@@ -19,6 +20,7 @@ import { ApiError } from '../../api/client.js';
 import { useMe } from '../../api/session.js';
 import { Button } from '../../components/Button.js';
 import { Chip } from '../../components/Chip.js';
+import { Icon } from '../../components/Icon.js';
 import { PersonName } from '../../components/PersonName.js';
 import { ConfirmButton } from '../../components/ConfirmButton.js';
 import { Notice } from '../../components/Notice.js';
@@ -57,6 +59,9 @@ export function ReplyThread({
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary className={styles.threadSummary}>
+        <span className={styles.chevron}>
+          <Icon name="forward" size="1em" />
+        </span>
         <Heading className={styles.threadHeading}>{summary}</Heading>
       </summary>
       {count > 0 && (
@@ -89,9 +94,12 @@ function ReplyItem({ announcementId, reply }: { announcementId: string; reply: R
   const error = remove.error instanceof ApiError ? remove.error : null;
 
   return (
-    <li className={reply.authorAdmin ? `${styles.reply} ${styles.replyAdmin}` : styles.reply}>
+    <li className={styles.reply}>
       <div className={styles.replyMeta}>
-        <PersonName former={reply.authorFormer} className={styles.replyAuthor}>
+        <PersonName
+          former={reply.authorFormer}
+          className={reply.authorAdmin ? styles.replyAuthorAdmin : styles.replyAuthor}
+        >
           {reply.authorAdmin
             ? t(reply.authorAdmin === 'ta' ? 'entry.ta' : 'entry.leader', {
                 name: reply.authorName,
@@ -216,7 +224,7 @@ function ReplyForm({
         id={id}
         className={styles.textarea}
         value={text}
-        rows={3}
+        rows={2}
         aria-describedby={counter === 'hidden' ? undefined : `${id}-count`}
         onChange={(event) => setText(event.target.value)}
       />

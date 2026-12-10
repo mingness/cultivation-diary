@@ -53,10 +53,13 @@ export function EntryFeed({
 export function WhenNear({
   title,
   level,
+  compact = false,
   children,
 }: {
   title: string;
   level: 2 | 3;
+  /** A one-line stand-in, for a compact list (homework responses). */
+  compact?: boolean;
   children: ReactNode;
 }) {
   const Heading = `h${level}` as const;
@@ -75,8 +78,17 @@ export function WhenNear({
     return () => observer.disconnect();
   }, [near]);
   return (
-    <div ref={ref} className={near ? undefined : styles.placeholder}>
-      {near ? children : <Heading className={styles.placeholderTitle}>{title}</Heading>}
+    <div
+      ref={ref}
+      className={near ? undefined : compact ? styles.placeholderSmall : styles.placeholder}
+    >
+      {near ? (
+        children
+      ) : (
+        <Heading className={compact ? styles.placeholderName : styles.placeholderTitle}>
+          {title}
+        </Heading>
+      )}
     </div>
   );
 }

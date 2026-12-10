@@ -30,16 +30,26 @@ export function AnnouncementCard({
   id,
   unread,
   level,
+  onPromptPage = false,
 }: {
   id: string;
   /** From the list, fetched before this read: new to the reader until the list is next loaded. */
   unread: boolean;
   level: 2 | 3;
+  /** On the homework's own page, which shows my response and the others' below it instead of links. */
+  onPromptPage?: boolean;
 }) {
   const query = useAnnouncement(id);
   if (query.isPending) return <LoadingState />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
-  return <AnnouncementArticle announcement={query.data} unread={unread} level={level} />;
+  return (
+    <AnnouncementArticle
+      announcement={query.data}
+      unread={unread}
+      level={level}
+      onPromptPage={onPromptPage}
+    />
+  );
 }
 
 /** The announcement editor's address (`new` for a new one). */
@@ -51,10 +61,12 @@ function AnnouncementArticle({
   announcement: a,
   unread,
   level,
+  onPromptPage,
 }: {
   announcement: AnnouncementView;
   unread: boolean;
   level: 2 | 3;
+  onPromptPage: boolean;
 }) {
   const { t, tError, lang } = useI18n();
   const me = useMe();
@@ -127,20 +139,22 @@ function AnnouncementArticle({
           <TranslateBlock source={{ announcementId: a.id }} />
         </>
       )}
-      {a.kind === 'homework' && <HomeworkActions announcement={a} />}
+      {a.kind === 'homework' && !onPromptPage && <HomeworkActions announcement={a} />}
       <ReplyThread announcement={a} level={level === 2 ? 3 : 4} />
     </article>
   );
 }
 
-const MINE = {
-  draft: 'homework.mineDraft',
-  sent: 'homework.mineSent',
+/** Who can read my response, said with it: a private answer is an answer, not a draft. */
+export const MINE = {
+  me: 'homework.mine.me',
+  admins: 'homework.mine.admins',
+  class: 'homework.mine.class',
 } as const;
 
 /**
- * A homework prompt's actions (D41): the reader's own response (never anyone else's) with Respond, Continue
- * or a link to it, and the responses the class shared. The prompt's author doesn't answer their own.
+ * A homework prompt's actions (D41): the reader's own response (never anyone else's) with Respond or Edit,
+ * and the responses the class shared. The prompt's author doesn't answer their own.
  */
 function HomeworkActions({ announcement: a }: { announcement: AnnouncementView }) {
   const { t } = useI18n();
@@ -155,12 +169,13 @@ function HomeworkActions({ announcement: a }: { announcement: AnnouncementView }
           </Link>
         ) : (
           <p className={styles.homeworkStatus}>
-            <span>{t(MINE[mine.state])}</span>
+            <span>{t(MINE[mine.audience])}</span>
             <Link
               to={classWritePath(mine.documentId)}
               className={buttonClass('quiet', { small: true })}
             >
-              {t(mine.state === 'draft' ? 'homework.continue' : 'homework.openMine')}
+              <Icon name="pen" />
+              {t('entry.edit')}
             </Link>
           </p>
         ))}

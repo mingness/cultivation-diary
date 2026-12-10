@@ -10,12 +10,26 @@
   gap: var(--space-4);
 }
 
-.titleRow {
+/* Title, date and chips on one line, wrapping on a narrow screen. */
+.header {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  color: var(--muted);
+}
+
+.header > :first-child {
+  color: var(--text);
+}
+
+.date {
+  white-space: nowrap;
+}
+
+/* In an entry's header the date sits at the right, wherever the line wraps. */
+.dateEnd {
+  margin-inline-start: auto;
 }
 
 .title {
@@ -86,4 +100,27 @@
 .homework {
   overflow-wrap: anywhere;
   font-weight: 600;
+}
+
+/* A response on its homework's page (underPrompt): tight, with the writing straight on the card. */
+.compact {
+  gap: var(--space-2);
+}
+
+.authorHeading {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.bodyPlain {
+  overflow-wrap: anywhere;
+}
+
+/* The author line above an entry: avatar and name, centred on each other. */
+.byline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

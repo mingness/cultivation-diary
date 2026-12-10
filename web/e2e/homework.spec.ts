@@ -29,7 +29,7 @@ async function setHomework(taPage: Page, title: string): Promise<string> {
   return (await res.json()).id as string;
 }
 
-test('a student finds homework in To do, hides it, then answers it from Class for the class admins', async ({
+test('a student finds homework in To do, hides it, answers it privately, then for the class admins', async ({
   userPage: page,
   taPage,
   t,
@@ -63,21 +63,30 @@ test('a student finds homework in To do, hides it, then answers it from Class fo
   await expect(page).toHaveURL(new RegExp(`/class/write/new\\?homework=${id}$`));
   await expect(page.locator('summary').filter({ hasText: title })).toBeVisible();
   await expect(page.getByText('寫下一個體會。')).toBeVisible();
-  await expect(page.getByLabel(t('editor.title'))).toHaveValue(title);
+  // A response has no title of its own: it carries the prompt's.
+  await expect(page.getByLabel(t('editor.title'))).toHaveCount(0);
 
+  // Saved for me alone, it is an answer, not a draft: Save goes back to the prompt with my response first.
   await editorBody(page).click();
   await page.keyboard.type('Ten quiet minutes each morning.');
+  await page.getByRole('button', { name: t('editor.save'), exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/class/homework/${id}$`));
+  await expect(page.getByText(t('homework.savedMe'))).toBeVisible();
+  const mine = page.getByRole('region', { name: t('homework.mineTitle') });
+  await expect(mine.getByText('Ten quiet minutes each morning.')).toBeVisible();
+  await expect(mine.getByText(t('audience.me'), { exact: true })).toBeVisible();
+
+  // Then sent to the class admins from the editor; the prompt says who can read it, not "sent".
+  await mine.getByRole('link', { name: t('entry.edit') }).click();
   await page.getByRole('radio', { name: t('audience.homeworkAdmins'), exact: true }).click();
   await page
     .getByRole('dialog', { name: t('audience.sendTitleHomework') })
     .getByRole('button', { name: t('audience.send') })
     .click();
   await expect(page.getByText(t('editor.submittedHomework'))).toBeVisible();
-  const responseId = /\/class\/write\/([0-9a-f-]{36})/.exec(page.url())?.[1];
-  expect(responseId).toBeTruthy();
-
-  await page.goto(`/class/homework/${id}`);
-  await expect(page.getByText(t('homework.mineSent'))).toBeVisible();
+  await page.getByRole('button', { name: t('common.back') }).click();
+  await expect(page).toHaveURL(new RegExp(`/class/homework/${id}$`));
+  await expect(mine.getByText(t('audience.homeworkAdmins'), { exact: true })).toBeVisible();
 
   // The TA sees who has sent one, and reads it although it isn't shared: that reviews it.
   await taPage.goto(`/class/homework/${id}`);
@@ -88,9 +97,10 @@ test('a student finds homework in To do, hides it, then answers it from Class fo
   await responses.getByRole('listitem').first().scrollIntoViewIfNeeded();
   await expect(responses.getByText('Ten quiet minutes each morning.')).toBeVisible();
 
-  // Being read isn't shown to the student (D48): still just sent.
+  // Being read isn't shown to the student (D48): just who can read it.
   await page.reload();
-  await expect(page.getByText(t('homework.mineSent'))).toBeVisible();
+  await expect(mine.getByText(t('audience.homeworkAdmins'), { exact: true })).toBeVisible();
+  await expect(page.getByText(t('homework.reviewed'))).toHaveCount(0);
 
   // The Diary shows the response only under All my writing.
   await page.goto('/diary');

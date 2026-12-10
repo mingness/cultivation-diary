@@ -17,9 +17,14 @@ export type AnnouncementKind = z.infer<typeof AnnouncementKind>;
  * The caller's own response to a homework prompt (D41): `draft` until sent, then `sent`. Whether a class admin
  * has read it isn't shown to its author, and responses take no comments (D48). Nobody sees anyone else's.
  */
+/**
+ * The caller's own response to a homework prompt, and who can read it (D37): `me` (never sent, or taken back),
+ * `admins` (the leaders and TAs) or `class` (shared with the class too). Saved but unsent is a private answer,
+ * not a draft: nothing more is asked of it.
+ */
 export const MyHomeworkResponse = z.object({
   documentId: z.uuid(),
-  state: z.enum(['draft', 'sent']),
+  audience: z.enum(['me', 'admins', 'class']),
 });
 export type MyHomeworkResponse = z.infer<typeof MyHomeworkResponse>;
 

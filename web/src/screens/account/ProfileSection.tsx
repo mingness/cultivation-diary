@@ -1,6 +1,6 @@
 /**
- * The profile (spec §4.4): photo (300 × 300, made in the browser; initials without one), one Name, and one way
- * to reach the person, email or phone (2026-12-10).
+ * The profile (spec §4.4, D49): photo (300 × 300, made in the browser; initials without one), a Name and a way to
+ * reach the person, email or phone; both required.
  */
 import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
@@ -15,7 +15,7 @@ import { Notice } from '../../components/Notice.js';
 import { useToast } from '../../components/Toast.js';
 import { useI18n } from '../../i18n/index.js';
 import { prepareAvatar } from '../../lib/avatar.js';
-import { ContactFields, contactBad, contactOf, contactToSave } from './ContactFields.js';
+import { ContactFields, contactOf, contactProblem, contactToSave } from './ContactFields.js';
 import styles from './AccountScreen.module.css';
 
 export function ProfileSection() {
@@ -25,7 +25,9 @@ export function ProfileSection() {
   const save = useSaveProfile();
   const [name, setName] = useState(me.profile.name);
   const [photo, setPhoto] = useState(me.profile.photo);
-  const [contact, setContact] = useState(() => contactOf(me.email, me.profile.phone));
+  const [contact, setContact] = useState(() =>
+    contactOf(me.email, me.profile.phone, me.profile.contact),
+  );
   const [checked, setChecked] = useState(false);
 
   async function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
@@ -42,14 +44,13 @@ export function ProfileSection() {
   function submit(event: FormEvent) {
     event.preventDefault();
     setChecked(true);
-    if (contactBad(contact)) return;
-    const { email, phone } = contactToSave(contact);
+    if (name.trim() === '' || contactProblem(contact)) return;
+    const { email, phone, via } = contactToSave(contact);
     save.mutate(
-      { email, profile: { name: name.trim(), phone, photo } },
+      { email, profile: { name: name.trim(), phone, photo, contact: via } },
       {
         onSuccess: () => {
-          // What was cleared stays cleared in the form too.
-          setContact(contactOf(email, phone));
+          setContact(contactOf(email, phone, via));
           toast.show(t('account.profileSaved'));
         },
       },
@@ -81,11 +82,14 @@ export function ProfileSection() {
         <TextField
           label={t('profile.name')}
           hint={t('profile.nameHint')}
-          optional
+          required
           autoComplete="name"
           maxLength={100}
           value={name}
           onChange={(e) => setName(e.target.value)}
+          error={
+            checked && name.trim() === '' ? t('auth.required', { field: t('profile.name') }) : null
+          }
         />
         <ContactFields
           value={contact}

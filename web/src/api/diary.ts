@@ -136,10 +136,13 @@ export function storeOwnDocument(queryClient: QueryClient, document: OwnDocument
   void queryClient.invalidateQueries({ queryKey: ['documents', 'mine'] });
   void queryClient.invalidateQueries({ queryKey: diaryKeys.today });
   void queryClient.invalidateQueries({ queryKey: diaryKeys.versions(document.id) });
-  // A homework response changes my status on its prompt and my To do in Class (D41, D42).
+  // A homework response changes my status on its prompt and my To do in Class (D41, D42), and the prompt's page
+  // shows it; the entry is fetched again too, since a new one stored above doesn't know its prompt yet.
   if (document.homeworkId) {
     void queryClient.invalidateQueries({ queryKey: ['announcements'] });
     void queryClient.invalidateQueries({ queryKey: ['homework'] });
+    void queryClient.invalidateQueries({ queryKey: diaryKeys.responses(document.homeworkId) });
+    void queryClient.invalidateQueries({ queryKey: diaryKeys.entry(document.id) });
   }
 }
 
