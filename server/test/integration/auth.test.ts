@@ -45,7 +45,7 @@ async function newUser(role: 'NORMAL_USER' | 'COURSE_LEADER' | 'SYS_ADMIN' = 'NO
     username,
     password: TEST_PASSWORD,
     role,
-    profile: { ...EMPTY_PROFILE, familyName: '陳', givenName: '明德' },
+    profile: { ...EMPTY_PROFILE, name: '陳明德' },
   });
   return { username, user };
 }

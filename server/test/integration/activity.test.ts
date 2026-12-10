@@ -56,9 +56,8 @@ async function newUser() {
     role: 'NORMAL_USER',
     profile: {
       ...EMPTY_PROFILE,
-      familyName: '秘密姓',
-      givenName: '秘密名',
-      address: 'Hidden Road 7',
+      name: '秘密姓名',
+      phone: '+852 5555 0199',
     },
   });
   return { ...user, username };
@@ -126,13 +125,7 @@ describe('activity events from signing in', () => {
         text: sql<string>`coalesce(string_agg(row_to_json(activity_events)::text, ''), '')`,
       })
       .from(activityEvents);
-    for (const secret of [
-      '秘密姓',
-      '秘密名',
-      'Hidden Road',
-      TEST_PASSWORD,
-      'a-wrong-password-123',
-    ]) {
+    for (const secret of ['秘密姓名', '5555 0199', TEST_PASSWORD, 'a-wrong-password-123']) {
       expect(dump!.text).not.toContain(secret);
     }
   });
@@ -320,7 +313,7 @@ describe('alert emails', () => {
     expect(mine[0]!.text).toContain('已達每日上限');
     expect(mine[0]!.text).toContain('Many failed sign-ins');
     expect(mine[0]!.text.indexOf('已達')).toBeLessThan(mine[0]!.text.indexOf('Reached'));
-    for (const secret of ['秘密姓', 'Hidden Road']) expect(mine[0]!.text).not.toContain(secret);
+    for (const secret of ['秘密姓名', '5555 0199']) expect(mine[0]!.text).not.toContain(secret);
   });
 
   it('sends at most one email per flagged user per hour; later flags wait, then go out', async () => {

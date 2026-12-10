@@ -5,9 +5,10 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { personName, type MeResponse } from '@diary/shared';
+import { shownName, type MeResponse } from '@diary/shared';
 import { api } from '../../api/client.js';
 import { SESSION_KEY, sessionFromMe, useMe, type Session } from '../../api/session.js';
+import { Avatar } from '../../components/Avatar.js';
 import { Button } from '../../components/Button.js';
 import { SegmentedControl } from '../../components/Field.js';
 import { Icon } from '../../components/Icon.js';
@@ -22,11 +23,6 @@ import { FONT_SIZES, type Appearance, type FontSize, type Theme } from '../../li
 import { useLogout } from './useLogout.js';
 import styles from './AccountScreen.module.css';
 
-/** The name from the profile (written as `personName` says), or the username when none is set. */
-export function displayName(me: { username: string; profile: MeResponse['user']['profile'] }) {
-  return personName(me.profile.familyName, me.profile.givenName) || me.username;
-}
-
 export function AccountScreen() {
   const { t } = useI18n();
   const me = useMe();
@@ -36,13 +32,9 @@ export function AccountScreen() {
     <div className={styles.page}>
       <h1>{t('account.title')}</h1>
       <div className={styles.who}>
-        {me.profile.photo ? (
-          <img className={styles.avatar} src={me.profile.photo} alt="" />
-        ) : (
-          <Icon name="user" size="2em" />
-        )}
+        <Avatar photo={me.profile.photo} name={shownName(me.profile, me.username)} />
         <div>
-          <p className={styles.name}>{displayName(me)}</p>
+          <p className={styles.name}>{shownName(me.profile, me.username)}</p>
           <p className={styles.username}>{me.username}</p>
           {/* The account's space on the server, so it sits with the account rather than with the devices. */}
           <p className={styles.username}>

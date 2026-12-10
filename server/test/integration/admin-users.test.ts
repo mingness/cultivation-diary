@@ -54,7 +54,7 @@ async function plainUser(role: 'NORMAL_USER' | 'COURSE_LEADER' = 'NORMAL_USER') 
     username,
     password: TEST_PASSWORD,
     role,
-    profile: { ...EMPTY_PROFILE, familyName: '王', givenName: '大同' },
+    profile: { ...EMPTY_PROFILE, name: '王大同' },
   });
   return { username, id: user.id };
 }
@@ -151,7 +151,7 @@ describe('searching users', () => {
     const { id } = await plainUser();
     const user = AdminUser.parse((await call('GET', `/api/admin/users/${id}`)).json());
     expect(user.displayName).toBe('王大同');
-    expect(user.profile.familyName).toBe('王');
+    expect(user.profile.name).toBe('王大同');
   });
 
   it('filters by status to find pending password resets (spec §6.5.4)', async () => {
@@ -172,7 +172,7 @@ describe('creating users', () => {
       username,
       role: 'COURSE_LEADER',
       credentials: { generate: true },
-      profile: { familyName: '林', givenName: '慧君' },
+      profile: { name: '林慧君' },
     });
     expect(res.statusCode).toBe(201);
     const { user, generatedPassword } = UserWithPassword.parse(res.json());
@@ -225,7 +225,7 @@ describe('editing users', () => {
     const { id, username } = await plainUser();
     const res = await call('PATCH', `/api/admin/users/${id}`, admin, {
       email: `${name('p')}@example.com`,
-      profile: { familyName: '歐陽', givenName: '修', address: '[新地址]' },
+      profile: { name: '歐陽修' },
       username: 'renamed',
     });
     expect(res.statusCode).toBe(200);

@@ -11,7 +11,6 @@ import {
   DAILY_LIMITS,
   DAILY_WARNINGS,
   ErrorBody,
-  personName,
   Reply,
 } from '@diary/shared';
 import { activityEvents, alerts, announcements } from '../../src/db/schema.js';
@@ -44,10 +43,10 @@ async function member(role: Role = 'NORMAL_USER') {
     username,
     password: TEST_PASSWORD,
     role,
-    profile: { ...EMPTY_PROFILE, familyName: '林', givenName: `${n}` },
+    profile: { ...EMPTY_PROFILE, name: `林${n}` },
   });
   const signin = await login(t.app, username, TEST_PASSWORD, { remember: true });
-  return { ...signin, id: user.id, username, name: personName('林', `${n}`) };
+  return { ...signin, id: user.id, username, name: `林${n}` };
 }
 
 /** A leader and two students who joined before anything below is published. */

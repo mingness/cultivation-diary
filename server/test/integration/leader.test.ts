@@ -83,8 +83,7 @@ describe('reading as a leader (spec §5.1, docs/ARCHITECTURE.md §7.1)', () => {
   it('sees the last submitted version only, never the owner’s draft or a never-submitted entry', async () => {
     const owner = await person('NORMAL_USER', {
       ...EMPTY_PROFILE,
-      familyName: '陳',
-      givenName: '明德',
+      name: '陳明德',
     });
     const leader = await person('COURSE_LEADER');
     const id = await entry(owner, '晨起', '<p>submitted text</p>');
@@ -157,7 +156,7 @@ describe('comments (spec §5.4)', () => {
   it('a draft is seen by its leader only; once submitted, by the owner (as new) and other leaders', async () => {
     const owner = await person();
     const [l1, l2] = [
-      await person('COURSE_LEADER', { ...EMPTY_PROFILE, familyName: '林', givenName: '慧君' }),
+      await person('COURSE_LEADER', { ...EMPTY_PROFILE, name: '林慧君' }),
       await person('COURSE_LEADER'),
     ];
     const id = await entry(owner, 'c', '<p>x</p>');

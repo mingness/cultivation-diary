@@ -27,7 +27,7 @@ test('a new user gets a generated password, shown once, that works', async ({
   await page.goto('/admin/users');
   await page.getByRole('link', { name: t('users.new') }).click();
   await page.getByLabel(t('userForm.username')).fill(username);
-  await page.getByRole('textbox', { name: new RegExp(`^${t('register.familyName')}`) }).fill('新');
+  await page.getByRole('textbox', { name: new RegExp(`^${t('profile.name')}`) }).fill('新');
   await page.getByRole('button', { name: t('userForm.create') }).click();
 
   const dialog = page.getByRole('dialog', { name: t('password.title') });

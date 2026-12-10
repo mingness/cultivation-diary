@@ -150,7 +150,8 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
   writing as it stands; the class asks the share confirmation (and sends first if needed); back to 只有我
   asks "改回只有我？" and is disabled, with the reason, once someone else has commented; class → 導師 needs
   no confirmation. After a leader stops sharing, the class choice is disabled with the reason until a
-  發佈修改 that changes the entry. The same control sits under the owner's entry in 我的日記.
+  發佈修改 that changes the entry. It is only in the editor (2026-12-10): the owner's entry view shows the
+  chips by the date instead (§4.4), so the choice and the chips never repeat each other.
 - **Voice notes (leaders only, D35):** under the body, a 錄音 button (hidden for students) and the entry's
   notes. Recording opens a sheet with a countdown from 2:00 and a stop button; it stops itself at the limit.
   Then 試聽 / 保留 / 重錄 / 捨棄. 保留 uploads the note at once (creating the entry first if it is new); it
@@ -189,8 +190,10 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
   editor is the same for everyone: no photo button, and a counter from 800 of 1,000 characters.
 - **Who wrote it (D36):** a leader's entry shows 「name導師」 with a dot, and its body's left edge, in the
   leader's colour. The reader's own entry met outside 我的日記 is tinted (`--primary-soft`) with a 我的 chip.
-- **Owner actions:** 編輯 (opens 4.3), and 誰可以閱讀 (as in 4.3; from here, sending sends what was last
-  saved). Chips: 只有我, or 給導師 / 給導師和同班, plus 有未發佈的修改 while saved changes wait.
+- **Owner actions:** 編輯 (opens 4.3), the only way to change who can read it (2026-12-10: the 誰可以閱讀
+  choice, or Post to class / Take back for a Class entry, is in the editor only). Chips by the date say who
+  can read it: 只有我, or 給導師 / 給導師和同班, plus 有未發佈的修改 while saved changes wait; a draft's note
+  says to tap 編輯 to send it.
 - **開放日記 (revised 2026-10-15; part of 班級 with announcements, §4.9):** just for reading. One month as a continuous feed of whole entries
   (title, date, author, text, translate, comments, a leader's own included), with no chips, counts, editing
   or sharing controls, the reader's own shared entries included. Filters: a day on the calendar and/or an
@@ -242,7 +245,10 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 
 ### 4.6 Account (all)
 
-- **Profile:** photo (picked and resized to 300×300 in the browser), name, address, email, 儲存.
+- **Profile (D49):** photo (picked and resized to 300×300 in the browser; without one, the name's initials on a
+  tinted circle, here and in the page header), one Name ("as the class will see it"), then Preferred contact:
+  Email (default) / Phone, showing only that field, with "One is enough: saving keeps only the one chosen"
+  (a SYS_ADMIN choosing Phone is told alert emails then stop), and 儲存.
 - **Appearance:** text size (with a live preview) and theme (淺色 / 深色 / 跟隨裝置).
 - **Storage used:** one information line under the name and username ("已使用 12.4 MB"), no limit or warning.
 - **Signed-in devices:** device name from the user agent, "this device" marker, last used, and 登出 for each; below them "如何加到手機主畫面" (opens the install how-to, with which
@@ -292,7 +298,8 @@ and **my comment**. A shared entry shows its 已開放 chip with a small 取消�
   checkbox (students only, never yourself), username, name, role, status chips (等待重設密碼, 已啟用驗證器),
   storage, created, 編輯 / 刪除 (confirm). Batch delete applies to selected students. Deleting marks the
   account (D47); deleted accounts are hidden unless a filter shows them.
-- **新增 / 編輯用戶:** role, email, names, address, photo (cropped and resized to 300 × 300 in the browser).
+- **新增 / 編輯用戶:** role, Name, the same Preferred contact choice as the account page (D49), photo (cropped and
+  resized to 300 × 300 in the browser; initials without one).
   A new account's password is generated (8 characters, shown once in a dialog with a copy button, before
   anything else happens) or typed. An existing account has **帳戶安全** (設定密碼, 移除驗證器, 登出所有裝置,
   鎖定帳戶) and **刪除帳戶**; the actions on your own account that the server refuses aren't offered.
@@ -363,7 +370,7 @@ have shared, in one month feed.
   draft first. A draft never posted comes back as the next Today's entry, to continue or erase. If a class
   admin stops sharing it, the section says so, and Publish changes posts it again. Once the class has the
   day's entry from me, the student's + Write and the admins' **Entry** read **Today's entry**; tapping either
-  asks the server which entry to open. The same section sits under a Class entry in My Diary. Writing
+  asks the server which entry to open. Like the who-can-read choice, the section is in the editor only. Writing
   opened from Class stays there: the Class tab stays selected and Back returns to Class even when the editor
   was opened directly (Edit on my own entry in Class opens the same Class editor). With one class nothing names the class; once there are
   several, the editor will say which one.

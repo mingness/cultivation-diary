@@ -2,7 +2,7 @@
  * Who reads an entry written in Class (D43, ARCHITECTURE.md §8.18): always the class, so there is no choice to
  * make, only Post to class (the first 提交, which also shares it) and, once posted, Take back to a draft until
  * someone else comments. If a class admin stops sharing it, it says so: the author's next published change
- * posts it again. It sits where the who-can-read choice sits for Diary entries.
+ * posts it again. It sits where the who-can-read choice sits for Diary entries: in the editor only.
  */
 import { useState } from 'react';
 import { useWithdraw } from '../../api/diary.js';

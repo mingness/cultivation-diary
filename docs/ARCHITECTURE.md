@@ -126,7 +126,7 @@ users
   font_size SMALLINT DEFAULT 18, theme ENUM(light, dark, system) DEFAULT system
   time_zone NULL                          -- D45; the device's IANA zone, latest seen, for jobs and email
   deleted_at NULL                         -- D47; a deleted account is never removed: it can't sign in, its writing stays
-  profile_ct, profile_nonce, profile_dek_wrapped     -- {familyName, givenName, address, photo}
+  profile_ct, profile_nonce, profile_dek_wrapped     -- {name, phone, photo} (D49)
   created_at, updated_at
 
 documents
@@ -303,7 +303,7 @@ entries one by one (D24).
 - Sessions are plain random tokens. No key material is held per session.
 - Structural separation: only `domain/diary` imports the diary keyring. A lint rule (import restriction) plus a
   test that calls every SYS_ADMIN endpoint and greps the responses for seeded plaintext enforce it.
-- **Profile fields are covered too:** family/given name, address and photo are encrypted with a per-user DEK
+- **Profile fields are covered too:** the name, phone and photo (D49) are encrypted with a per-user DEK
   wrapped by `PROFILE_KEYRING`. Username and email stay plaintext, because login and uniqueness checks need them.
   The server decrypts names where screens need them (the count table, leader lists).
 
@@ -1501,4 +1501,5 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D46 | Several classes | **Agreed in principle** (2026-12-10; built with the second class): sending to leaders reaches every leader of the author's classes once and asks nothing; sharing names a class only when there's a choice; `classes`, `class_members` (role per class), `document_shares` replacing `access = course`. §8.18 |
 | D47 | Deleted accounts | **Agreed** (2026-12-10): an account is never removed. Deleting marks it (`users.deleted_at`): it can't sign in, and everything it wrote stays, under the same ID, its name greyed and marked Former. Tools to remove a deleted account's writing may come later. People are shown with their current role; Former is only for deleted accounts. §8.18 |
 | D48 | Less to count | **Agreed** (2026-12-10): homework responses take **no comments** (anyone wanting a conversation writes a new entry), and the student sees only **Sent**, never Reviewed, to keep counting, grading and attachment low. **To do** holds only upcoming prompts, for everyone: due today or later, or posted in the last two weeks if undated; older ones stay answerable in the class stream, so a new student doesn't inherit the class's history. Class admins keep who-has-responded and seen-by counts (never shown to students); comments on shared entries stay as D44. Licences move from Me to an About page. §8.16, §8.17 |
+| D49 | One name, one contact | **Agreed** (2026-12-10): the profile has **one Name** field, written as the person wants their class to see it, in place of family and given names (the app ordered those itself and got Vietnamese names wrong: Nguyễn + Văn An showed as “Văn An Nguyễn”). **One preferred contact**: Email (the default) or Phone, only the chosen one shown; saving keeps it and clears the other, so the app holds no more than it needs (a SYS_ADMIN choosing Phone gets no alert emails, and is told so). **No address.** Without a photo, an avatar shows the name's initials (built in; an avatar library was declined as a runtime dependency). FRONTEND.md §4.6, §4.8 |
 | F1–F6 | Frontend decisions | **Agreed**: see FRONTEND.md §11 |

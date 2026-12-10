@@ -5,7 +5,7 @@
  * other people's comments on their own entry.
  */
 import { useState } from 'react';
-import { personName } from '@diary/shared';
+import { shownName } from '@diary/shared';
 import { useOwnComments, type OwnerEntry } from '../../api/diary.js';
 import { useSession } from '../../api/session.js';
 import { Button } from '../../components/Button.js';
@@ -31,7 +31,7 @@ export function OwnerComments({
   const [adding, setAdding] = useState(false);
 
   const me = session?.status === 'ready' ? session.me : null;
-  const myName = me ? personName(me.profile.familyName, me.profile.givenName) || me.username : null;
+  const myName = me ? shownName(me.profile, me.username) : null;
   const mineSent: ListedComment[] = entry.ownComments.flatMap((c) =>
     c.state === 'submitted' && c.submittedAt && c.id !== editing
       ? [
