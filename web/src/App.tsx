@@ -18,7 +18,7 @@ import type { Role } from '@diary/shared';
 import { RouterProvider } from 'react-router/dom';
 import { ApiError } from './api/client.js';
 import { useFeatures, useMe, useSession, type Session } from './api/session.js';
-import { OfflineBanner, UpdateBanner } from './components/AppBanners.js';
+import { OfflineBanner, UpdateBanner, reloadToNewest } from './components/AppBanners.js';
 import { AppShell } from './components/AppShell.js';
 import { AuthLayout } from './components/AuthLayout.js';
 import { Button } from './components/Button.js';
@@ -249,7 +249,8 @@ function Crashed() {
         <p>{t('state.crashedDetail')}</p>
         {requestId && <p>{t('common.errorRef', { id: shortRef(requestId) })}</p>}
       </div>
-      <Button variant="primary" wide onClick={() => window.location.assign('/')}>
+      {/* A crash right after a release is often the old version missing its files: reload onto the new one. */}
+      <Button variant="primary" wide onClick={() => void reloadToNewest('/')}>
         {t('state.reload')}
       </Button>
     </AuthLayout>

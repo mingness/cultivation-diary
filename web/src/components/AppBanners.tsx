@@ -10,6 +10,26 @@ import { Button } from './Button.js';
 import styles from './Banners.module.css';
 
 const HOUR = 60 * 60 * 1000;
+/** How long to wait for a new version to take over before reloading anyway. */
+const TAKEOVER_MS = 3000;
+
+/**
+ * Reloads onto the newest version. A plain reload keeps a waiting service worker waiting (the old version
+ * keeps serving the page), so a waiting one is told to take over first. The reload never depends on that
+ * takeover being seen: another tab or the installed app may already have made it, and then there is no
+ * waiting worker left and nothing to wait for.
+ */
+export async function reloadToNewest(url?: string): Promise<void> {
+  const go = () => (url ? window.location.assign(url) : window.location.reload());
+  const waiting =
+    'serviceWorker' in navigator
+      ? (await navigator.serviceWorker.getRegistration().catch(() => undefined))?.waiting
+      : null;
+  if (!waiting) return go();
+  navigator.serviceWorker.addEventListener('controllerchange', go, { once: true });
+  window.setTimeout(go, TAKEOVER_MS);
+  waiting.postMessage({ type: 'SKIP_WAITING' });
+}
 
 function useOnline(): boolean {
   return useSyncExternalStore(
@@ -39,9 +59,9 @@ export function OfflineBanner() {
 export function UpdateBanner() {
   const t = useT();
   const unsaved = useAnyUnsaved();
+  // Not the plugin's updateServiceWorker: it reloads only if it sees the takeover, so its button can do nothing.
   const {
     needRefresh: [needRefresh],
-    updateServiceWorker,
   } = useRegisterSW({
     // An installed app can stay open for days: look for a new version every hour as well.
     onRegisteredSW: (_url, registration) => {
@@ -53,7 +73,7 @@ export function UpdateBanner() {
   return (
     <div className={`${styles.banner} ${styles.update}`} role="status">
       <span>{t('pwa.update')}</span>
-      <Button small variant="primary" onClick={() => void updateServiceWorker(true)}>
+      <Button small variant="primary" onClick={() => void reloadToNewest()}>
         {t('pwa.reload')}
       </Button>
     </div>
