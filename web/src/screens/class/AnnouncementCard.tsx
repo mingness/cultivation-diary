@@ -1,6 +1,7 @@
 /**
- * One announcement in full in the 課堂 feed (FRONTEND.md §4.9): chips, title, the leader and the time, the
- * body, translate, then the replies. The author edits it; any leader may delete it. Fetching it records the
+ * One announcement in full in the 課堂 feed (FRONTEND.md §4.9): title with its kind (Announcement or Homework)
+ * beside it, the leader and the time, the description in the interface face (instructions, not a diary
+ * entry), translate, then the questions or replies, folded away. The author edits it; any leader may delete it. Fetching it records the
  * read, so it is only fetched when it comes near the screen (see `WhenNear`).
  */
 import { Link } from 'react-router';
@@ -22,7 +23,7 @@ import { RichContent } from '../diary/RichContent.js';
 import { TranslateBlock } from '../diary/TranslateBlock.js';
 import articleStyles from '../diary/EntryArticle.module.css';
 import styles from './class.module.css';
-import { homeworkPath, respondPath } from './paths.js';
+import { classWritePath, homeworkPath, respondPath } from './paths.js';
 import { ReplyThread } from './ReplyThread.js';
 
 export function AnnouncementCard({
@@ -65,7 +66,12 @@ function AnnouncementArticle({
   return (
     <article className={articleStyles.article}>
       <div className={articleStyles.titleRow}>
-        <Title className={articleStyles.titleSmall}>{a.title || t('entry.untitled')}</Title>
+        <div className={styles.kindTitle}>
+          <Chip tone="primary" strong>
+            {t(a.kind === 'homework' ? 'homework.chip' : 'announcement.chip')}
+          </Chip>
+          <Title className={styles.announcementTitle}>{a.title || t('entry.untitled')}</Title>
+        </div>
         {isClassAdmin(me.role) && (
           <div className={articleStyles.meta}>
             {a.mine && (
@@ -88,9 +94,6 @@ function AnnouncementArticle({
         )}
       </div>
       <div className={articleStyles.meta}>
-        <Chip tone="primary" strong>
-          {t(a.kind === 'homework' ? 'homework.chip' : 'announcement.chip')}
-        </Chip>
         {a.dueOn && <span>{t('homework.due', { date: formatDiaryDate(a.dueOn, lang) })}</span>}
         {a.pinned && <Chip>{t('class.pinned')}</Chip>}
         {unread && (
@@ -118,8 +121,8 @@ function AnnouncementArticle({
       )}
       {a.body && (
         <>
-          <div className={articleStyles.body}>
-            <RichContent html={a.body} />
+          <div className={styles.description}>
+            <RichContent html={a.body} plain />
           </div>
           <TranslateBlock source={{ announcementId: a.id }} />
         </>
@@ -154,7 +157,7 @@ function HomeworkActions({ announcement: a }: { announcement: AnnouncementView }
           <p className={styles.homeworkStatus}>
             <span>{t(MINE[mine.state])}</span>
             <Link
-              to={`/diary/${mine.documentId}/edit`}
+              to={classWritePath(mine.documentId)}
               className={buttonClass('quiet', { small: true })}
             >
               {t(mine.state === 'draft' ? 'homework.continue' : 'homework.openMine')}

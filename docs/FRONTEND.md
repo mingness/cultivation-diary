@@ -319,10 +319,12 @@ and **my comment**. A shared entry shows its 已開放 chip with a small 取消�
   **To do** (D42), at the top of Class under All and Homework, lists the prompts I haven't answered, due or
   not, with Respond / Continue and Hide; a prompt there shows nowhere else in Class until answered or hidden,
   then returns to its place (pinned until due, then the feed). A class admin's own prompts are never in their
-  To do. The Diary has no homework list. A response's
-  editor shows "Homework: title" above the title, prefilled from the prompt, and its who-can-read choice
-  reads Only me / Leaders and TAs / Leaders, TAs and class. Entries elsewhere carry the same "Homework: …"
-  link. TAs' names read "TA …" where leaders' read "Leader …".
+  To do. The Diary has no homework list. A response is written in Class (`/class/write/new?homework=:id`,
+  then `/class/write/:id`; D48): above the editor, the prompt itself (Homework label, title, due date,
+  description, translate and its questions), open at first and folded to one line once writing starts, so
+  the student never goes back and forth. Back goes to the prompt's page. The title is prefilled from the
+  prompt, and the who-can-read choice reads Only me / Leaders and TAs / Leaders, TAs and class. Entries
+  elsewhere carry a "Homework: …" link. TAs' names read "TA …" where leaders' read "Leader …".
 - **Review (D41):** class admins see, on the prompt's page, "Who has responded" (each student: Not sent /
   Sent / Reviewed, "Read by …", and "N of M sent") and then every sent response as a review feed, where
   reaching one reviews it. The student sees "My response: reviewed" on the prompt and a Reviewed chip on
@@ -347,9 +349,13 @@ have shared, in one month feed.
 - **Replies:** each shows the author's name, time (and 已編輯), the text and a small translate button. Replies
   from others since the reader last opened the announcement are marked 新. Below them, a plain text box
   (1,000 characters; a counter from 800) and 回覆. Authors get 編輯 and 刪除 on their own replies; leaders get
-  刪除 on any (confirm).
+  刪除 on any (confirm). The thread folds to one line ("No replies yet" / "3 replies"; under homework "Ask a
+  question" / "Questions (3)") unless it holds something new, and its replies are in small text; a leader's or
+  TA's answer is set in, with the leaders' edge and "Leader …" / "TA …" (D48). An announcement's card is
+  tinted with that edge, its kind (Announcement or Homework) beside the title and its description in the
+  interface face, so it never looks like a diary entry.
 - **+ Write (D42, 2026-12-09)** sits at the top of Class for everyone. A student goes straight to the entry
-  editor (`/diary/new/edit?from=class`); a class admin first picks, in a sheet, **Announcement**, **Homework**
+  editor inside Class (`/class/write/new`, then `/class/write/:id`; D48); a class admin first picks, in a sheet, **Announcement**, **Homework**
   (the announcement editor with "This is homework" and 置頂 ticked) or **Entry**. An entry written from Class
   is for the class (D43): in place of the who-can-read choice, a "Who can read this" section says it is
   written for the class and offers **Post to class** (confirm each time it is posted), and once posted
@@ -357,9 +363,9 @@ have shared, in one month feed.
   draft first. A draft never posted comes back as the next Today's entry, to continue or erase. If a class
   admin stops sharing it, the section says so, and Publish changes posts it again. Once the class has the
   day's entry from me, the student's + Write and the admins' **Entry** read **Today's entry**; tapping either
-  asks the server which entry to open. The same section sits under a Class entry in My Diary. Back returns
-  to Class even when the
-  editor was opened directly (homework responses too). With one class nothing names the class; once there are
+  asks the server which entry to open. The same section sits under a Class entry in My Diary. Writing
+  opened from Class stays there: the Class tab stays selected and Back returns to Class even when the editor
+  was opened directly (Edit on my own entry in Class opens the same Class editor). With one class nothing names the class; once there are
   several, the editor will say which one.
 - **Class admins write announcements** in the announcement editor: the diary editor
   (same toolbar, limits and counters), a title (needed to publish), 置頂 checkbox, and a bottom bar with 暫存

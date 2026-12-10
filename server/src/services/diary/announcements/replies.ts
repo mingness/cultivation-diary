@@ -70,6 +70,12 @@ function toReply(
     id: row.id,
     authorName: author?.name ?? '',
     authorFormer: author?.former ?? false,
+    authorAdmin:
+      author && author.leaderColour !== null && !author.former
+        ? author.ta
+          ? 'ta'
+          : 'leader'
+        : null,
     mine,
     body: openReply(dek, row),
     createdAt: row.createdAt.toISOString(),

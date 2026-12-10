@@ -1,7 +1,7 @@
 /**
  * One homework prompt (D41, FRONTEND.md §4.9): the prompt with its questions. Students then see the
  * responses their classmates shared; class admins see who has responded (not sent / sent / reviewed, and by
- * whom) and every sent response, to read and comment on. Opening a response reviews it.
+ * whom) and every sent response, to read (no comments on responses, D48). Opening a response reviews it.
  */
 import { useParams } from 'react-router';
 import { isClassAdmin } from '@diary/shared';
@@ -57,7 +57,7 @@ const STATE = {
   reviewed: { label: 'homework.reviewed', tone: 'green' },
 } as const;
 
-/** Class admins only (D41): everyone's progress, then the sent responses to read and comment on. */
+/** Class admins only (D41): everyone's progress, then the sent responses to read. */
 function WhoResponded({ id }: { id: string }) {
   const { t, lang } = useI18n();
   const list = new Intl.ListFormat(lang);

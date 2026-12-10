@@ -97,6 +97,8 @@ export const Reply = z.object({
   authorName: z.string(),
   /** The writer's account was deleted (D47): shown greyed, with Former. */
   authorFormer: z.boolean(),
+  /** The writer is a class admin now, so their answer is marked as a leader's or a TA's; null for students. */
+  authorAdmin: z.enum(['leader', 'ta']).nullable(),
   mine: z.boolean(),
   /** Plain text: show it as text, never as HTML. */
   body: z.string(),

@@ -4,6 +4,12 @@
   line-height: 1.8;
 }
 
+/* Class notices and homework descriptions are instructions, not journal writing: the interface face. */
+.plain {
+  font-family: var(--font-ui);
+  line-height: 1.6;
+}
+
 .content :global(.ProseMirror) {
   /* The gap cursor is placed against it. */
   position: relative;

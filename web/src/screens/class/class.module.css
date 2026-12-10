@@ -46,9 +46,63 @@
   font-size: var(--text-lg);
 }
 
-/* An announcement stands out from shared entries by its edge, with the 公告 chip saying so in words. */
-.announcement {
+/*
+ * An announcement is class business, not a diary entry: a tinted card with an edge, its kind beside the title,
+ * a plain title and description in the interface face. Entries keep the white card and the journal serif.
+ */
+li.announcement {
+  background: var(--surface-2);
   border-left: 4px solid var(--primary);
+}
+
+.kindTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.announcementTitle {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+/* Instructions rather than writing: no boxed page, a comfortable line length. */
+.description {
+  max-width: 40rem;
+}
+
+/* The prompt above a homework response (PromptPanel). */
+.prompt {
+  background: var(--surface-2);
+  border-left: 4px solid var(--primary);
+  border-radius: var(--radius-card);
+}
+
+.promptSummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: var(--touch);
+  padding: var(--space-2) var(--space-4);
+  cursor: pointer;
+}
+
+.promptTitle {
+  font-weight: 700;
+}
+
+.promptDue {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.promptBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0 var(--space-4) var(--space-4);
 }
 
 .actions {
@@ -63,9 +117,28 @@
   gap: var(--space-3);
 }
 
+/* Folded, the hidden part must not leave a gap under the summary. */
+.thread:not([open]) {
+  display: block;
+}
+
+.thread[open] > .threadSummary {
+  margin-bottom: var(--space-3);
+}
+
+.threadSummary {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch);
+  cursor: pointer;
+}
+
+/* A summary line, not a section heading: as small as the questions under it. */
 .threadHeading {
-  font-size: 1rem;
-  font-weight: 700;
+  display: inline;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--primary);
 }
 
 .replies {
@@ -80,10 +153,17 @@
 .reply {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  background: var(--surface-2);
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
   border-radius: var(--radius-card);
+  font-size: var(--text-sm);
+}
+
+/* A class admin's answer: set in from the questions, with the leaders' edge. */
+.replyAdmin {
+  margin-inline-start: var(--space-5);
+  border-left: 3px solid var(--primary);
 }
 
 .replyMeta {
@@ -98,7 +178,6 @@
 .replyAuthor {
   color: var(--text);
   font-weight: 700;
-  font-size: 1rem;
 }
 
 /* Plain text as written: keep the writer's line breaks, and break long words rather than widen the page. */

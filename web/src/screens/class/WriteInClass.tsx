@@ -16,7 +16,7 @@ import { Icon } from '../../components/Icon.js';
 import { useToast } from '../../components/Toast.js';
 import { useI18n } from '../../i18n/index.js';
 import { editPath } from './AnnouncementCard.js';
-import { entryFromClassPath, homeworkEditPath } from './paths.js';
+import { classWritePath, entryFromClassPath, homeworkEditPath } from './paths.js';
 import styles from './class.module.css';
 
 /** Opens today's entry in Class: today's, a draft carried over, or a new one. */
@@ -28,8 +28,7 @@ function useOpenEntry() {
     busy: open.isPending,
     go: () =>
       open.mutate(undefined, {
-        onSuccess: ({ id }) =>
-          void navigate(id ? `/diary/${id}/edit?from=class` : entryFromClassPath),
+        onSuccess: ({ id }) => void navigate(id ? classWritePath(id) : entryFromClassPath),
         onError: toast.showError,
       }),
   };

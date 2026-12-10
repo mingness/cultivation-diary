@@ -13,7 +13,7 @@
  * from the class's.
  */
 import { useEffect } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   DAILY_LIMITS,
@@ -39,7 +39,7 @@ import { StopSharing } from '../review/StopSharing.js';
 import { CommentEditor } from '../review/CommentEditor.js';
 import { VoiceNoteList } from './AudioPlayer.js';
 import { AudienceChips, CommentChip } from './chips.js';
-import { homeworkPath } from '../class/paths.js';
+import { editEntryPath, homeworkPath } from '../class/paths.js';
 import { AudienceControl } from './AudienceControl.js';
 import { ClassPostControl } from './ClassPostControl.js';
 import { CommentList, UnpublishButton } from './CommentList.js';
@@ -80,6 +80,7 @@ export function EntryArticle({
     if (leaderRead) refreshAfterRead(queryClient);
   }, [leaderRead, entry.id, queryClient]);
 
+  const location = useLocation();
   const ownView = entry.view === 'owner' && context === 'own' ? entry : null;
   const shown =
     entry.view !== 'owner'
@@ -170,7 +171,10 @@ export function EntryArticle({
           {shown.title || t('entry.untitled')}
         </Title>
         {ownView && (
-          <Link to={`/diary/${entry.id}/edit`} className={buttonClass('quiet', { small: true })}>
+          <Link
+            to={editEntryPath(entry.id, location.pathname)}
+            className={buttonClass('quiet', { small: true })}
+          >
             <Icon name="pen" />
             {t('entry.edit')}
           </Link>

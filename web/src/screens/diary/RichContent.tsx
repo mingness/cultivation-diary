@@ -8,7 +8,8 @@ import { useT } from '../../i18n/index.js';
 import { contentExtensions } from './schema.js';
 import styles from './content.module.css';
 
-export function RichContent({ html }: { html: string }) {
+/** `plain`: in the interface face rather than the journal serif, for class notices and homework descriptions. */
+export function RichContent({ html, plain = false }: { html: string; plain?: boolean }) {
   const t = useT();
   const photoLabel = t('content.photo');
   const editor = useEditor(
@@ -23,5 +24,10 @@ export function RichContent({ html }: { html: string }) {
     },
     [html, photoLabel],
   );
-  return <EditorContent editor={editor} className={styles.content} />;
+  return (
+    <EditorContent
+      editor={editor}
+      className={plain ? `${styles.content} ${styles.plain}` : styles.content}
+    />
+  );
 }
