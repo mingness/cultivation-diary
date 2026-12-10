@@ -134,7 +134,7 @@ documents
   title (plaintext, §3)                   -- the submitted title (before the first submit, the working title)
   draft_title NULL                        -- a pending title change leaders don't see until 更新
   diary_date DATE                         -- set by the server at creation: the writer's day (D45), from the device's time zone
-  origin ENUM(diary, class)               -- D43; where it was written, fixed at creation; a posted Class entry is always shared
+  origin ENUM(diary, class, homework)     -- D43; where it was written, fixed at creation; a posted Class entry is always shared
   UNIQUE indexes per D43 (§8.18): one Diary entry and one entry for the class per owner per diary_date
   content_ct, content_nonce               -- last *submitted* content; leaders see only this
   draft_ct, draft_nonce, draft_saved_at   -- owner only, never shown to leaders
@@ -878,9 +878,11 @@ guess, to change if people find them too tight.
   on the day it was started is carried into that class's next **Today's entry**: when the writer opens it
   and the class has no entry of theirs for the day, their newest unposted Class draft moves to the day,
   text and all, and they continue the thought or erase the text. It moves by changing its `diary_date`,
-  which only an unposted Class draft may do: it was never sent, so nobody has seen its date. Older unposted
-  drafts (an entry taken back, say) wait their turn; if the class already has the day's entry (a shared
-  Diary entry), the draft waits. Diary drafts keep their date, as before.
+  which only a Class draft never posted may do: it was never sent, so nobody has seen its date. An entry
+  posted and then taken back has been seen and keeps its date (`access_decided_at` is set by posting, so it
+  tells them apart); if the class already has the day's entry (a shared Diary entry), the draft waits.
+  Diary drafts keep their date, as before. The app asks `POST /api/documents/today/class` when + Write →
+  Entry is tapped; it answers today's entry, the carried draft, or null for a new one.
 - **A class admin stopping sharing of a Class entry** sends it back to its author as a draft: the class no
   longer sees it and the author's editor opens on what was sent. Leaders still read it as a sent entry,
   its comments stay, and it keeps its day's place. **Publish changes** with a change shares it with the
@@ -895,15 +897,16 @@ guess, to change if people find them too tight.
   that already has the day's entry is greyed out, with a short reason, as the other unavailable choices are
   (D37). After the rollover everything is open again.
 - **Data model:**
-  - `documents.origin ENUM(diary, class)`, fixed at creation. A CHECK keeps a posted Class entry shared:
+  - `documents.origin ENUM(diary, class, homework)`, fixed at creation. A homework response is `homework`
+    (built 2026-12-10): a deleted prompt clears `homework_id`, and the response must still stay outside these
+    rules rather than collide with that day's Diary entry. A CHECK keeps a posted Class entry shared:
     `origin <> 'class' OR first_submitted_at IS NULL OR access = 'course' OR unshared_by_leader_at IS NOT NULL`.
-  - `UNIQUE (owner_id, diary_date) WHERE origin = 'diary' AND homework_id IS NULL`: one Diary entry a day.
-  - `UNIQUE (owner_id, diary_date) WHERE origin = 'class' AND homework_id IS NULL`: one Class entry a day,
-    posted or not (per class once there are several, below). A homework response opened from Class never
-    takes the day's place.
+  - `UNIQUE (owner_id, diary_date) WHERE origin = 'diary'`: one Diary entry a day.
+  - `UNIQUE (owner_id, diary_date) WHERE origin = 'class'`: one Class entry a day, posted or not (per class
+    once there are several, below). A homework response opened from Class never takes the day's place.
   - The CHECK holds through a leader's unshare (`unshared_by_leader_at` is set) and through Publish changes,
     which clears that flag and sets `access = 'course'` in the same update.
-  - `UNIQUE (owner_id, diary_date) WHERE homework_id IS NULL AND (access = 'course' OR unshared_by_leader_at
+  - `UNIQUE (owner_id, diary_date) WHERE origin <> 'homework' AND (access = 'course' OR unshared_by_leader_at
     IS NOT NULL)`: one entry a day for the class, however it got there. (With one class this index is the
     per-class rule; D46 moves it to `document_shares`.) An entry a leader stopped sharing keeps its day's place, so
     writing another can't get round the leader; an author's own unsharing frees it.
@@ -1411,6 +1414,13 @@ Built before Phase E's recordings (slices 29–30), which are set aside for now.
     sending a Class entry back to draft and Publish changes sharing it again; the create cap removed and
     `submit` at 10 (warning 5); English as the default language.
     ("Photos 1/2" was built ahead, 2026-12-10.)
+    *(Built 2026-12-10: migration 0021 (`origin`, with `homework` for responses, the CHECK and the three
+    indexes); the checks in `services/diary/documents.ts` (`lockWriter` first, then `writtenOn` /
+    `classPlaceHolder`) and `services/sharing.ts`; `GET /api/documents/today`, `POST
+    /api/documents/today/class`, `classDayTakenBy` on the owner's view; `ClassPostControl` (Post to class,
+    Take back) in the editor and in My Diary; tests in `diary.test.ts` (every role) and the sharing unit table.
+    A dev database holding two entries for one person on one day can't take the migration: wipe it
+    (`docker compose down -v`) and reseed.)*
 45. **Everyone comments:** the comment action for every reader, one set of limits for every comment (no
     photos, 1,000 characters, 30 a day), the author's own comments (any number), unpublish for class
     admins, the comment editor on shared entries for classmates; withdraw refused after any comment.

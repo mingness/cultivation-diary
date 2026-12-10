@@ -12,8 +12,11 @@ import type {
   MyDocumentList,
   OpenDocumentList,
   OwnDocument,
+  TodayClassEntry,
+  TodayEntries,
   TranslateTarget,
   TranslateResponse,
+  WriteOrigin,
 } from '@diary/shared';
 import { api } from './client.js';
 
@@ -32,7 +35,34 @@ export const diaryKeys = {
   responses: (homeworkId: string) => ['documents', 'responses', homeworkId] as const,
   entry: (id: string) => ['documents', 'entry', id] as const,
   versions: (id: string) => ['documents', 'versions', id] as const,
+  today: ['documents', 'today'] as const,
 };
+
+/**
+ * My entries for my day so far (D43), so + New and + Write can say Today's entry and open it. Refetched when
+ * the window regains focus, so a phone left overnight sees the new day.
+ */
+export function useToday() {
+  return useQuery({
+    queryKey: diaryKeys.today,
+    queryFn: () => api<TodayEntries>('GET', '/api/documents/today'),
+  });
+}
+
+/**
+ * Today's entry in Class (D43): today's, or a Class draft never posted carried into today, or null for a new
+ * one. Asked for when + Write → Entry is tapped, since carrying a draft over changes it.
+ */
+export function useOpenTodayInClass() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<z.infer<typeof TodayClassEntry>>('POST', '/api/documents/today/class'),
+    onSuccess: ({ id }) => {
+      if (id) void queryClient.invalidateQueries({ queryKey: diaryKeys.entry(id) });
+      void queryClient.invalidateQueries({ queryKey: diaryKeys.today });
+    },
+  });
+}
 
 export function useMyDocuments(month: string, enabled = true) {
   return useQuery({
@@ -93,6 +123,7 @@ export function storeOwnDocument(queryClient: QueryClient, document: OwnDocument
         audio: [],
         homework: null,
         reviewed: false,
+        classDayTakenBy: null,
       };
     }
     const audio =
@@ -102,6 +133,7 @@ export function storeOwnDocument(queryClient: QueryClient, document: OwnDocument
     return { ...old, ...document, audio };
   });
   void queryClient.invalidateQueries({ queryKey: ['documents', 'mine'] });
+  void queryClient.invalidateQueries({ queryKey: diaryKeys.today });
   void queryClient.invalidateQueries({ queryKey: diaryKeys.versions(document.id) });
   // A homework response changes my status on its prompt and my To do in Class (D41, D42).
   if (document.homeworkId) {
@@ -116,9 +148,16 @@ export interface EntryContent {
 }
 
 export const saveEntry = {
-  /** `homeworkId` makes the new entry a response to that prompt, for good (D41). */
-  create: (content: EntryContent, homeworkId?: string) =>
-    api<OwnDocument>('POST', '/api/documents', homeworkId ? { ...content, homeworkId } : content),
+  /**
+   * `homeworkId` makes the new entry a response to that prompt, for good (D41); otherwise `origin` says
+   * whether it's written in the Diary or in Class (D43).
+   */
+  create: (content: EntryContent, homeworkId?: string, origin: WriteOrigin = 'diary') =>
+    api<OwnDocument>(
+      'POST',
+      '/api/documents',
+      homeworkId ? { ...content, homeworkId } : { ...content, origin },
+    ),
   draft: (id: string, content: EntryContent) =>
     api<OwnDocument>('PUT', `/api/documents/${id}/draft`, content),
   submit: (id: string, content: EntryContent) =>

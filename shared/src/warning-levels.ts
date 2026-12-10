@@ -11,10 +11,8 @@ const HOUR = 60 * 60 * 1000;
 
 /** Per user, per day of their own (D45). Each warns once, when the day's count first reaches it. */
 export const DAILY_WARNINGS = {
-  /** New entries created (cap: 20). */
-  create: 10,
-  /** First submissions, 提交 (cap: 20). */
-  submit: 10,
+  /** First submissions, 提交 (cap: 10). */
+  submit: 5,
   /** Updates of submitted entries, 更新 (cap: 50). */
   update: 25,
   /** Comments submitted or resubmitted by a leader (no cap; drafts don't count). */

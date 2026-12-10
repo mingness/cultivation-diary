@@ -1,7 +1,8 @@
 /**
  * 誰可以閱讀 (D37): one choice for who reads an entry, in the editor and on the owner's entry. 只有我 keeps it to
  * the author; 導師 sends it (the first 提交), so leaders read and comment; 導師和同班學員 also shares it with the
- * class (spec §5.3). Each change takes effect at once. Sending, sharing and going back to 只有我 ask first;
+ * class (spec §5.3). Each change takes effect at once. The class is greyed out when it already has another of
+ * the author's entries for this entry's day (D43). Sending, sharing and going back to 只有我 ask first;
  * going back is refused once someone else has commented, since it is a conversation by then.
  */
 import { useId, useState } from 'react';
@@ -29,6 +30,7 @@ export function AudienceControl({
   access,
   unsharedByLeader,
   hasComments,
+  classTaken = false,
   canSend,
   send,
   homework = false,
@@ -41,6 +43,8 @@ export function AudienceControl({
   unsharedByLeader: boolean;
   /** Someone else has sent a comment, so it can't go back to 只有我. */
   hasComments: boolean;
+  /** The class already has another of my entries for this entry's day (D43), so it can't be shared. */
+  classTaken?: boolean;
   /** Whether the writing can be sent now (e.g. within the length limit). */
   canSend: boolean;
   /**
@@ -132,7 +136,10 @@ export function AudienceControl({
     {
       value: 'class',
       label: homework ? 'audience.homeworkClass' : 'audience.class',
-      disabled: (current === 'me' && !canSend) || (unsharedByLeader && current !== 'class'),
+      disabled:
+        (current === 'me' && !canSend) ||
+        (unsharedByLeader && current !== 'class') ||
+        (classTaken && current !== 'class'),
     },
   ];
   const hint: MessageKey =
@@ -189,6 +196,7 @@ export function AudienceControl({
           <span>{t(hint)}</span>
           {sent && hasComments && <span>{t('audience.meLocked')}</span>}
           {unsharedByLeader && current !== 'class' && <span>{t('share.unsharedByLeader')}</span>}
+          {classTaken && current !== 'class' && <span>{t('audience.classTaken')}</span>}
         </div>
       </fieldset>
       <ConfirmDialog

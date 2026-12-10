@@ -16,6 +16,7 @@ import {
   TEST_PASSWORD,
   type Signin,
   type TestApp,
+  shiftEntriesBack,
 } from '../helpers/app.js';
 
 let t: TestApp;
@@ -56,11 +57,13 @@ beforeAll(async () => {
  * unshared by the leader.
  */
 async function entry(
-  owner: Who,
+  owner: Who & { id: string },
   title: string,
   body: string,
   share: 'shared' | 'unshared' | 'private' = 'shared',
 ): Promise<string> {
+  // One entry a day (D43): earlier ones move to earlier days, keeping today for this one.
+  await shiftEntriesBack(t, owner.id);
   const { id } = (await call(owner, 'POST', '/api/documents', { title, body })).json();
   await call(owner, 'POST', `/api/documents/${id}/submit`, { title, body });
   if (share !== 'private')

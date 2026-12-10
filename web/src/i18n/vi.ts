@@ -116,6 +116,7 @@ export const vi: Messages = {
 
   'diary.title': 'Nhật ký của tôi',
   'diary.write': 'Viết bài',
+  'diary.today': 'Bài hôm nay', // D43, for the reviewer
   'diary.empty': 'Tháng này chưa có bài nào',
   'diary.emptyAll': 'Tháng này bạn chưa viết gì', // D42, for the reviewer
   'diary.show': 'Hiển thị', // D42, for the reviewer
@@ -186,6 +187,23 @@ export const vi: Messages = {
   'audience.backDone': 'Giờ chỉ bạn thấy được bài này.',
   'audience.classDone': 'Đã chia sẻ với cả lớp.',
   'audience.leadersDone': 'Không còn chia sẻ với cả lớp.',
+  // One entry a day and Class entries (D43, 2026-12-10): drafted, for the reviewer.
+  'audience.classTaken': 'Lớp đã có một bài của bạn cho ngày này.',
+  'post.button': 'Đăng lên lớp',
+  'post.unposted': 'Viết cho lớp. Chỉ bạn thấy được cho đến khi đăng.',
+  'post.posted': 'Đã đăng lên lớp: người hướng dẫn và các bạn cùng lớp đọc được và bình luận.',
+  'post.unshared':
+    'Người quản lý lớp đã ngừng chia sẻ bài này. Hãy đăng một thay đổi để đăng lại lên lớp.',
+  'post.confirmTitle': 'Đăng lên lớp?',
+  'post.confirmBody':
+    'Người hướng dẫn và mọi người trong lớp sẽ đọc được và bình luận. Bạn có thể rút lại cho đến khi có người bình luận.',
+  'post.done': 'Đã đăng lên lớp.',
+  'post.takeBack': 'Rút lại',
+  'post.takeBackTitle': 'Rút lại bài này?',
+  'post.takeBackBody':
+    'Lớp và người hướng dẫn sẽ không còn thấy bài. Bài vẫn ở đây dưới dạng nháp, bạn có thể đăng lại.',
+  'post.takenBack': 'Đã rút lại. Giờ chỉ bạn thấy được.',
+  'post.takeBackLocked': 'Bài đã có bình luận nên không thể rút lại.',
 
   'editor.newTitle': 'Viết bài',
   'editor.editTitle': 'Sửa bài',
@@ -278,7 +296,6 @@ export const vi: Messages = {
   'status.offline': 'Đang ngoại tuyến, vui lòng thử lại sau',
   'status.failed': 'Chưa lưu',
 
-  'limit.create': 'Hôm nay bạn đã bắt đầu {max} bài, đạt giới hạn mỗi ngày.',
   'limit.submit': 'Hôm nay bạn đã gửi {max} bài mới, đạt giới hạn mỗi ngày.',
   'limit.update': 'Hôm nay bạn đã đăng thay đổi {max} lần, đạt giới hạn mỗi ngày.',
   // For review (added 2026-11-14 with announcements).
@@ -349,8 +366,7 @@ export const vi: Messages = {
   'class.writeHomework': 'Bài tập', // D42, for the reviewer
   'class.writeHomeworkHint': 'Một đề bài để cả lớp trả lời, có thể đặt hạn nộp.', // D42, for the reviewer
   'class.writeEntry': 'Bài viết', // D42, for the reviewer
-  'class.writeEntryHint':
-    'Bài của riêng bạn; bạn chọn ai được đọc: chỉ mình bạn, người hướng dẫn hoặc cả lớp.', // D42, for the reviewer
+  'class.writeEntryHint': 'Bài hôm nay của bạn, viết cho cả lớp.', // D43, for the reviewer
   'announcement.chip': 'Thông báo',
   'announcement.edited': 'Đã sửa {time}',
   'announcement.seen': '{read}/{of} người đã đọc',
@@ -800,6 +816,8 @@ export const vi: Messages = {
     'Người hướng dẫn đã ngừng chia sẻ bài này. Hãy đăng một thay đổi để chia sẻ lại.',
   'error.has_comments': 'Bài này đã có lời phê nên không thể trở lại Chỉ mình tôi.',
   'error.homework_answered': 'Bạn đã trả lời bài tập này rồi, nên bài đã được mở.',
+  'error.day_has_entry': 'Bạn đã có bài hôm nay, nên bài đã được mở.', // D43, for the reviewer
+  'error.day_has_shared_entry': 'Lớp đã có một bài của bạn cho ngày đó.', // D43, for the reviewer
   'error.invalid_credentials':
     'Sai tên đăng nhập hoặc mật khẩu, hoặc tài khoản đang chờ đặt lại mật khẩu.',
   'error.captcha_failed': 'Câu trả lời xác minh sai hoặc đã hết hạn. Đây là hình mới.',

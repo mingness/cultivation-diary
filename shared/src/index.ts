@@ -56,6 +56,16 @@ export const ErrorCode = {
    * names it, so the app can open it instead.
    */
   HomeworkAnswered: 'homework_answered',
+  /**
+   * The writer already has today's Diary entry, or today's entry in this class (D43); `details.documentId`
+   * names it, so the app can open it instead.
+   */
+  DayHasEntry: 'day_has_entry',
+  /**
+   * The class already has the writer's entry for that day, written there or a Diary entry shared with it
+   * (D43); `details.documentId` names it.
+   */
+  DayHasSharedEntry: 'day_has_shared_entry',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 

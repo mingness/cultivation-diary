@@ -185,7 +185,10 @@ function longText(chars: number): string {
 
 interface SeedEntry {
   readonly owner: string;
+  /** Each owner has one Diary entry and one Class entry a day at most (D43). */
   readonly daysAgo: number;
+  /** Written in Class (D43): posted to the class by its first submission. Default: the Diary. */
+  readonly origin?: 'class';
   readonly title: string;
   /** Bodies submitted in order: the last is what leaders see, earlier ones become history versions. */
   readonly submissions: readonly string[];
@@ -416,6 +419,35 @@ export const SEED_ENTRIES: readonly SeedEntry[] = [
         body: p('Noticing that is already practice. Thank you for sharing it.'),
       },
     ],
+  },
+  // Entries written in Class (D43): posted today, a draft from an earlier day that Class's Today's entry
+  // carries over, and one a leader stopped sharing, which waits for its author's next change.
+  {
+    owner: 'student.daily',
+    daysAgo: 0,
+    origin: 'class',
+    title: 'Walking meditation together',
+    submissions: [
+      p('We walked slowly around the hall after the reading. My feet were cold, my mind was warm.'),
+    ],
+  },
+  {
+    owner: 'student.full',
+    daysAgo: 2,
+    origin: 'class',
+    title: 'A question for the class',
+    submissions: [],
+    draft: p(
+      'How do you keep reciting when the house is noisy? I started writing this the other day',
+    ),
+  },
+  {
+    owner: 'student.vietnamese',
+    daysAgo: 2,
+    origin: 'class',
+    title: 'Niệm Phật trên xe buýt',
+    submissions: [p('Hôm nay tôi niệm Phật suốt chuyến xe buýt về nhà, lòng thấy nhẹ nhàng.')],
+    unsharedByLeader: true,
   },
   {
     owner: 'student.vietnamese',
@@ -836,6 +868,7 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
     const { document } = await createDocument(dayCtx, owner.id, {
       title: entry.title,
       body: entry.draft && entry.submissions.length === 0 ? entry.draft : first,
+      origin: entry.origin ?? 'diary',
     });
     const submittedNotes: string[] = [];
     for (let i = 0; i < (entry.audio?.submitted ?? 0); i++) {
@@ -855,7 +888,8 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
       await removeAudio(dayCtx, owner, document.id, id);
     }
     for (let i = 0; i < (entry.audio?.pending ?? 0); i++) await record();
-    if (entry.access === 'course' || entry.unsharedByLeader) {
+    // A Class entry was shared by its first submission; a Diary entry is shared by its author.
+    if (!entry.origin && (entry.access === 'course' || entry.unsharedByLeader)) {
       await changeAccess(dayCtx, owner, document.id, { kind: 'share', scope: 'course' });
     }
     if (entry.unsharedByLeader) {

@@ -78,13 +78,13 @@ show (the seed command prints the same list; `server/src/services/seed.ts` has t
 | `leader.reviewer` | COURSE_LEADER | No diary of their own (empty state); comments and unshares |
 | `ta.helper` | TA | Reviews shared entries only (D41): entries sent to leaders only never appear in their lists (no To leaders filter). Keeps a diary (one entry sent to leaders, one shared), comments, set the homework due soon, answered one, has a homework draft |
 | `leader.english` | COURSE_LEADER | A shared entry, comments (one on a Vietnamese entry), a homework prompt with no due date and not pinned |
-| `student.full` | NORMAL_USER | Every entry state: draft, shared, unshared by a leader, 4 updates (history keeps the newest 3), 2 photos, a long entry (length counter), a draft too long to submit, new, seen and draft comments, a former leader's comment, an entry last month. Homework: reviewed with a comment; another changed after review (sent again) |
+| `student.full` | NORMAL_USER | Every entry state: draft, shared, unshared by a leader, 4 updates (history keeps the newest 3), 2 photos, a long entry (length counter), a draft too long to submit, new, seen and draft comments, a former leader's comment, an entry last month; a Class draft never posted, from two days ago, which Class's + Write carries into today (D43). Homework: reviewed with a comment; another changed after review (sent again) |
 | `student.shared` | NORMAL_USER | Shares entries with the class (one last month) and both homework responses |
 | `student.commented` | NORMAL_USER | A private entry with a submitted and a draft comment |
-| `student.daily` | NORMAL_USER | Reports 1080 every day; one shared entry with a TA's and an English comment; hasn't answered either homework (one overdue) |
+| `student.daily` | NORMAL_USER | Reports 1080 every day; one shared entry with a TA's and an English comment; today's Class entry, posted (D43); hasn't answered either homework (one overdue) |
 | `student.new` | NORMAL_USER | No entries yet (empty diary); one count; hid the overdue homework |
 | `student.exleader` | NORMAL_USER | A former leader: their shared entry keeps its voice note (D35) |
-| `student.vietnamese` | NORMAL_USER | Writes in Vietnamese: a shared entry, one sent to leaders with an English comment, a draft; a homework response sent but not yet reviewed, another in draft; replies |
+| `student.vietnamese` | NORMAL_USER | Writes in Vietnamese: a shared entry, one sent to leaders with an English comment, a draft, a Class entry a leader stopped sharing (D43); a homework response sent but not yet reviewed, another in draft; replies |
 | `student.locked` | NORMAL_USER | Waiting for a password reset: can't sign in until an admin sets one |
 
 `leader.departed` is created, comments and posts an announcement, and is deleted again, so `student.full`'s

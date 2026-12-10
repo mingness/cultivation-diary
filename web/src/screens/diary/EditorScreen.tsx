@@ -5,6 +5,9 @@
  *
  * A new entry exists only in the editor until its first save; that save creates it on the server and the
  * address changes from /diary/new/edit to the entry's own, without remounting the editor.
+ *
+ * Where it was written decides who reads it (D43): a Diary entry has the who-can-read choice; an entry
+ * started from Class (`?from=class`) is for the class, posted with Post to class.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Link, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -20,6 +23,7 @@ import {
   visibleCharCount,
   type Access,
   type EntryHomework,
+  type WriteOrigin,
 } from '@diary/shared';
 import { useAnnouncement } from '../../api/announcements.js';
 import { ApiError, NETWORK_ERROR } from '../../api/client.js';
@@ -28,6 +32,7 @@ import {
   saveEntry,
   storeOwnDocument,
   useEntry,
+  useToday,
   type EntryContent,
   type OwnerEntry,
 } from '../../api/diary.js';
@@ -49,6 +54,7 @@ import { contentExtensions, countImages } from './schema.js';
 import { EditorVoiceNotes } from './VoiceNotes.js';
 import { homeworkPath } from '../class/paths.js';
 import { AudienceControl } from './AudienceControl.js';
+import { ClassPostControl } from './ClassPostControl.js';
 import contentStyles from './content.module.css';
 import styles from './EditorScreen.module.css';
 
@@ -92,10 +98,20 @@ export function EditorScreen() {
   const initial = isNew ? null : (query.data as OwnerEntry);
   const homework =
     initial?.homework ?? (prompt.data ? { id: prompt.data.id, title: prompt.data.title } : null);
+  const fromClass = params.get('from') === 'class';
   // Writing started in Class (D42) and homework responses go back to Class when opened directly.
-  const back = homework || params.get('from') === 'class' ? '/class' : '/diary';
+  const back = homework || fromClass ? '/class' : '/diary';
+  // A new entry started in Class is a Class entry (D43); an existing one keeps where it was written.
+  const classEntry = initial ? initial.origin === 'class' : fromClass && !homework;
   // Same element in both cases, so the first save of a new entry (which changes the address) keeps it mounted.
-  return <EntryEditor initial={initial} homework={homework} back={back} />;
+  return (
+    <EntryEditor
+      initial={initial}
+      homework={homework}
+      origin={classEntry ? 'class' : 'diary'}
+      back={back}
+    />
+  );
 }
 
 /** What the editor knows about the entry on the server, updated after every write. */
@@ -129,11 +145,14 @@ function serverStateOf(entry: OwnerEntry | null): ServerState {
 function EntryEditor({
   initial,
   homework,
+  origin,
   back: backAtStart,
 }: {
   initial: OwnerEntry | null;
   /** The homework prompt this entry answers (D41), fixed when it's created. */
   homework: EntryHomework;
+  /** Written in the Diary or in Class (D43); a homework response passes `diary` and is its own kind. */
+  origin: WriteOrigin;
   /** Where Back goes when there's no page to return to. */
   back: string;
 }) {
@@ -203,6 +222,10 @@ function EntryEditor({
   // Going back to 只有我 happens there too, so the cached entry also says whether leaders have it.
   const submittedOnce = live?.view === 'owner' ? live.submitted !== null : server.submittedOnce;
   const hasComments = live?.view === 'owner' && live.comments.length > 0;
+  // The class already has another entry of mine for this entry's day (D43); before the first save, for today.
+  const today = useToday().data;
+  const classTaken =
+    live?.view === 'owner' ? live.classDayTakenBy !== null : !server.id && today?.class != null;
   // A new entry can't have been unshared; otherwise the server's answer decides (a refusal explains itself).
   const unsharedByLeader = live?.view === 'owner' && live.unsharedByLeader;
   // Voice notes (D35) are saved as they're kept, so the cached entry is their truth; pending ones need 更新.
@@ -248,7 +271,7 @@ function EntryEditor({
         let saved = null;
         if (!id) {
           // The first save creates the entry, with this content as its draft.
-          saved = await saveEntry.create(content, homework?.id);
+          saved = await saveEntry.create(content, homework?.id, origin);
           id = saved.id;
           storeOwnDocument(queryClient, saved);
           if (!options.leaving) {
@@ -280,11 +303,16 @@ function EntryEditor({
         return saved.id;
       } catch (error) {
         const apiError = error instanceof ApiError ? error : null;
-        // Already answered (on another device, say): open that response instead (D41).
-        const existing =
-          apiError?.code === ErrorCode.HomeworkAnswered && apiError.details.documentId;
-        if (existing) {
-          toast.show(tError(ErrorCode.HomeworkAnswered));
+        // Already answered, or today's entry already written (on another device, say): open that one instead
+        // (D41, D43). Only a first save creates, so only it meets these.
+        const opensExisting =
+          apiError?.code === ErrorCode.HomeworkAnswered ||
+          (!server.id &&
+            (apiError?.code === ErrorCode.DayHasEntry ||
+              apiError?.code === ErrorCode.DayHasSharedEntry));
+        const existing = opensExisting && apiError?.details.documentId;
+        if (apiError && existing) {
+          toast.show(tError(apiError.code));
           ownAddress.current = `/diary/${String(existing)}/edit`;
           void navigate(ownAddress.current, { replace: true });
           return null;
@@ -303,6 +331,7 @@ function EntryEditor({
    * too. A first 提交 is never shared yet.
    */
   function submitNotice(wasSubmitted: boolean, access: Access): MessageKey {
+    if (origin === 'class' && !homework && !wasSubmitted) return 'post.done';
     if (access !== 'private' && wasSubmitted) return 'editor.updatedShared';
     // A homework response reaches leaders and TAs (D41); a leader's own entry the other leaders.
     if (homework) return wasSubmitted ? 'editor.updatedHomework' : 'editor.submittedHomework';
@@ -313,7 +342,7 @@ function EntryEditor({
   function messageFor(error: ApiError | null): Message {
     if (error?.code === ErrorCode.LimitReached) {
       const limit = String(error.details.limit ?? '');
-      if (limit === 'create' || limit === 'submit' || limit === 'update') {
+      if (limit === 'submit' || limit === 'update') {
         return {
           kind: 'warning',
           text: `${t(`limit.${limit}`, { max: DAILY_LIMITS[limit] })} ${t('limit.resets')}`,
@@ -436,16 +465,28 @@ function EntryEditor({
         ensureEntry={() => (server.id ? Promise.resolve(server.id) : persist('draft'))}
       />
 
-      <AudienceControl
-        documentId={server.id}
-        sent={submittedOnce}
-        access={access}
-        unsharedByLeader={unsharedByLeader}
-        hasComments={hasComments}
-        canSend={buttons.canSend}
-        send={({ quiet }) => persist('submit', { quiet })}
-        homework={homework !== null}
-      />
+      {origin === 'class' && !homework ? (
+        <ClassPostControl
+          documentId={server.id}
+          sent={submittedOnce}
+          unsharedByLeader={unsharedByLeader}
+          hasComments={hasComments}
+          canSend={buttons.canSend}
+          send={() => persist('submit')}
+        />
+      ) : (
+        <AudienceControl
+          documentId={server.id}
+          sent={submittedOnce}
+          access={access}
+          unsharedByLeader={unsharedByLeader}
+          hasComments={hasComments}
+          classTaken={classTaken}
+          canSend={buttons.canSend}
+          send={({ quiet }) => persist('submit', { quiet })}
+          homework={homework !== null}
+        />
+      )}
 
       <div aria-live="polite">
         {message && (

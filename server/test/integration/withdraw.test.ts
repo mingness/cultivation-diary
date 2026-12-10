@@ -16,6 +16,7 @@ import {
   TEST_PASSWORD,
   type Signin,
   type TestApp,
+  shiftEntriesBack,
 } from '../helpers/app.js';
 
 let t: TestApp;
@@ -49,7 +50,13 @@ const own = async (who: Who, id: string) =>
 const comment = (leader: Who, id: string, state: 'draft' | 'submitted', body = '<p>c</p>') =>
   call(leader, 'PUT', `/api/documents/${id}/comments/mine`, { body, state });
 
-async function sent(owner: Who, title: string, body = '<p>sent</p>'): Promise<string> {
+async function sent(
+  owner: Who & { id: string },
+  title: string,
+  body = '<p>sent</p>',
+): Promise<string> {
+  // One entry a day (D43): earlier ones move to earlier days, keeping today for this one.
+  await shiftEntriesBack(t, owner.id);
   const { id } = (await call(owner, 'POST', '/api/documents', { title, body })).json();
   expect(
     (await call(owner, 'POST', `/api/documents/${id}/submit`, { title, body })).statusCode,
@@ -138,6 +145,7 @@ describe('taking an entry back (D37)', () => {
     expect((await withdraw(other, id)).statusCode).toBe(404);
     expect((await withdraw(admin, id)).statusCode).toBe(403);
     expect((await withdraw(null, id)).statusCode).toBe(401);
+    await shiftEntriesBack(t, owner.id);
     const draft = (await call(owner, 'POST', '/api/documents', { title: 'd', body: '' })).json().id;
     expect(code(await withdraw(owner, draft))).toBe('invalid_transition');
   });

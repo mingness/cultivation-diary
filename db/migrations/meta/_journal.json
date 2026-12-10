@@ -148,6 +148,13 @@
       "when": 1796900790088,
       "tag": "0020_user_time_zone",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796902575410,
+      "tag": "0021_one_entry_a_day",
+      "breakpoints": true
     }
   ]
 }

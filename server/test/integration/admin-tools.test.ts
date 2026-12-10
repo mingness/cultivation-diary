@@ -152,10 +152,19 @@ describe('seed entries (spec §11)', () => {
         )
         .reduce((sum, r) => sum + r.n, 0);
     expect(count(null, 'course')).toBeGreaterThanOrEqual(3);
-    const { rows: unshared } = await t.testDb.database.pool.query<{ n: number }>(
-      'SELECT count(*)::int AS n FROM documents WHERE unshared_by_leader_at IS NOT NULL',
+    // Unshared by a leader: a Diary entry, and a Class entry waiting for its author's change (D43).
+    const { rows: unshared } = await t.testDb.database.pool.query<{ origin: string; n: number }>(
+      'SELECT origin::text, count(*)::int AS n FROM documents WHERE unshared_by_leader_at IS NOT NULL GROUP BY 1',
     );
-    expect(unshared[0]!.n).toBe(1);
+    expect(Object.fromEntries(unshared.map((r) => [r.origin, r.n]))).toEqual({
+      diary: 1,
+      class: 1,
+    });
+    // Class entries posted, and one never posted for Today's entry to carry over (D43).
+    const { rows: classEntries } = await t.testDb.database.pool.query<{ posted: boolean }>(
+      "SELECT first_submitted_at IS NOT NULL AS posted FROM documents WHERE origin = 'class'",
+    );
+    expect(new Set(classEntries.map((r) => r.posted))).toEqual(new Set([true, false]));
     expect(count('draft', null)).toBeGreaterThanOrEqual(1);
     expect(count('submitted_with_draft', null)).toBeGreaterThanOrEqual(1);
     // An entry with more updates than history keeps (spec §5.2).

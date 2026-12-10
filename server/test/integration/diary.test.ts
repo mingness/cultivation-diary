@@ -10,6 +10,8 @@ import {
   MeResponse,
   MyDocumentList,
   OwnDocument,
+  OwnerEntryView,
+  TodayEntries,
 } from '@diary/shared';
 import { activityEvents, alerts, comments, documents } from '../../src/db/schema.js';
 import { EMPTY_PROFILE } from '../../src/services/profiles.js';
@@ -35,7 +37,7 @@ afterAll(async () => {
 });
 
 let n = 0;
-async function writer(role: 'NORMAL_USER' | 'COURSE_LEADER' = 'NORMAL_USER') {
+async function writer(role: 'NORMAL_USER' | 'TA' | 'COURSE_LEADER' = 'NORMAL_USER') {
   const username = `w${++n}x${Date.now() % 10000}`;
   const user = await createUser(t.ctx, {
     username,
@@ -68,6 +70,23 @@ const submit = (who: Who, id: string, title: string, body: string) =>
 const read = (who: Who, id: string) =>
   t.app.inject({ method: 'GET', url: `/api/documents/${id}`, headers: as(who) });
 const code = (res: { json: () => unknown }) => ErrorBody.parse(res.json());
+const share = (who: Who, id: string, action: 'share' | 'unshare' = 'share') =>
+  t.app.inject({
+    method: 'POST',
+    url: `/api/documents/${id}/access`,
+    headers: as(who),
+    payload: action === 'share' ? { action, scope: 'course' } : { action },
+  });
+const withdraw = (who: Who, id: string) =>
+  t.app.inject({ method: 'POST', url: `/api/documents/${id}/withdraw`, headers: as(who) });
+const today = async (who: Who, headers: Record<string, string> = as(who)) =>
+  TodayEntries.parse(
+    (await t.app.inject({ method: 'GET', url: '/api/documents/today', headers })).json(),
+  );
+const openTodayInClass = async (who: Who) =>
+  (
+    await t.app.inject({ method: 'POST', url: '/api/documents/today/class', headers: as(who) })
+  ).json().id as string | null;
 const doc = (res: { json: () => unknown }) => OwnDocument.parse(res.json());
 const png = (bytes: number) =>
   `<img src="data:image/png;base64,${Buffer.alloc(bytes, 1).toString('base64')}">`;
@@ -115,26 +134,23 @@ describe('lifecycle (spec §5.1, §5.2)', () => {
 
   it('dates entries in the writer’s own day, in the zone their device last sent (D45)', async () => {
     const w = await writer();
-    const createFrom = (headers: Record<string, string>) =>
-      t.app.inject({ method: 'POST', url: '/api/documents', headers, payload: { title: 'z' } });
     const { cookie, csrf } = w;
     // The test clock reads a little after 02:00 UTC: 16:00 that day in Kiritimati (UTC+14), 22:00 the evening
     // before in New York, and before 04:00 in UTC, so the day before there too.
     const kiritimati = t.clock.now().toISOString().slice(0, 10);
     const newYork = addDays(kiritimati, -1);
-    expect(doc(await createFrom(as(w, 'Pacific/Kiritimati'))).diaryDate).toBe(kiritimati);
+    expect((await today(w, as(w, 'Pacific/Kiritimati'))).date).toBe(kiritimati);
     // A request without a zone, or with one that doesn't exist, keeps the zone last sent (UTC would differ).
-    expect(doc(await createFrom({ cookie, 'x-csrf-token': csrf })).diaryDate).toBe(kiritimati);
-    expect(doc(await createFrom(as(w, 'Mars/Olympus_Mons'))).diaryDate).toBe(kiritimati);
-    expect(doc(await createFrom(as(w, 'America/New_York'))).diaryDate).toBe(newYork);
-  });
-
-  it('several entries can share a date', async () => {
-    const w = await writer();
-    const a = doc(await create(w, { title: 'a' }));
-    const b = doc(await create(w, { title: 'b' }));
-    expect(a.diaryDate).toBe(b.diaryDate);
-    expect(a.id).not.toBe(b.id);
+    expect((await today(w, { cookie, 'x-csrf-token': csrf })).date).toBe(kiritimati);
+    expect((await today(w, as(w, 'Mars/Olympus_Mons'))).date).toBe(kiritimati);
+    expect((await today(w, as(w, 'America/New_York'))).date).toBe(newYork);
+    const created = await t.app.inject({
+      method: 'POST',
+      url: '/api/documents',
+      headers: as(w, 'America/New_York'),
+      payload: { title: 'z' },
+    });
+    expect(doc(created).diaryDate).toBe(newYork);
   });
 
   it('sanitises on the way in: what is stored and shown is safe', async () => {
@@ -191,7 +207,7 @@ describe('privacy', () => {
     await submit(w, a.id, 'a', `<p>${secret}</p>`);
     await submit(w, a.id, 'a', `<p>${secret} v2</p>`);
     await draft(w, a.id, 'a', `<p>${secret} draft</p>`);
-    const b = doc(await create(w, { title: 'b', body: `<p>${secret}</p>` }));
+    const b = doc(await create(w, { title: 'b', body: `<p>${secret}</p>`, origin: 'class' }));
     const { rows } = await t.testDb.database.pool.query(
       `SELECT string_agg(row_to_json(d)::text, '') AS docs,
               (SELECT string_agg(row_to_json(v)::text, '') FROM document_versions v) AS versions
@@ -258,41 +274,27 @@ describe('per-entry limits (spec §5.5)', () => {
 });
 
 describe('daily limits (spec §5.5)', () => {
-  it(`allows ${DAILY_LIMITS.create} new entries a day, then explains when it resets; nothing is refunded`, async () => {
+  it(`allows ${DAILY_LIMITS.submit} first submissions a day, take-backs included; warns at ${DAILY_WARNINGS.submit} and says when it resets`, async () => {
     const w = await writer();
-    const ids: string[] = [];
-    for (let i = 0; i < DAILY_LIMITS.create; i++)
-      ids.push(doc(await create(w, { title: `e${i}` })).id);
-    // A SYS_ADMIN deleting one gives nothing back.
-    const admin = await signedInAdmin(t, { remember: true });
-    await t.app.inject({
-      method: 'DELETE',
-      url: `/api/admin/documents/${ids[0]}`,
-      headers: as(admin),
-    });
-    const refused = await create(w, { title: 'one too many' });
-    expect(refused.statusCode).toBe(409);
+    const { id } = doc(await create(w, { title: 's' }));
+    // Sending, taking back and sending again: each send is a first submission (D37), the cycle the cap stops.
+    for (let i = 1; i <= DAILY_LIMITS.submit; i++) {
+      expect((await submit(w, id, 's', `<p>${i}</p>`)).statusCode, `send ${i}`).toBe(200);
+      expect((await withdraw(w, id)).statusCode).toBe(200);
+    }
+    const refused = await submit(w, id, 's', '<p>once more</p>');
+    expect(code(refused)).toMatchObject({ code: 'limit_reached', details: { limit: 'submit' } });
     // The writer's next day starts at 04:00 in Shanghai (D45), 20:00 UTC.
-    const { details } = code(refused);
-    expect(details?.limit).toBe('create');
-    expect(new Date(String(details?.resetsAt)).getUTCHours()).toBe(20);
-    t.clock.advance(DAY);
-    expect((await create(w, { title: 'tomorrow' })).statusCode).toBe(201);
-  });
-
-  it('counts atomically: many simultaneous creates never exceed the limit, and warn once', async () => {
-    const w = await writer();
-    const results = await Promise.all(
-      Array.from({ length: DAILY_LIMITS.create + 8 }, () => create(w, { title: 'rush' })),
-    );
-    expect(results.filter((r) => r.statusCode === 201)).toHaveLength(DAILY_LIMITS.create);
-    expect(results.filter((r) => r.statusCode === 409)).toHaveLength(8);
-    // And exactly one of them reached the warning level.
+    expect(new Date(String(code(refused).details?.resetsAt)).getUTCHours()).toBe(20);
     const warnings = await t.ctx.db
       .select()
       .from(activityEvents)
       .where(and(eq(activityEvents.userId, w.id), eq(activityEvents.kind, 'elevated_activity')));
-    expect(warnings).toHaveLength(1);
+    expect(warnings.map((e) => e.detail)).toEqual([
+      { usage: 'submit', count: DAILY_WARNINGS.submit },
+    ]);
+    t.clock.advance(DAY);
+    expect((await submit(w, id, 's', '<p>tomorrow</p>')).statusCode).toBe(200);
   });
 
   it(`allows ${DAILY_LIMITS.update} updates a day; a refused one keeps the submitted text and flags the account`, async () => {
@@ -317,23 +319,6 @@ describe('daily limits (spec §5.5)', () => {
 });
 
 describe('daily warning levels (spec §5.5)', () => {
-  it(`flags the account once, at the ${DAILY_WARNINGS.create}th new entry of the day, without refusing anything`, async () => {
-    const w = await writer();
-    const flags = () => t.ctx.db.select().from(alerts).where(eq(alerts.userId, w.id));
-    for (let i = 1; i < DAILY_WARNINGS.create; i++) await create(w, { title: `e${i}` });
-    expect(await flags()).toEqual([]);
-    expect((await create(w, { title: 'warn' })).statusCode).toBe(201);
-    expect((await create(w, { title: 'past it' })).statusCode).toBe(201);
-    expect((await flags()).map((a) => a.rule)).toEqual(['elevated_activity']);
-    const events = await t.ctx.db
-      .select()
-      .from(activityEvents)
-      .where(and(eq(activityEvents.userId, w.id), eq(activityEvents.kind, 'elevated_activity')));
-    expect(events.map((e) => e.detail)).toEqual([
-      { usage: 'create', count: DAILY_WARNINGS.create },
-    ]);
-  });
-
   it('a per-entry refusal (too long, too many photos) is logged but does not flag the account', async () => {
     const w = await writer();
     const { id } = doc(await create(w, { title: 'long' }));
@@ -349,7 +334,7 @@ describe('daily warning levels (spec §5.5)', () => {
 });
 
 describe('my month list (spec §6.1)', () => {
-  it('lists my entries for a Beijing month, newest first, with the newest title and comment counts', async () => {
+  it('lists my entries for a month, newest first, with the newest title and comment counts', async () => {
     const w = await writer();
     const old = doc(await create(w, { title: 'September' }));
     await t.ctx.db
@@ -360,7 +345,7 @@ describe('my month list (spec §6.1)', () => {
     await submit(w, first.id, 'first', '<p>a</p>');
     await draft(w, first.id, 'first, renamed', '<p>b</p>');
     t.clock.advance(HOUR);
-    const second = doc(await create(w, { title: 'second' }));
+    const second = doc(await create(w, { title: 'second', origin: 'class' }));
     // Two submitted comments, one already seen by the owner; plus a leader's unseen draft, which doesn't count.
     const now = t.clock.now();
     const leaderIds = await Promise.all(
@@ -432,5 +417,144 @@ describe('activity and storage', () => {
       (await t.app.inject({ method: 'GET', url: '/api/me', headers: as(w) })).json(),
     ).user.storageBytes;
     expect(after - before).toBeGreaterThan(50_000);
+  });
+});
+
+describe('one entry a day (D43)', () => {
+  it.each(['NORMAL_USER', 'TA', 'COURSE_LEADER'] as const)(
+    '%s: one Diary entry and one Class entry a day; a second is refused naming the first',
+    async (role) => {
+      const w = await writer(role);
+      const diary = doc(await create(w, { title: 'd' }));
+      const again = await create(w, { title: 'd2' });
+      expect(code(again)).toMatchObject({
+        code: 'day_has_entry',
+        details: { documentId: diary.id },
+      });
+      const inClass = doc(await create(w, { title: 'c', origin: 'class' }));
+      expect(inClass.origin).toBe('class');
+      expect(code(await create(w, { title: 'c2', origin: 'class' }))).toMatchObject({
+        code: 'day_has_entry',
+        details: { documentId: inClass.id },
+      });
+      expect(await today(w)).toMatchObject({ diary: diary.id, class: inClass.id });
+      t.clock.advance(DAY);
+      expect(await today(w)).toMatchObject({ diary: null, class: null });
+      expect((await create(w, { title: 'tomorrow' })).statusCode).toBe(201);
+    },
+  );
+
+  it('homework responses never count', async () => {
+    const leader = await writer('COURSE_LEADER');
+    const w = await writer();
+    await create(w, { title: 'd' });
+    const posted = await t.app.inject({
+      method: 'POST',
+      url: '/api/announcements',
+      headers: as(leader),
+      payload: {
+        title: 'hw',
+        body: '<p>?</p>',
+        state: 'published',
+        pinned: true,
+        kind: 'homework',
+      },
+    });
+    const response = await create(w, {
+      title: 'hw',
+      homeworkId: posted.json().id,
+      origin: 'class',
+    });
+    expect(response.statusCode).toBe(201);
+    // A response whatever was asked, so it never takes the Class entry's place either.
+    expect(doc(response).origin).toBe('homework');
+    expect((await create(w, { title: 'c', origin: 'class' })).statusCode).toBe(201);
+  });
+
+  it('many simultaneous creates make exactly one entry', async () => {
+    const w = await writer();
+    const results = await Promise.all(
+      Array.from({ length: 8 }, () => create(w, { title: 'rush' })),
+    );
+    expect(results.filter((r) => r.statusCode === 201)).toHaveLength(1);
+    const refused = results.filter((r) => r.statusCode === 409);
+    expect(refused.map((r) => code(r).code)).toEqual(Array(7).fill('day_has_entry'));
+  });
+
+  it('posting a Class entry shares it with the class; its author can only take it back', async () => {
+    const w = await writer();
+    const { id } = doc(await create(w, { title: 'c', origin: 'class' }));
+    expect(doc(await draft(w, id, 'c', '<p>not yet</p>')).access).toBe('private');
+    expect(doc(await submit(w, id, 'c', '<p>for the class</p>')).access).toBe('course');
+    expect(code(await share(w, id, 'unshare')).code).toBe('invalid_transition');
+    const back = doc(await withdraw(w, id));
+    expect(back).toMatchObject({ state: 'draft', access: 'private' });
+    expect(code(await share(w, id)).code).toBe('not_submitted');
+    expect(doc(await submit(w, id, 'c', '<p>again</p>')).access).toBe('course');
+  });
+
+  it('a Diary entry shared with the class takes the class’s place for its day', async () => {
+    const w = await writer();
+    const diary = doc(await create(w, { title: 'd' }));
+    await submit(w, diary.id, 'd', '<p>d</p>');
+    expect((await share(w, diary.id)).statusCode).toBe(200);
+    // Writing in Class today opens the shared entry instead; creating one there is refused, naming it.
+    expect(await today(w)).toMatchObject({ diary: diary.id, class: diary.id });
+    expect(await openTodayInClass(w)).toBe(diary.id);
+    expect(code(await create(w, { title: 'c', origin: 'class' }))).toMatchObject({
+      code: 'day_has_shared_entry',
+      details: { documentId: diary.id },
+    });
+    // The author's own unsharing frees the place.
+    expect((await share(w, diary.id, 'unshare')).statusCode).toBe(200);
+    const inClass = doc(await create(w, { title: 'c', origin: 'class' }));
+    await submit(w, inClass.id, 'c', '<p>c</p>');
+    expect(code(await share(w, diary.id))).toMatchObject({
+      code: 'day_has_shared_entry',
+      details: { documentId: inClass.id },
+    });
+    // And the owner's view says so, for the who-can-read choice.
+    const view = OwnerEntryView.parse((await read(w, diary.id)).json());
+    expect(view.classDayTakenBy).toBe(inClass.id);
+  });
+
+  it('a leader’s unshare keeps the place and sends a Class entry back to its author until a change', async () => {
+    const leader = await writer('COURSE_LEADER');
+    const w = await writer();
+    const { id } = doc(await create(w, { title: 'c', origin: 'class' }));
+    await submit(w, id, 'c', '<p>c</p>');
+    expect((await share(leader, id, 'unshare')).statusCode).toBe(200);
+    expect(doc(await read(w, id))).toMatchObject({ access: 'private', unsharedByLeader: true });
+    // Sharing the day's Diary entry instead would get round the leader.
+    const diary = doc(await create(w, { title: 'd' }));
+    await submit(w, diary.id, 'd', '<p>d</p>');
+    expect(code(await share(w, diary.id))).toMatchObject({
+      code: 'day_has_shared_entry',
+      details: { documentId: id },
+    });
+    // Unchanged, it stays with its author; a change posts it again.
+    expect(doc(await submit(w, id, 'c', '<p>c</p>')).access).toBe('private');
+    expect(doc(await submit(w, id, 'c', '<p>changed</p>'))).toMatchObject({
+      access: 'course',
+      unsharedByLeader: false,
+    });
+  });
+
+  it('Today’s entry in Class carries a draft never posted into today, never one once posted', async () => {
+    const w = await writer();
+    const started = doc(await create(w, { title: 'c', body: '<p>a thought</p>', origin: 'class' }));
+    t.clock.advance(DAY);
+    expect(await today(w)).toMatchObject({ class: null });
+    expect(await openTodayInClass(w)).toBe(started.id);
+    const carried = doc(await read(w, started.id));
+    expect(carried.diaryDate).toBe(addDays(started.diaryDate, 1));
+    expect(carried.draft?.body).toBe('<p>a thought</p>');
+    expect(await today(w)).toMatchObject({ class: started.id });
+    // Posted and taken back, it has been seen: the next day it keeps its date and Class starts afresh.
+    await submit(w, started.id, 'c', '<p>a thought</p>');
+    await withdraw(w, started.id);
+    t.clock.advance(DAY);
+    expect(await openTodayInClass(w)).toBeNull();
+    expect(doc(await read(w, started.id)).diaryDate).toBe(carried.diaryDate);
   });
 });

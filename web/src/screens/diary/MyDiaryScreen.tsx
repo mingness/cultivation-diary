@@ -1,5 +1,5 @@
 /**
- * 我的日記 (FRONTEND.md §4.2): the write button, the month, and the month's entries in full, one after another
+ * 我的日記 (FRONTEND.md §4.2): the write button (Today's entry once today's is written, D43), the month, and the month's entries in full, one after another
  * (each with 編輯 and its sharing request), so reading back takes no clicks. While it's on screen it checks
  * every 30 s for new comments and entries (from another device) and says so with a toast.
  *
@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { useMyDocuments, type MyDocumentRow } from '../../api/diary.js';
+import { useMyDocuments, useToday, type MyDocumentRow } from '../../api/diary.js';
 import { buttonClass } from '../../components/Button.js';
 import { SegmentedControl } from '../../components/Field.js';
 import { Icon } from '../../components/Icon.js';
@@ -41,6 +41,7 @@ export function MyDiaryScreen() {
   const [params, setParams] = useSearchParams();
   const show: Show = params.get('show') === 'all' ? 'all' : 'entries';
   const query = useMyDocuments(month);
+  const todays = useToday().data?.diary ?? null;
   const rows = query.data?.documents.filter((row) => show === 'all' || !row.homework);
 
   // The previous poll of the month on screen; the first load of a month never raises a toast.
@@ -59,9 +60,12 @@ export function MyDiaryScreen() {
   return (
     <div className={styles.page}>
       <h1>{t('diary.title')}</h1>
-      <Link to="/diary/new/edit" className={buttonClass('primary', { wide: true })}>
+      <Link
+        to={todays ? `/diary/${todays}/edit` : '/diary/new/edit'}
+        className={buttonClass('primary', { wide: true })}
+      >
         <Icon name="pen" />
-        {t('diary.write')}
+        {t(todays ? 'diary.today' : 'diary.write')}
       </Link>
       <SegmentedControl<Show>
         legend={t('diary.show')}

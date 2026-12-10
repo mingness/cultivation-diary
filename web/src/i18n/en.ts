@@ -107,6 +107,7 @@ export const en: Messages = {
 
   'diary.title': 'My diary',
   'diary.write': 'Write an entry',
+  'diary.today': 'Today’s entry',
   'diary.empty': 'No entries this month yet',
   'diary.emptyAll': 'Nothing written this month yet',
   'diary.show': 'Show',
@@ -175,6 +176,22 @@ export const en: Messages = {
   'audience.backDone': 'Now only you can see this entry.',
   'audience.classDone': 'Shared with your class.',
   'audience.leadersDone': 'No longer shared with your class.',
+  'audience.classTaken': 'Your class already has an entry from you for this day.',
+  'post.button': 'Post to class',
+  'post.unposted': 'Written for your class. Only you can see it until you post it.',
+  'post.posted': 'Posted to your class: your leaders and classmates can read it and comment.',
+  'post.unshared':
+    'A class admin stopped sharing this entry. Publish a change to post it to your class again.',
+  'post.confirmTitle': 'Post to your class?',
+  'post.confirmBody':
+    'Your leaders and everyone in your class will be able to read it and comment. You can take it back until someone comments.',
+  'post.done': 'Posted to your class.',
+  'post.takeBack': 'Take back',
+  'post.takeBackTitle': 'Take this entry back?',
+  'post.takeBackBody':
+    'Your class and leaders will no longer see it. It stays here as a draft, and you can post it again.',
+  'post.takenBack': 'Taken back. Only you can see it now.',
+  'post.takeBackLocked': 'It has comments, so it can’t be taken back.',
 
   'editor.newTitle': 'Write an entry',
   'editor.editTitle': 'Edit entry',
@@ -264,7 +281,6 @@ export const en: Messages = {
   'status.offline': 'Offline, try again later',
   'status.failed': 'Not saved',
 
-  'limit.create': 'You’ve started {max} entries today, the daily limit.',
   'limit.submit': 'You’ve sent {max} new entries today, the daily limit.',
   'limit.update': 'You’ve published changes {max} times today, the daily limit.',
   'limit.announce': 'You’ve published {max} announcements today, the daily limit.',
@@ -329,8 +345,7 @@ export const en: Messages = {
   'class.writeHomework': 'Homework',
   'class.writeHomeworkHint': 'A prompt the class responds to, with an optional due date.',
   'class.writeEntry': 'Entry',
-  'class.writeEntryHint':
-    'Your own writing; you choose who reads it: just you, the leaders or the class.',
+  'class.writeEntryHint': 'Your entry for today, for the whole class.',
   'announcement.chip': 'Announcement',
   'announcement.edited': 'Edited {time}',
   'announcement.seen': 'Read by {read} of {of}',
@@ -771,6 +786,8 @@ export const en: Messages = {
     'A leader stopped sharing this entry. Publish a change to share it again.',
   'error.has_comments': 'This entry has comments, so it can’t go back to Only me.',
   'error.homework_answered': 'You already have a response to this homework, so it has been opened.',
+  'error.day_has_entry': 'You already have today’s entry, so it has been opened.',
+  'error.day_has_shared_entry': 'Your class already has an entry from you for that day.',
   'error.invalid_credentials':
     'Wrong username or password, or the account is waiting for a password reset.',
   'error.captcha_failed': 'The verification answer was wrong or expired. Here’s a new one.',

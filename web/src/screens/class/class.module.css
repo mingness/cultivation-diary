@@ -315,6 +315,15 @@
   text-decoration: none;
 }
 
+/* The Entry choice is a button (it asks the server which entry to open, D43), drawn like the links. */
+button.writeChoice {
+  width: 100%;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
 .writeChoice:hover,
 .writeChoice:focus-visible {
   border-color: var(--primary);

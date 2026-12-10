@@ -44,7 +44,7 @@ const cases = STATES.flatMap((state) =>
 describe('transitionAccess for submitted entries', () => {
   it.each(cases)('%s + %s by %s (locked=%s)', (state, event, party, locked) => {
     const result = transitionAccess(
-      { access: state, submitted: true, unsharedByLeader: locked },
+      { access: state, submitted: true, unsharedByLeader: locked, classEntry: false },
       EVENTS[event]!,
       party,
     );
@@ -61,10 +61,25 @@ describe('transitionAccess for never-submitted entries', () => {
   it.each(cases)('%s + %s by %s is refused as not_submitted', (state, event, party, locked) => {
     expect(
       transitionAccess(
-        { access: state, submitted: false, unsharedByLeader: locked },
+        { access: state, submitted: false, unsharedByLeader: locked, classEntry: false },
         EVENTS[event]!,
         party,
       ),
     ).toEqual({ ok: false, reason: 'not_submitted' });
+  });
+});
+
+describe('transitionAccess for entries written in Class (D43)', () => {
+  // Their audience is the class: the author changes nothing here (taking back is withdrawing), and a leader
+  // may only unshare, as on any entry.
+  it.each(cases)('%s + %s by %s (locked=%s)', (state, event, party, locked) => {
+    const result = transitionAccess(
+      { access: state, submitted: true, unsharedByLeader: locked, classEntry: true },
+      EVENTS[event]!,
+      party,
+    );
+    const expected =
+      party === 'leader' ? ALLOWED[`${state}/${event}/${party}/${locked}`] : undefined;
+    expect(result).toEqual(expected ?? { ok: false, reason: 'invalid_transition' });
   });
 });

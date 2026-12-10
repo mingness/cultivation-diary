@@ -206,3 +206,14 @@ export async function signedInAdmin(
   if (res.statusCode !== 200) throw new Error(`admin sign-in failed: ${res.body}`);
   return { ...signin, csrf: res.json().csrfToken, id: user.id, username, secret };
 }
+
+/**
+ * Moves all of a writer's entries one day back, so a test can write another entry today (D43 allows one Diary
+ * entry and one Class entry a day). Moving them together keeps each on a day of its own.
+ */
+export async function shiftEntriesBack(t: TestApp, ownerId: string): Promise<void> {
+  await t.testDb.database.pool.query(
+    `UPDATE documents SET diary_date = diary_date - 1 WHERE owner_id = $1`,
+    [ownerId],
+  );
+}

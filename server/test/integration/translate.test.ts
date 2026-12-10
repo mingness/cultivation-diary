@@ -131,13 +131,15 @@ describe('what each reader gets translated (spec §8)', () => {
 
   it('never sends images or markup, and sends nothing for an empty entry', async () => {
     const png = `<img src="data:image/png;base64,${Buffer.alloc(30, 1).toString('base64')}">`;
-    const res = await call(owner, 'POST', '/api/documents', {
+    // Writers of their own, since each may start one Diary entry a day (D43).
+    const [pictures, blank] = [await person(), await person()];
+    const res = await call(pictures, 'POST', '/api/documents', {
       title: 'pic',
       body: `<p>看${png}圖</p>`,
     });
-    expect(await sent(owner, { documentId: res.json().id })).toBe('看圖');
-    const empty = await call(owner, 'POST', '/api/documents', { title: 'empty', body: '' });
-    expect((await translate(owner, { documentId: empty.json().id })).json()).toEqual({ text: '' });
+    expect(await sent(pictures, { documentId: res.json().id })).toBe('看圖');
+    const empty = await call(blank, 'POST', '/api/documents', { title: 'empty', body: '' });
+    expect((await translate(blank, { documentId: empty.json().id })).json()).toEqual({ text: '' });
   });
 });
 
@@ -181,12 +183,13 @@ describe('failures and limits', () => {
   });
 
   it('refuses a text too long to translate without calling the provider', async () => {
-    const res = await call(owner, 'POST', '/api/documents', {
+    const writer = await person();
+    const res = await call(writer, 'POST', '/api/documents', {
       title: 'long',
       body: `<p>${'念'.repeat(TRANSLATE_LIMITS.maxChars + 1)}</p>`,
     });
     const before = fake.requests.length;
-    expect(code(await translate(owner, { documentId: res.json().id }))).toBe('too_large');
+    expect(code(await translate(writer, { documentId: res.json().id }))).toBe('too_large');
     expect(fake.requests).toHaveLength(before);
   });
 

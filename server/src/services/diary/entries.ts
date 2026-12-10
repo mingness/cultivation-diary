@@ -31,7 +31,7 @@ import { forbidden } from '../../http-errors.js';
 import { peopleByIds } from '../people.js';
 import { ownAudioNotes, submittedAudioNotes } from './audio.js';
 import { myComment, submittedComments } from './comments.js';
-import { notFound, toOwnDocument, type DocumentRow } from './documents.js';
+import { classDayTakenBy, notFound, toOwnDocument, type DocumentRow } from './documents.js';
 import { documentKey } from './keys.js';
 
 /** Who is reading: the actor plus a username for the audit record. */
@@ -150,6 +150,7 @@ export async function readEntry(ctx: AppContext, reader: Reader, id: string): Pr
       audio,
       homework: await homeworkOf(ctx, row),
       reviewed: await reviewedSinceSent(ctx, row),
+      classDayTakenBy: await classDayTakenBy(ctx, row),
     };
   }
 

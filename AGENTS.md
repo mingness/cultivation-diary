@@ -87,6 +87,10 @@ Keep this file up to date when commands, conventions or pitfalls change.
   `server/src/services/day.ts` (or `dayOf`/`dayStart` from `shared/`), never a fixed zone. Integration tests'
   `as()` sends `X-Time-Zone: Asia/Shanghai`, so the test clock's 02:00 UTC is 10:00 on the same date; pass
   another zone as its second argument to test from elsewhere.
+- **One entry a day** (D43): a writer has one Diary entry and one Class entry per day, and the class one place
+  a day; any write that could take a place calls `lockWriter` before locking the entry. An integration test
+  that needs several entries from one writer calls `shiftEntriesBack(t, ownerId)` (test helpers) before each,
+  or uses another writer; homework responses (`origin = 'homework'`) never count.
 - **Errors:** always `{code, message, requestId}`. Codes come from `ErrorCode` in `shared/`; the web app
   translates them. Never put stack traces or secrets in responses. Throw `HttpError` for anything the client
   should understand (even a 5xx such as 504); any other error becomes a generic `internal_error`.
