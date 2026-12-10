@@ -1,0 +1,36 @@
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.md {
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
+.lg {
+  width: 6rem;
+  height: 6rem;
+}
+
+/* Sized from the circle, so the letters fill it the same way at every text size. */
+.initials {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-family: var(--font-ui);
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+}
+
+.md.initials {
+  font-size: 1.75rem;
+}
+
+.lg.initials {
+  font-size: 2.25rem;
+}

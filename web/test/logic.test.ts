@@ -33,7 +33,7 @@ describe('sessionFromMe', () => {
       fontSize: 18,
       theme: 'system',
       email: null,
-      profile: { familyName: '', givenName: '', address: '', phone: '', photo: null },
+      profile: { name: '', phone: '', photo: null },
       totpEnabled,
       storageBytes: 0,
       leaderColour: null,

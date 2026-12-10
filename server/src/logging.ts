@@ -19,9 +19,9 @@ const SENSITIVE_FIELDS = [
   'draft',
   'comment',
   'body',
-  'familyName',
-  'givenName',
-  'address',
+  // The whole profile (name, phone, photo), wherever it is logged as an object.
+  'profile',
+  'phone',
   'photo',
 ];
 

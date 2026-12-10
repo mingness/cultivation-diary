@@ -51,7 +51,7 @@ This is a private diary platform with a supervision workflow:
 
 ## 3. Data Concepts & Security Requirements
 
-**user profile** — username (immutable), password, email, phone, address, photo (auto-resized to 300×300 on selection), family name, given name, preferred font size; whether the account is deleted (D47: a deleted account is kept, can't sign in, and everything it wrote stays, marked Former).
+**user profile** — username (immutable), password, one preferred contact (email or phone; D49), photo (auto-resized to 300×300 on selection; initials without one), one name as the person wants it shown (D49), preferred font size; whether the account is deleted (D47: a deleted account is kept, can't sign in, and everything it wrote stays, marked Former).
 
 **document (diary)** — title (stored in plaintext), content (**encrypted**), date (the writer's own day on which the entry was **created**: their device's local date, with each day starting at 04:00, set by the server; a user starts **one Diary entry per day, and has one entry per class per day** (D43), and can never choose or change the date), submitted flag (never submitted / submitted), current unsubmitted draft (**encrypted**), sharing level (`Private` / `Class` / `Everyone`; only `Private` and `Class` are offered while there is one class), whether a leader stopped sharing it since its last update, and up to **3 submitted history versions** (**encrypted**).
 
@@ -69,7 +69,7 @@ This is a private diary platform with a supervision workflow:
 - Diary content, drafts, history versions, comments, announcement bodies, recordings and replies are encrypted with **AES-256-GCM**, with a unique random nonce per encryption.
 - Every document and every announcement has its own random data key (DEK).
 - Each DEK is stored wrapped (encrypted) by a **server-held diary key** that lives in server-side secrets, never in the database or the repository. Key versions are recorded so the diary key can be rotated by re-wrapping DEKs.
-- Profile fields (family/given name, address, phone, photo) are encrypted the same way, with their own per-user DEK wrapped by a separate server-held profile key. Username and email stay plaintext (needed for login and uniqueness); titles stay plaintext.
+- Profile fields (name, phone, photo) are encrypted the same way, with their own per-user DEK wrapped by a separate server-held profile key. Username and email stay plaintext (needed for login and uniqueness); titles stay plaintext.
 - Passwords are used **only to authenticate** and are stored as a slow hash (argon2id). Password changes and resets never affect encrypted data: users always keep access to their old diaries.
 - Who can read what is enforced by the server's permission checks on every request. Code paths that serve SYS_ADMIN must never decrypt diary content, comments, announcements or replies.
 - A locked-out user awaiting a password reset is marked `RESET_PENDING`.
@@ -220,7 +220,7 @@ Both sets of values are constants, each in its own file so they're easy to find 
 ### 6.1 Document lists (shared component, two modes)
 - **By user:** that user's documents, newest date first, one month per page with prev/next month and prev/next year buttons. Rows: title, date, comment-present mark (✅/❌), expand toggle (+/−), access badge in own mode (🔓 Shared green / 🔒 Private gray).
 - **By date** (COURSE_LEADER): all users' submitted documents for a date, `n` per page (default 20, `n` editable 1–100), numeric page navigation.
-- **Expanded row format:** a meta line of **values only, separated by tabs — no key names**: title, date, [username], family name-given name (when present), [accessibility], comment mark. Below it the content (sanitized), then translation buttons, then — if submitted comments exist — the label `Comment:` above each comment (leader's name, then text) with its own translation buttons.
+- **Expanded row format:** a meta line of **values only, separated by tabs — no key names**: title, date, [username], name (when present), [accessibility], comment mark. Below it the content (sanitized), then translation buttons, then — if submitted comments exist — the label `Comment:` above each comment (leader's name, then text) with its own translation buttons.
 - **Click semantics:** in **My Diary**, clicking the title opens the editor; in **Open Diary**, clicking the title only expands/collapses — never opens an editor.
 
 ### 6.2 NORMAL_USER home
@@ -229,7 +229,7 @@ Both sets of values are constants, each in its own file so they're easy to find 
 
 ### 6.3 COURSE_LEADER home
 - **Calendar** (Chinese weekday headers, month navigation, today & selected highlighted). Immediately after login, **today's submitted documents are shown directly below the calendar** without clicking a date; clicking a date shows that date's list; clicking a user shows that user's list; clicking a document opens the comment editor.
-- Document rows expand with all info including family name-given name.
+- Document rows expand with all info including the name.
 
 ### 6.4 Comment editor
 - Shows the document's title, last submitted content, date, and the other submitted comments; the editor edits the reader's own comment; 暂存/提交 per §5.4.
@@ -248,7 +248,7 @@ Both sets of values are constants, each in its own file so they're easy to find 
    - **Alerts:** the Attention list in the app is always on and is the full record. When email is configured, each new flag is also emailed to every SYS_ADMIN's account email (at most one email per flagged user per hour, plus a daily summary), so the alert reaches their phone. Emails contain usernames and event types only. The screen shows whether email alerts are on.
 
 ### 6.6 SYS_ADMIN user-profile editor
-- Role, email (unique), phone, family/given name, address, optional new password (shown once after save), photo upload/delete; delete-user button.
+- Role, one preferred contact (email, unique, or phone; D49), name, optional new password (shown once after save), photo upload/delete; delete-user button.
 
 ### 6.7 班級 (Class): announcements and shared diaries (added 2026-11-13)
 One page, 班級 / Class, holds the class's shared life: the class admins' announcements (公告; leaders and TAs, D41) and the diaries members have shared (開放日記, §5.3).
@@ -280,7 +280,7 @@ REPORTED_TODAY今日報告: <today> (entries紀錄: <n>)
 - 报数 is app-wide: one shared total for all users, for the current round (§7.5).
 - **A report is the user's number for its count date, not an addition.** Reporting again for the same date replaces the earlier number (e.g. to correct a typo); every figure uses each user's latest report per count date. All reports are kept, for SYS_ADMINs to see the traffic.
 - Total = the sum of every user's number for every count date in the current round. "Reported today" = the sum of today's numbers, and how many people have reported for today.
-- Progress = the current round's total ÷ the goal × 100% (§7.5). "Today" is the viewer's own day. Table columns: Username (family+given name if known), Today's Count, Total, First Count Date, Latest Submit Time. Adjacent rows alternate light / sky-blue; auto-submit users shown in blue; table auto-refreshes (≈ every minute / on submit).
+- Progress = the current round's total ÷ the goal × 100% (§7.5). "Today" is the viewer's own day. Table columns: Username (name if known), Today's Count, Total, First Count Date, Latest Submit Time. Adjacent rows alternate light / sky-blue; auto-submit users shown in blue; table auto-refreshes (≈ every minute / on submit).
 
 ### 7.2 Input rules
 - Daily count: digits only, invalid characters trimmed with a notice, value clamped to **1–5000** with a notice (a safeguard against misuse, not a practice rule; raised from 1080 on 2026-11-16 so a name recited thousands of times a day fits). The server enforces the same rules.

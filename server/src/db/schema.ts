@@ -74,7 +74,7 @@ export const users = pgTable(
      * daily limits, is computed in it; null until a device has sent one (then UTC is used).
      */
     timeZone: text('time_zone'),
-    /** {familyName, givenName, address, phone, photo} as encrypted JSON. */
+    /** {name, phone, photo} as encrypted JSON. */
     profileCt: bytea('profile_ct').notNull(),
     profileNonce: bytea('profile_nonce').notNull(),
     /** The user's profile DEK, wrapped by PROFILE_KEYRING. */

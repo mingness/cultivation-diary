@@ -55,7 +55,7 @@ describe('profile and appearance', () => {
   it('saves only the fields sent, and ignores a role or username in the body', async () => {
     const { username } = await account();
     const me = await login(t.app, username);
-    const profile = { familyName: '林', givenName: '佳穎', address: '台北', photo: null };
+    const profile = { name: '林佳穎', photo: null };
     const saved = MeResponse.parse(
       (await call(me, 'PUT', '/api/me', { profile, email: 'lin@example.com' })).json(),
     ).user;

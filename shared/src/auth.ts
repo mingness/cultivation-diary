@@ -38,10 +38,12 @@ export const ProfilePhoto = z
   .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/);
 
 export const Profile = z.object({
-  familyName: z.string().trim().max(50).default(''),
-  givenName: z.string().trim().max(50).default(''),
-  address: z.string().trim().max(200).default(''),
-  /** Encrypted with the rest of the profile; unlike email it isn't unique and nothing is sent to it. */
+  /** One field, written as the person wants it shown (see `shownName`). */
+  name: z.string().trim().max(100).default(''),
+  /**
+   * Encrypted with the rest of the profile; unlike email it isn't unique and nothing is sent to it. A person
+   * gives one way to reach them, email or phone; the app clears the other when they choose.
+   */
   phone: PhoneOrNone.default(''),
   photo: ProfilePhoto.nullable().default(null),
 });

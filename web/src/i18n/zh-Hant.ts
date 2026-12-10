@@ -58,9 +58,11 @@ export const zhHant = {
 
   'register.usernameHint':
     '3–32 個字元：英文字母、數字或 . _ -，以字母或數字開頭。註冊後不能更改。',
-  'register.familyName': '姓',
-  'register.givenName': '名',
-  'register.address': '地址',
+  'profile.name': '姓名',
+  'profile.nameHint': '同學看到的寫法。',
+  'contact.label': '聯絡方式',
+  'contact.hint': '填一項就夠了，儲存時只保留所選的一項。',
+  'contact.noAlerts': '警示郵件寄到電郵，選電話就收不到。',
   'register.email': '電郵',
   'register.phone': '電話',
   'register.badPhone': '電話號碼格式不正確',
@@ -132,8 +134,8 @@ export const zhHant = {
 
   'entry.notFound': '找不到這篇筆記',
   'entry.edit': '編輯',
-  'entry.draftNote': '只有你看得到。想讓導師閱讀，請在下方「誰可以閱讀」選擇。',
-  'entry.draftNoteLeader': '只有你看得到。想讓其他導師閱讀，請在下方「誰可以閱讀」選擇。',
+  'entry.draftNote': '只有你看得到。想讓導師閱讀，請按「編輯」，在「誰可以閱讀」選擇。',
+  'entry.draftNoteLeader': '只有你看得到。想讓其他導師閱讀，請按「編輯」，在「誰可以閱讀」選擇。',
   'entry.pendingNote':
     '這是你未發佈的修改。其他人看到的仍是上次發佈的版本，按「發佈修改」後才會看到。',
   'entry.empty': '（沒有內容）',

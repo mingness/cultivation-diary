@@ -43,7 +43,7 @@ async function counter() {
     username,
     password: TEST_PASSWORD,
     role: 'NORMAL_USER',
-    profile: { ...EMPTY_PROFILE, familyName: '王', givenName: `${n}` },
+    profile: { ...EMPTY_PROFILE, name: `王${n}` },
   });
   return {
     ...(await login(t.app, username, TEST_PASSWORD, { remember: true })),

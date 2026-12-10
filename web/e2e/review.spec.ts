@@ -102,12 +102,15 @@ test('an entry sent to leaders is under To leaders; a draft comment stays hidden
   expect(comments).toHaveLength(1);
   expect(comments[0].body).toContain('Keep going.');
 
-  // The student sees it under their entry; it is a conversation now, so it can't go back to only me (D37).
+  // The student sees it under their entry; it is a conversation now, so in the editor (the only place who
+  // can read it is chosen) it can't go back to only me (D37).
   await userPage.goto('/diary');
   const own = await inFeed(userPage, entry.title);
   await expect(own.getByText('Keep going.')).toBeVisible();
-  await expect(own.getByRole('radio', { name: t('audience.me'), exact: true })).toBeDisabled();
-  await expect(own.getByText(t('audience.meLocked'))).toBeVisible();
+  await expect(own.getByRole('group', { name: t('audience.label') })).toHaveCount(0);
+  await userPage.goto(`/diary/${entry.id}/edit`);
+  await expect(userPage.getByRole('radio', { name: t('audience.me'), exact: true })).toBeDisabled();
+  await expect(userPage.getByText(t('audience.meLocked'))).toBeVisible();
 });
 
 test('a posted comment reads like the others until 編輯 opens it again', async ({

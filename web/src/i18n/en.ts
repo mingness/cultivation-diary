@@ -58,9 +58,11 @@ export const en: Messages = {
 
   'register.usernameHint':
     '3–32 characters: letters, digits or . _ -, starting with a letter or digit. It can’t be changed later.',
-  'register.familyName': 'Family name',
-  'register.givenName': 'Given name',
-  'register.address': 'Address',
+  'profile.name': 'Name',
+  'profile.nameHint': 'As the class will see it.',
+  'contact.label': 'Preferred contact',
+  'contact.hint': 'One is enough: saving keeps only the one chosen.',
+  'contact.noAlerts': 'Alert emails go to an email address, so with Phone there are none.',
   'register.email': 'Email',
   'register.phone': 'Phone',
   'register.badPhone': 'This phone number isn’t in the right format',
@@ -136,9 +138,9 @@ export const en: Messages = {
   'entry.notFound': 'This entry can’t be found',
   'entry.edit': 'Edit',
   'entry.draftNote':
-    'Only you can see it. To let your leaders read it, choose them under Who can read this below.',
+    'Only you can see it. To let your leaders read it, tap Edit and choose them under Who can read this.',
   'entry.draftNoteLeader':
-    'Only you can see it. To let the other leaders read it, choose them under Who can read this below.',
+    'Only you can see it. To let the other leaders read it, tap Edit and choose them under Who can read this.',
   'entry.pendingNote':
     'These are your unpublished changes. Everyone else still sees the version you last published until you press Publish changes.',
   'entry.empty': '(No text)',

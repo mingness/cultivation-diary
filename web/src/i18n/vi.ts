@@ -65,9 +65,12 @@ export const vi: Messages = {
 
   'register.usernameHint':
     '3–32 ký tự: chữ cái, chữ số hoặc . _ -, bắt đầu bằng chữ cái hoặc chữ số. Không thể đổi về sau.',
-  'register.familyName': 'Họ',
-  'register.givenName': 'Tên',
-  'register.address': 'Địa chỉ',
+  // For the reviewer (2026-12-10): one Name field and one preferred contact on Me.
+  'profile.name': 'Tên',
+  'profile.nameHint': 'Cách lớp sẽ thấy tên.',
+  'contact.label': 'Cách liên lạc',
+  'contact.hint': 'Một cách là đủ: khi lưu chỉ giữ cách đã chọn.',
+  'contact.noAlerts': 'Email cảnh báo gửi tới địa chỉ email, chọn Điện thoại sẽ không nhận được.',
   'register.email': 'Email',
   'register.phone': 'Điện thoại',
   'register.badPhone': 'Số điện thoại không đúng định dạng',
@@ -145,10 +148,11 @@ export const vi: Messages = {
 
   'entry.notFound': 'Không tìm thấy bài này',
   'entry.edit': 'Sửa',
+  // For the reviewer (2026-12-10): the choice is now only in the editor, reached with Sửa.
   'entry.draftNote':
-    'Chỉ bạn thấy được. Muốn người hướng dẫn đọc, hãy chọn ở mục Ai đọc được bài này bên dưới.',
+    'Chỉ bạn thấy được. Muốn người hướng dẫn đọc, hãy bấm Sửa rồi chọn ở mục Ai đọc được bài này.',
   'entry.draftNoteLeader':
-    'Chỉ bạn thấy được. Muốn những người hướng dẫn khác đọc, hãy chọn ở mục Ai đọc được bài này bên dưới.',
+    'Chỉ bạn thấy được. Muốn những người hướng dẫn khác đọc, hãy bấm Sửa rồi chọn ở mục Ai đọc được bài này.',
   'entry.pendingNote':
     'Đây là những thay đổi chưa đăng. Người khác vẫn thấy bản bạn đăng lần trước cho đến khi bạn bấm Đăng thay đổi.',
   'entry.empty': '(Không có nội dung)',

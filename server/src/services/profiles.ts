@@ -1,17 +1,15 @@
 /**
  * Encrypted profile fields (docs/ARCHITECTURE.md §6.3). Each user has a profile DEK, wrapped by
- * PROFILE_KEYRING, which encrypts {familyName, givenName, address, phone, photo} and the TOTP secret.
+ * PROFILE_KEYRING, which encrypts {name, phone, photo} and the TOTP secret.
  */
-import { Profile, personName } from '@diary/shared';
+import { Profile, shownName } from '@diary/shared';
 import { openText, sealText } from '../domain/crypto/aead.js';
 import { dekContext, fieldAad } from '../domain/crypto/contexts.js';
 import { generateDek, unwrapDek, wrapDek } from '../domain/crypto/dek.js';
 import type { Keyring } from '../domain/crypto/keyring.js';
 
 export const EMPTY_PROFILE: Profile = {
-  familyName: '',
-  givenName: '',
-  address: '',
+  name: '',
   phone: '',
   photo: null,
 };
@@ -47,9 +45,9 @@ export function openProfile(keyring: Keyring, userId: string, row: SealedProfile
   return Profile.parse(JSON.parse(json));
 }
 
-/** Display name for lists (written as `personName` says), or the username when no name is set. */
+/** Display name for lists: the Name as written, or the username when none is set. */
 export function displayName(profile: Profile, username: string): string {
-  return personName(profile.familyName, profile.givenName) || username;
+  return shownName(profile, username);
 }
 
 export function sealTotpSecret(

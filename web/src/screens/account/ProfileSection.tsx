@@ -1,18 +1,21 @@
 /**
- * The profile (spec §4.4): photo (300 × 300, made in the browser), names, address, email and phone.
+ * The profile (spec §4.4): photo (300 × 300, made in the browser; initials without one), one Name, and one way
+ * to reach the person, email or phone (2026-12-10).
  */
 import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
-import { Email, ErrorCode, isPhone } from '@diary/shared';
+import { ErrorCode, shownName } from '@diary/shared';
 import { useSaveProfile } from '../../api/account.js';
 import { ApiError } from '../../api/client.js';
 import { useMe } from '../../api/session.js';
+import { Avatar } from '../../components/Avatar.js';
 import { Button } from '../../components/Button.js';
 import { TextField } from '../../components/Field.js';
 import { Notice } from '../../components/Notice.js';
 import { useToast } from '../../components/Toast.js';
 import { useI18n } from '../../i18n/index.js';
 import { prepareAvatar } from '../../lib/avatar.js';
+import { ContactFields, contactBad, contactOf, contactToSave } from './ContactFields.js';
 import styles from './AccountScreen.module.css';
 
 export function ProfileSection() {
@@ -20,19 +23,17 @@ export function ProfileSection() {
   const me = useMe();
   const toast = useToast();
   const save = useSaveProfile();
-  const [profile, setProfile] = useState(me.profile);
-  const [email, setEmail] = useState(me.email ?? '');
+  const [name, setName] = useState(me.profile.name);
+  const [photo, setPhoto] = useState(me.profile.photo);
+  const [contact, setContact] = useState(() => contactOf(me.email, me.profile.phone));
   const [checked, setChecked] = useState(false);
-  const emailBad = email.trim() !== '' && !Email.safeParse(email.trim()).success;
-  const phoneBad = profile.phone.trim() !== '' && !isPhone(profile.phone.trim());
 
   async function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
     try {
-      const photo = await prepareAvatar(file);
-      setProfile((p) => ({ ...p, photo }));
+      setPhoto(await prepareAvatar(file));
     } catch {
       toast.show(t('editor.imageUnreadable'));
     }
@@ -41,19 +42,17 @@ export function ProfileSection() {
   function submit(event: FormEvent) {
     event.preventDefault();
     setChecked(true);
-    if (emailBad || phoneBad) return;
+    if (contactBad(contact)) return;
+    const { email, phone } = contactToSave(contact);
     save.mutate(
+      { email, profile: { name: name.trim(), phone, photo } },
       {
-        email: email.trim() || null,
-        profile: {
-          ...profile,
-          familyName: profile.familyName.trim(),
-          givenName: profile.givenName.trim(),
-          address: profile.address.trim(),
-          phone: profile.phone.trim(),
+        onSuccess: () => {
+          // What was cleared stays cleared in the form too.
+          setContact(contactOf(email, phone));
+          toast.show(t('account.profileSaved'));
         },
       },
-      { onSuccess: () => toast.show(t('account.profileSaved')) },
     );
   }
 
@@ -63,11 +62,7 @@ export function ProfileSection() {
       <h2 id="profile-heading">{t('account.profile')}</h2>
       <form className={styles.form} onSubmit={submit} noValidate>
         <div className={styles.photoRow}>
-          {profile.photo ? (
-            <img className={styles.avatar} src={profile.photo} alt="" />
-          ) : (
-            <span className={styles.avatar} aria-hidden="true" />
-          )}
+          <Avatar photo={photo} name={shownName({ name }, me.username)} />
           <label className={styles.fileButton}>
             {t('userForm.choosePhoto')}
             <input
@@ -77,63 +72,27 @@ export function ProfileSection() {
               onChange={(e) => void choosePhoto(e)}
             />
           </label>
-          {profile.photo && (
-            <Button
-              small
-              variant="quiet"
-              onClick={() => setProfile((p) => ({ ...p, photo: null }))}
-            >
+          {photo && (
+            <Button small variant="quiet" onClick={() => setPhoto(null)}>
               {t('userForm.removePhoto')}
             </Button>
           )}
         </div>
-        <div className={styles.names}>
-          <TextField
-            label={t('register.familyName')}
-            optional
-            maxLength={50}
-            value={profile.familyName}
-            onChange={(e) => setProfile((p) => ({ ...p, familyName: e.target.value }))}
-          />
-          <TextField
-            label={t('register.givenName')}
-            optional
-            maxLength={50}
-            value={profile.givenName}
-            onChange={(e) => setProfile((p) => ({ ...p, givenName: e.target.value }))}
-          />
-        </div>
         <TextField
-          label={t('register.address')}
+          label={t('profile.name')}
+          hint={t('profile.nameHint')}
           optional
-          maxLength={200}
-          value={profile.address}
-          onChange={(e) => setProfile((p) => ({ ...p, address: e.target.value }))}
+          autoComplete="name"
+          maxLength={100}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
         />
-        <TextField
-          label={t('register.email')}
-          optional
-          type="email"
-          maxLength={200}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          error={
-            error?.code === ErrorCode.EmailTaken
-              ? tError(error.code)
-              : checked && emailBad
-                ? t('register.badEmail')
-                : null
-          }
-        />
-        <TextField
-          label={t('register.phone')}
-          optional
-          type="tel"
-          autoComplete="tel"
-          maxLength={30}
-          value={profile.phone}
-          onChange={(e) => setProfile((p) => ({ ...p, phone: e.target.value }))}
-          error={checked && phoneBad ? t('register.badPhone') : null}
+        <ContactFields
+          value={contact}
+          onChange={setContact}
+          checked={checked}
+          emailError={error?.code === ErrorCode.EmailTaken ? tError(error.code) : null}
+          alertsByEmail={me.role === 'SYS_ADMIN'}
         />
         {error && error.code !== ErrorCode.EmailTaken && (
           <Notice kind="error" requestId={error.requestId}>

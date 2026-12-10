@@ -34,7 +34,7 @@ async function person(role: 'NORMAL_USER' | 'COURSE_LEADER' = 'NORMAL_USER') {
     username,
     password: TEST_PASSWORD,
     role,
-    profile: { ...EMPTY_PROFILE, familyName: '周', givenName: `${n}` },
+    profile: { ...EMPTY_PROFILE, name: `周${n}` },
   });
   return { ...(await login(t.app, username, TEST_PASSWORD)), id: user.id, username, role };
 }

@@ -62,15 +62,35 @@ test(
   },
 );
 
-test('the account page saves the profile and lists this device', async ({ userPage: page, t }) => {
+test('the account page saves the profile, keeping one way to reach me, and lists this device', async ({
+  userPage: page,
+  t,
+}) => {
+  // Start from an email on file, as if given earlier.
+  const me = await (await page.request.get('/api/me')).json();
+  const email = `e2e${Date.now()}@example.com`;
+  await page.request.put('/api/me', {
+    headers: { 'x-csrf-token': me.csrfToken as string },
+    data: { email },
+  });
+
   await page.goto('/me');
-  const address = page.getByRole('textbox', { name: new RegExp(`^${t('register.address')}`) });
-  const value = `測試地址 ${Date.now() % 1000}`;
-  await address.fill(value);
+  const name = page.getByRole('textbox', { name: new RegExp(`^${t('profile.name')}`) });
+  const value = `Nguyễn Văn ${Date.now() % 1000}`;
+  await name.fill(value);
+  // Phone instead of email: only the chosen one is kept.
+  await page.getByRole('radio', { name: t('register.phone'), exact: true }).check();
+  await page
+    .getByRole('textbox', { name: new RegExp(`^${t('register.phone')}`) })
+    .fill('+84 90 555 0123');
   await page.getByRole('button', { name: t('account.saveProfile') }).click();
   await expect(page.getByText(t('account.profileSaved'))).toBeVisible();
   await page.reload();
-  await expect(address).toHaveValue(value);
+  await expect(name).toHaveValue(value);
+  await expect(page.getByRole('radio', { name: t('register.phone'), exact: true })).toBeChecked();
+  const saved = (await (await page.request.get('/api/me')).json()).user;
+  expect(saved.email).toBeNull();
+  expect(saved.profile.phone).toBe('+84 90 555 0123');
   await expect(page.getByText(t('account.thisDevice'))).toBeVisible();
   // "儲存空間：已使用 1 KB" / "Storage: 1 KB used", whatever the size.
   const [before, after] = t('account.storage').split('{size}');

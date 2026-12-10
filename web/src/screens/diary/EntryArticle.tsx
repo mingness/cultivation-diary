@@ -2,7 +2,8 @@
  * One entry in full, as the reader may see it (spec §6.1, FRONTEND.md §4.4, §4.7), used wherever an entry is
  * read: full screen, in the leader's reading pane, and in the continuous reading feed.
  *
- * - The owner (context `own`): their newest writing, 編輯, the share request, and submitted comments.
+ * - The owner (context `own`): their newest writing, 編輯, chips saying who can read it, and their comments.
+ *   Who can read it is changed only in the editor (編輯), so the choice and the chips never show together.
  * - A leader in review: the submitted version, sharing decisions, the other leaders' comments and the comment
  *   editor for their own. Elsewhere (開放日記) the entry is read-only and their own comment is listed with the
  *   others. A leader's own entry seen in review gets the review treatment.
@@ -15,23 +16,13 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  DAILY_LIMITS,
-  ENTRY_LIMITS,
-  ErrorCode,
-  isClassAdmin,
-  personName,
-  type EntryView,
-} from '@diary/shared';
-import { ApiError } from '../../api/client.js';
-import { saveEntry, storeOwnDocument } from '../../api/diary.js';
+import { isClassAdmin, shownName, type EntryView } from '@diary/shared';
 import { refreshAfterRead } from '../../api/leader.js';
 import { useSession } from '../../api/session.js';
 import { buttonClass } from '../../components/Button.js';
 import { Chip } from '../../components/Chip.js';
 import { PersonName } from '../../components/PersonName.js';
 import { Icon } from '../../components/Icon.js';
-import { useToast } from '../../components/Toast.js';
 import { useI18n } from '../../i18n/index.js';
 import { formatDiaryDate } from '../../lib/dates.js';
 import { leaderStyle } from '../../lib/leaders.js';
@@ -40,8 +31,6 @@ import { CommentEditor } from '../review/CommentEditor.js';
 import { VoiceNoteList } from './AudioPlayer.js';
 import { AudienceChips, CommentChip } from './chips.js';
 import { editEntryPath, homeworkPath } from '../class/paths.js';
-import { AudienceControl } from './AudienceControl.js';
-import { ClassPostControl } from './ClassPostControl.js';
 import { CommentList, UnpublishButton } from './CommentList.js';
 import { OwnerComments } from './OwnerComments.js';
 import { RichContent } from './RichContent.js';
@@ -89,7 +78,6 @@ export function EntryArticle({
         ? (entry.draft ?? entry.submitted ?? { title: '', body: '' })
         : // Leaders review, and 開放日記 shows, what was submitted, the reader's own entries included.
           { title: entry.submitted?.title ?? '', body: entry.submitted?.body ?? '' };
-  const submitted = entry.view !== 'owner' || entry.submitted !== null;
   // Voice notes follow the text (D35): the owner's diary shows the newest, with 待更新 on notes kept since the
   // last 更新; everywhere else shows what was submitted.
   const notes =
@@ -102,10 +90,7 @@ export function EntryArticle({
   const withMine = entry.view === 'reader' ? null : entry;
   const reviewing = context === 'review' && entry.view !== 'reader';
   const myName =
-    session?.status === 'ready'
-      ? personName(session.me.profile.familyName, session.me.profile.givenName) ||
-        session.me.username
-      : null;
+    session?.status === 'ready' ? shownName(session.me.profile, session.me.username) : null;
   const myColour = session?.status === 'ready' ? session.me.leaderColour : null;
   const iAmTa = session?.status === 'ready' && session.me.role === 'TA';
   /** A class admin's name as the class reads it: "Leader …" or, for a TA (D41), "TA …". */
@@ -119,36 +104,7 @@ export function EntryArticle({
         ? 1
         : 0);
   const Title = `h${level}` as const;
-  const toast = useToast();
 
-  /** The first 提交 from the read view (D37): what the owner last saved goes to the leaders as it is. */
-  async function sendDraft({ quiet }: { quiet: boolean }): Promise<string | null> {
-    if (!ownView) return null;
-    const content = ownView.draft ?? ownView.submitted ?? { title: '', body: '' };
-    try {
-      const saved = await saveEntry.submit(ownView.id, {
-        title: content.title,
-        body: content.body,
-      });
-      storeOwnDocument(queryClient, saved);
-      if (!quiet) toast.show(t(isLeader ? 'editor.submittedLeader' : 'editor.submitted'));
-      return saved.id;
-    } catch (error) {
-      if (error instanceof ApiError && error.code === ErrorCode.LimitReached) {
-        const limit = String(error.details.limit ?? '');
-        if (limit === 'submit') {
-          toast.show(`${t('limit.submit', { max: DAILY_LIMITS.submit })} ${t('limit.resets')}`);
-          return null;
-        }
-        if (limit === 'chars') {
-          toast.show(t('limit.chars', { max: ENTRY_LIMITS.chars }));
-          return null;
-        }
-      }
-      toast.showError(error);
-      return null;
-    }
-  }
   // The reader's own entry shows their colour too, as the class sees it.
   const authorColour = entry.view !== 'owner' ? entry.author.leaderColour : myColour;
   const mineElsewhere = entry.view === 'owner' && context !== 'own';
@@ -228,33 +184,6 @@ export function EntryArticle({
       </div>
       <VoiceNoteList documentId={entry.id} notes={notes} />
       <TranslateBlock source={{ documentId: entry.id }} />
-      {ownView?.origin === 'class' ? (
-        <ClassPostControl
-          documentId={ownView.id}
-          sent={submitted}
-          unsharedByLeader={ownView.unsharedByLeader}
-          hasComments={ownView.comments.length > 0}
-          canSend
-          send={async () => {
-            const id = await sendDraft({ quiet: true });
-            if (id) toast.show(t('post.done'));
-            return id;
-          }}
-        />
-      ) : (
-        ownView && (
-          <AudienceControl
-            documentId={ownView.id}
-            sent={submitted}
-            access={ownView.access}
-            unsharedByLeader={ownView.unsharedByLeader}
-            hasComments={ownView.comments.length > 0}
-            classTaken={ownView.classDayTakenBy !== null}
-            canSend
-            send={sendDraft}
-          />
-        )
-      )}
       {/* Everyone who reads a sent entry may comment once (D44), wherever they read it; its author any number.
           A homework response takes none (D48). */}
       {entry.homework ? null : entry.view === 'owner' ? (

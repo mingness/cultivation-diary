@@ -1,5 +1,5 @@
 /**
- * 新增 / 編輯用戶 (spec §6.6, FRONTEND.md §4.8): role, email, names, address and photo; the username is set
+ * 新增 / 編輯用戶 (spec §6.6, FRONTEND.md §4.8): role, one way to reach them, Name and photo; the username is set
  * once. A new account gets a password chosen here (a generated one is shown once). An existing one has its
  * security actions below: a new password, removing the authenticator, signing out everywhere, locking, and
  * deleting the account. The server keeps the last SYS_ADMIN and refuses actions on your own account.
@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { Email, ErrorCode, isPhone, Role, Username, type Profile } from '@diary/shared';
+import { ErrorCode, Role, shownName, Username } from '@diary/shared';
 import { ApiError } from '../../api/client.js';
 import {
   useAdminUser,
@@ -17,6 +17,7 @@ import {
   type AdminUser,
 } from '../../api/admin.js';
 import { useMe } from '../../api/session.js';
+import { Avatar } from '../../components/Avatar.js';
 import { Button } from '../../components/Button.js';
 import { ConfirmButton } from '../../components/ConfirmButton.js';
 import { DetailHeader } from '../../components/DetailHeader.js';
@@ -28,6 +29,13 @@ import { useToast } from '../../components/Toast.js';
 import { useI18n, type MessageKey } from '../../i18n/index.js';
 import { prepareAvatar } from '../../lib/avatar.js';
 import { formatDateTime } from '../../lib/dates.js';
+import {
+  ContactFields,
+  contactBad,
+  contactOf,
+  contactToSave,
+  type Contact,
+} from '../account/ContactFields.js';
 import { roleKey } from './labels.js';
 import {
   GENERATE,
@@ -53,8 +61,9 @@ export function UserFormScreen() {
 interface FormState {
   username: string;
   role: AdminUser['role'];
-  email: string;
-  profile: Profile;
+  name: string;
+  photo: string | null;
+  contact: Contact;
 }
 
 function UserForm({ user }: { user: AdminUser | null }) {
@@ -67,14 +76,9 @@ function UserForm({ user }: { user: AdminUser | null }) {
   const [form, setForm] = useState<FormState>({
     username: user?.username ?? '',
     role: user?.role ?? 'NORMAL_USER',
-    email: user?.email ?? '',
-    profile: user?.profile ?? {
-      familyName: '',
-      givenName: '',
-      address: '',
-      phone: '',
-      photo: null,
-    },
+    name: user?.profile.name ?? '',
+    photo: user?.profile.photo ?? null,
+    contact: contactOf(user?.email ?? null, user?.profile.phone ?? ''),
   });
   const [password, setPassword] = useState<PasswordChoice>(GENERATE);
   const [revealed, setRevealed] = useState<string | null>(null);
@@ -88,11 +92,8 @@ function UserForm({ user }: { user: AdminUser | null }) {
   } | null>(null);
   const [checked, setChecked] = useState(false);
 
-  const setProfile = (patch: Partial<Profile>) =>
-    setForm((f) => ({ ...f, profile: { ...f.profile, ...patch } }));
   const usernameBad = user === null && !Username.safeParse(form.username).success;
-  const emailBad = form.email.trim() !== '' && !Email.safeParse(form.email.trim()).success;
-  const phoneBad = form.profile.phone.trim() !== '' && !isPhone(form.profile.phone.trim());
+  const contactWrong = contactBad(form.contact);
   const passwordMissing = user === null && passwordBody(password) === null;
 
   async function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
@@ -100,7 +101,8 @@ function UserForm({ user }: { user: AdminUser | null }) {
     event.target.value = '';
     if (!file) return;
     try {
-      setProfile({ photo: await prepareAvatar(file) });
+      const photo = await prepareAvatar(file);
+      setForm((f) => ({ ...f, photo }));
     } catch {
       toast.show(t('editor.imageUnreadable'));
     }
@@ -123,17 +125,12 @@ function UserForm({ user }: { user: AdminUser | null }) {
     event.preventDefault();
     setChecked(true);
     setProblem(null);
-    if (usernameBad || emailBad || phoneBad || passwordMissing) return;
+    if (usernameBad || contactWrong || passwordMissing) return;
+    const { email, phone } = contactToSave(form.contact);
     const common = {
       role: form.role,
-      email: form.email.trim() || null,
-      profile: {
-        ...form.profile,
-        familyName: form.profile.familyName.trim(),
-        givenName: form.profile.givenName.trim(),
-        address: form.profile.address.trim(),
-        phone: form.profile.phone.trim(),
-      },
+      email,
+      profile: { name: form.name.trim(), phone, photo: form.photo },
     };
     if (user === null) {
       create.mutate(
@@ -155,7 +152,11 @@ function UserForm({ user }: { user: AdminUser | null }) {
       );
     } else {
       update.mutate(common, {
-        onSuccess: () => toast.show(t('userForm.saved')),
+        onSuccess: () => {
+          // What was cleared stays cleared in the form too.
+          setForm((f) => ({ ...f, contact: contactOf(email, phone) }));
+          toast.show(t('userForm.saved'));
+        },
         onError: fail,
       });
     }
@@ -214,58 +215,29 @@ function UserForm({ user }: { user: AdminUser | null }) {
           <p className={styles.muted}>{t('userForm.roleChangeNote')}</p>
         )}
         <TextField
-          label={t('register.email')}
+          label={t('profile.name')}
+          hint={t('profile.nameHint')}
           optional
-          type="email"
-          maxLength={200}
-          value={form.email}
-          onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-          error={
-            problem?.field === 'email'
-              ? problem.text
-              : checked && emailBad
-                ? t('register.badEmail')
-                : null
-          }
+          autoComplete="off"
+          maxLength={100}
+          value={form.name}
+          onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
         />
-        <TextField
-          label={t('register.phone')}
-          optional
-          type="tel"
-          maxLength={30}
-          value={form.profile.phone}
-          onChange={(e) => setProfile({ phone: e.target.value })}
-          error={checked && phoneBad ? t('register.badPhone') : null}
-        />
-        <div className={styles.names}>
-          <TextField
-            label={t('register.familyName')}
-            optional
-            maxLength={50}
-            value={form.profile.familyName}
-            onChange={(e) => setProfile({ familyName: e.target.value })}
-          />
-          <TextField
-            label={t('register.givenName')}
-            optional
-            maxLength={50}
-            value={form.profile.givenName}
-            onChange={(e) => setProfile({ givenName: e.target.value })}
-          />
-        </div>
-        <TextField
-          label={t('register.address')}
-          optional
-          maxLength={200}
-          value={form.profile.address}
-          onChange={(e) => setProfile({ address: e.target.value })}
+        <ContactFields
+          value={form.contact}
+          onChange={(contact) => setForm((f) => ({ ...f, contact }))}
+          checked={checked}
+          emailError={problem?.field === 'email' ? problem.text : null}
+          alertsByEmail={form.role === 'SYS_ADMIN'}
         />
         <fieldset className={styles.fieldset}>
           <legend className={styles.cardTitle}>{t('userForm.photo')}</legend>
           <div className={styles.photoRow}>
-            {form.profile.photo && (
-              <img className={styles.avatar} src={form.profile.photo} alt="" />
-            )}
+            <Avatar
+              photo={form.photo}
+              name={shownName({ name: form.name }, form.username)}
+              size="lg"
+            />
             <label className={styles.fileButton}>
               {t('userForm.choosePhoto')}
               <input
@@ -276,8 +248,8 @@ function UserForm({ user }: { user: AdminUser | null }) {
                 onChange={(e) => void choosePhoto(e)}
               />
             </label>
-            {form.profile.photo && (
-              <Button small variant="quiet" onClick={() => setProfile({ photo: null })}>
+            {form.photo && (
+              <Button small variant="quiet" onClick={() => setForm((f) => ({ ...f, photo: null }))}>
                 {t('userForm.removePhoto')}
               </Button>
             )}
