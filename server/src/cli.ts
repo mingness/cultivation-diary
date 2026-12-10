@@ -126,7 +126,7 @@ async function main(argv: string[]): Promise<void> {
         const reset = [arg, ...flags].includes('--reset');
         const result = await seed(ctx, { reset });
         say(
-          `Seeded ${result.users.length} users and ${result.entries} diary entries. Every password is: ${SEED_PASSWORD}\n`,
+          `Seeded ${result.users.length} users and ${result.entries} entries and homework responses. Every password is: ${SEED_PASSWORD}\n`,
         );
         // e2e global setup reads the SYS_ADMIN lines: role, username, then "authenticator key: <key>".
         for (const u of result.users) {

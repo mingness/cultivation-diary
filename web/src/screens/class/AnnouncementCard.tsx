@@ -18,7 +18,6 @@ import { ErrorState, LoadingState } from '../../components/States.js';
 import { useToast } from '../../components/Toast.js';
 import { useI18n } from '../../i18n/index.js';
 import { formatDateTime, formatDiaryDate, formatTime } from '../../lib/dates.js';
-import { CommentChip } from '../diary/chips.js';
 import { RichContent } from '../diary/RichContent.js';
 import { TranslateBlock } from '../diary/TranslateBlock.js';
 import articleStyles from '../diary/EntryArticle.module.css';
@@ -134,7 +133,6 @@ function AnnouncementArticle({
 const MINE = {
   draft: 'homework.mineDraft',
   sent: 'homework.mineSent',
-  reviewed: 'homework.mineReviewed',
 } as const;
 
 /**
@@ -155,9 +153,6 @@ function HomeworkActions({ announcement: a }: { announcement: AnnouncementView }
         ) : (
           <p className={styles.homeworkStatus}>
             <span>{t(MINE[mine.state])}</span>
-            {mine.state !== 'draft' && (
-              <CommentChip count={mine.commentCount} unseen={mine.hasUnseenComment} />
-            )}
             <Link
               to={`/diary/${mine.documentId}/edit`}
               className={buttonClass('quiet', { small: true })}

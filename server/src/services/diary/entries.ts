@@ -6,7 +6,7 @@
  *  - anyone else signed in sees an open entry's submitted version and submitted comments.
  */
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, gte, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { EntryHomework, EntryView } from '@diary/shared';
 import type { AppContext } from '../../context.js';
 import {
@@ -80,19 +80,6 @@ async function recordReview(ctx: AppContext, reader: Reader, documentId: string)
     });
 }
 
-/** Whether a class admin has opened the response since it was last sent (shown to its author, D41). */
-async function reviewedSinceSent(ctx: AppContext, row: DocumentRow): Promise<boolean> {
-  if (!row.homeworkId || !row.lastSubmittedAt) return false;
-  const [found] = await ctx.db
-    .select({ id: homeworkReviews.documentId })
-    .from(homeworkReviews)
-    .where(
-      and(eq(homeworkReviews.documentId, row.id), gte(homeworkReviews.readAt, row.lastSubmittedAt)),
-    )
-    .limit(1);
-  return found !== undefined;
-}
-
 /** One entry as the reader may see it; 404 when they may not see it at all, so existence isn't revealed. */
 export async function readEntry(ctx: AppContext, reader: Reader, id: string): Promise<EntryView> {
   const row = await loadDocument(ctx, id);
@@ -132,7 +119,6 @@ export async function readEntry(ctx: AppContext, reader: Reader, id: string): Pr
       ownComments: await ownComments(ctx, id, dek, reader.id),
       audio,
       homework: await homeworkOf(ctx, row),
-      reviewed: await reviewedSinceSent(ctx, row),
       classDayTakenBy: await classDayTakenBy(ctx, row),
     };
   }

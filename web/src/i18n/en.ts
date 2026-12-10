@@ -85,7 +85,15 @@ export const en: Messages = {
   'account.size18': 'Large',
   'account.size20': 'Larger',
   'account.size22': 'Largest',
-  'account.credits': 'Voice notes are encoded with the LAME MP3 encoder (LGPL-3.0). Source:',
+  'about.link': 'About and licences',
+  'about.back': 'Back to Me',
+  'about.title': 'About',
+  'about.what':
+    'Cultivation Diary is a private practice diary for the class: write each day, share with your leaders or the class, and take part in Class.',
+  'about.licences': 'Licences',
+  'about.openSource':
+    'This app is built with open-source software. These parts ask to be credited here:',
+  'about.lame': 'Voice notes are encoded with the LAME MP3 encoder (LGPL-3.0). Source:',
   'account.preview': 'I sat in meditation for an hour today, and my mind was calm.',
   'account.previewLabel': 'Preview',
   'account.theme': 'Theme',
@@ -754,7 +762,7 @@ export const en: Messages = {
 
   'entry.ta': 'TA {name}',
   'audience.homeworkAdmins': 'Leaders and TAs',
-  'audience.homeworkAdminsHint': 'Your leaders and TAs can read it and comment.',
+  'audience.homeworkAdminsHint': 'Your leaders and TAs can read it.',
   'audience.homeworkClass': 'Leaders, TAs and class',
   'audience.sendTitleHomework': 'Send to your leaders and TAs?',
   'editor.submittedHomework': 'Sent. Your leaders and TAs can now read your response.',
@@ -780,7 +788,6 @@ export const en: Messages = {
   'homework.hide': 'Hide',
   'homework.hideLabel': 'Hide {title}',
   'homework.hidden': 'Hidden. It’s back in its place in Class.',
-  'homework.mineReviewed': 'My response: reviewed',
   'homework.reviewed': 'Reviewed',
   'homework.state.notSent': 'Not sent',
   'homework.state.sent': 'Sent',

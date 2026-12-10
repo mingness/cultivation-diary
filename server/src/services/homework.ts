@@ -8,16 +8,24 @@ import { ErrorCode, type HomeworkResponses, type OpenHomeworkList } from '@diary
 import type { AppContext } from '../context.js';
 import { announcements, documents, homeworkReviews, homeworkUnpins, users } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
+import { todayOf } from './day.js';
 import { peopleByIds } from './people.js';
 
 const isHomework = and(eq(announcements.kind, 'homework'), eq(announcements.state, 'published'));
 
+/** How long a prompt without a due date stays in To do (D48). */
+export const UNDATED_HOMEWORK_OPEN_MS = 14 * 24 * 60 * 60 * 1000;
+
 /**
- * Published prompts the user hasn't sent a response to and hasn't hidden, newest first, due date or not: a
- * late answer is still welcome. A class admin's own prompts are never theirs to do. A started response comes
+ * What's still coming (D48): published prompts the user hasn't sent a response to and hasn't hidden, due today
+ * or later in the user's day, or posted in the last two weeks if they have no due date; newest first. Older
+ * ones stay in the class stream, where a late answer is still welcome, so a new student doesn't start with
+ * the class's whole history. A class admin's own prompts are never theirs to do. A started response comes
  * back as `draftId`.
  */
 export async function openHomework(ctx: AppContext, userId: string): Promise<OpenHomeworkList> {
+  const { day } = await todayOf(ctx, ctx.db, userId);
+  const undatedSince = new Date(ctx.clock().getTime() - UNDATED_HOMEWORK_OPEN_MS);
   const rows = await ctx.db
     .select({
       id: announcements.id,
@@ -32,6 +40,8 @@ export async function openHomework(ctx: AppContext, userId: string): Promise<Ope
     .where(
       and(
         isHomework,
+        sql`(${announcements.dueOn} >= ${day}
+             OR (${announcements.dueOn} IS NULL AND ${announcements.publishedAt} >= ${undatedSince}))`,
         sql`${announcements.authorId} IS DISTINCT FROM ${userId}`,
         sql`NOT EXISTS (
           SELECT 1 FROM documents d

@@ -810,22 +810,23 @@ UI labels below are English first; the Chinese and Vietnamese are drafts for rev
   prompt above the writing. An ordinary entry can never become a response or the other way round, so writing
   meant for leaders only never reaches a TA.
   - My notes lists every published prompt the student hasn't sent a response to, **due date or not**, until
-    they send one or unpin it themselves (`homework_unpins`; the prompt stays in Class). A draft response
+    they send one or unpin it themselves (`homework_unpins`; the prompt stays in Class). *Revised by D48:* To do
+    holds only prompts not yet due. A draft response
     shows **Continue** instead of Respond.
 - **Who can read a response:** the same choice as an entry (D37), worded for homework: **Only me** / **Leaders
   and TAs** (導師和助教, Người hướng dẫn và trợ giảng) / **Leaders, TAs and class** (導師、助教和同班學員,
   Người hướng dẫn, trợ giảng và cả lớp). Ordinary entries keep **My leaders**, and its hint says TAs don't
   see it. Taking back works as D37 (until a class admin comments).
 - **Reviewed = read.** When a class admin other than the author opens a sent response, `homework_reviews`
-  records it. The **student sees that it was reviewed** (已閱, Đã xem), not by whom: an exception to D14, for
-  homework only. Publishing a change makes it "sent" again until a class admin opens the new version, so the
-  class admins' list shows what's new. Class admins comment as on entries.
+  records it. Publishing a change makes it "sent" again until a class admin opens the new version, so the
+  class admins' list shows what's new. *Revised by D48:* the student no longer sees that it was reviewed (they
+  see only Sent), and nobody comments on a response.
 - **Who has responded (class admins only):** per prompt, `GET /api/homework/:id/responses` lists every student
   with **Not sent** / **Sent** / **Reviewed** (and which class admins read it), linking to the response. A
   draft counts as not sent: drafts are the owner's alone. Class admins and other TAs appear only if they
   responded. Students never see anyone else's status.
-- **The student's own status in Class:** the prompt card shows a line such as "My response: Reviewed ·
-  1 comment", linking to it (`myResponse` on the announcement). Not the response itself.
+- **The student's own status in Class:** the prompt card shows a line such as "My response: Sent" (D48: no
+  Reviewed, no comment count), linking to it (`myResponse` on the announcement). Not the response itself.
 - **Shared responses** are labelled as homework with the prompt's title in Class, and the prompt card shows
   "3 shared responses", opening them together.
 - **Read counts:** unchanged. Announcements and prompts keep the "seen by N" count for class admins (§8.12).
@@ -849,8 +850,8 @@ starts in Class; the Diary holds what you wrote.
 - **API:** `GET /api/leader/documents` takes `?month=&audience=leaders` (the To leaders month) or
   `?unread=true` (paged). The day, student-month, calendar and 學員 lists served only the Review screen and
   are removed.
-- **Homework (slice 41):** an unanswered prompt shows once, in **To do** at the top of Class (due, overdue or
-  with no date), with Respond / Continue and Hide, until answered or hidden; then it returns to its place
+- **Homework (slice 41):** an unanswered prompt shows once, in **To do** at the top of Class (*D48: only while
+  upcoming, due today or later, or posted in the last two weeks if undated*), with Respond / Continue and Hide, until answered or hidden; then it returns to its place
   (pinned until due, then the feed). The Diary loses its homework list. Respond opens the editor from Class.
 - **The Diary (slice 41):** a filter **Diary entries** (default) / **All my writing**, which adds homework
   responses. Announcements and prompts are class upkeep and never appear there. Sent entries carry their
@@ -1499,4 +1500,5 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D45 | A global audience | **Agreed** (2026-12-10): the device's time zone decides the writer's day, which starts at 04:00 local; it sets entry dates, one-a-day, daily caps and 報數 dates; readers see times in their own zone. English becomes the default language. 報數's auto-submit runs at each user's 02:00, built when the page returns. Future questions: D9 hosting, D27's mailbox and push. §8.18 |
 | D46 | Several classes | **Agreed in principle** (2026-12-10; built with the second class): sending to leaders reaches every leader of the author's classes once and asks nothing; sharing names a class only when there's a choice; `classes`, `class_members` (role per class), `document_shares` replacing `access = course`. §8.18 |
 | D47 | Deleted accounts | **Agreed** (2026-12-10): an account is never removed. Deleting marks it (`users.deleted_at`): it can't sign in, and everything it wrote stays, under the same ID, its name greyed and marked Former. Tools to remove a deleted account's writing may come later. People are shown with their current role; Former is only for deleted accounts. §8.18 |
+| D48 | Less to count | **Agreed** (2026-12-10): homework responses take **no comments** (anyone wanting a conversation writes a new entry), and the student sees only **Sent**, never Reviewed, to keep counting, grading and attachment low. **To do** holds only upcoming prompts, for everyone: due today or later, or posted in the last two weeks if undated; older ones stay answerable in the class stream, so a new student doesn't inherit the class's history. Class admins keep who-has-responded and seen-by counts (never shown to students); comments on shared entries stay as D44. Licences move from Me to an About page. §8.16, §8.17 |
 | F1–F6 | Frontend decisions | **Agreed**: see FRONTEND.md §11 |

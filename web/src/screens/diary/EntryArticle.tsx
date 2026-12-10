@@ -197,7 +197,6 @@ export function EntryArticle({
           ))
         )}
         {mineElsewhere && <Chip tone="primary">{t('entry.mine')}</Chip>}
-        {ownView?.reviewed && <Chip tone="green">{t('homework.reviewed')}</Chip>}
         {entry.homework && (
           <Link to={homeworkPath(entry.homework.id)} className={styles.homework}>
             {t('homework.answering', { title: entry.homework.title || t('entry.untitled') })}
@@ -211,7 +210,7 @@ export function EntryArticle({
         {reviewing && entry.view === 'leader' && entry.access !== 'private' && (
           <StopSharing documentId={entry.id} />
         )}
-        {context !== 'read' && <CommentChip count={commentCount} />}
+        {context !== 'read' && !entry.homework && <CommentChip count={commentCount} />}
       </div>
       {/* Quiet lines, not boxes: the entry itself should be the most visible thing here. */}
       {ownView && !ownView.submitted && (
@@ -252,8 +251,9 @@ export function EntryArticle({
           />
         )
       )}
-      {/* Everyone who reads a sent entry may comment once (D44), wherever they read it; its author any number. */}
-      {entry.view === 'owner' ? (
+      {/* Everyone who reads a sent entry may comment once (D44), wherever they read it; its author any number.
+          A homework response takes none (D48). */}
+      {entry.homework ? null : entry.view === 'owner' ? (
         <OwnerComments entry={entry} editable={context === 'own'} admin={isAdmin} />
       ) : (
         <>

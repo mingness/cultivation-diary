@@ -161,7 +161,7 @@ export const DocumentAction = {
   /** Save a draft or submit. */
   Edit: 'edit',
   ReadVersions: 'read_versions',
-  /** Write or update my one comment as a reader (D44: anyone who can read a sent entry but its author). */
+  /** Write or update my one comment as a reader (D44: anyone who can read a sent entry but its author; D48: not a homework response). */
   Comment: 'comment',
   /** Add, change or delete my own comments on my sent entry (D44: any number). */
   CommentAsOwner: 'comment_as_owner',
@@ -194,13 +194,14 @@ export function canOnDocument(actor: Actor, action: DocumentAction, doc: Documen
     case DocumentAction.ReadVersions:
     case DocumentAction.Unshare:
       return isOwner || asLeader;
+    // A homework response takes no comments (D48): answering it is a new entry, so nothing piles up under it.
     case DocumentAction.Comment: {
-      if (isOwner || !doc.submitted) return false;
+      if (isOwner || !doc.submitted || doc.homework) return false;
       const view = documentView(actor, doc);
       return view === 'leader' || view === 'reader';
     }
     case DocumentAction.CommentAsOwner:
-      return isOwner && doc.submitted;
+      return isOwner && doc.submitted && !doc.homework;
     case DocumentAction.UnpublishComment:
       return asLeader;
     case DocumentAction.RecordAudio:

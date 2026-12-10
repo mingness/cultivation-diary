@@ -27,6 +27,7 @@ import { EmptyState, ErrorState, LoadingState } from './components/States.js';
 import { useT } from './i18n/index.js';
 import { applyAppearance } from './lib/appearance.js';
 import { landingPath } from './lib/landing.js';
+import { AboutScreen } from './screens/about/AboutScreen.js';
 import { AccountScreen } from './screens/account/AccountScreen.js';
 import { EnrolScreen } from './screens/auth/EnrolScreen.js';
 import { ForgotPasswordScreen } from './screens/auth/ForgotPasswordScreen.js';
@@ -278,6 +279,7 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: <Home /> },
           { path: '/me', element: <AccountScreen /> },
+          { path: '/about', element: <AboutScreen /> },
           { element: <ForRoles roles={WRITERS} />, children: diaryRoutes },
           { element: <ForRoles roles={CLASS_ADMINS} />, children: classAdminRoutes },
           { element: <ForRoles roles={ADMINS} />, children: adminRoutes },

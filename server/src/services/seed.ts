@@ -1,8 +1,10 @@
 /**
  * Development and test data (spec §11). Never runs in production; passwords and authenticator secrets are
  * throwaway. Everything goes through the real services (entries, sharing, comments, voice notes, admin
- * changes), so it is encrypted and checked exactly like real data, and dated over the past two weeks so
- * calendars and month lists have something to show.
+ * changes), so it is encrypted and checked exactly like real data. The hand-written states below are dated
+ * over the past few weeks; seed-history.ts adds about 21 months of a class before the current month (terms,
+ * homework every fortnight with responses and questions, notices, entries), so years and months, To do and
+ * long threads look as they will in use.
  *
  * Usernames say what each account is for: `<role>.<situation>`. Together they cover every state a screen can
  * show: each entry state, sharing and a leader's unshare, history, photos, the length counter, comments in
@@ -16,7 +18,7 @@ import { readFile } from 'node:fs/promises';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { dayOf, FALLBACK_TIME_ZONE, type Access, type Profile, type Role } from '@diary/shared';
 import type { AppContext } from '../context.js';
-import { announcements, comments, countRecitations, users } from '../db/schema.js';
+import { announcements, comments, countRecitations, documents, users } from '../db/schema.js';
 import { generateTotpSecret } from '../domain/auth/totp.js';
 import type { AlertRule } from '../domain/limits/attention.js';
 import { raiseAlert } from './activity.js';
@@ -31,6 +33,7 @@ import { readEntry } from './diary/entries.js';
 import { changeAccess } from './sharing.js';
 import { submitCount, updateCountSettings } from './count.js';
 import { unpinHomework } from './homework.js';
+import { seedHistory } from './seed-history.js';
 import { createUser, type UserRow } from './users.js';
 
 export const SEED_PASSWORD = 'password123';
@@ -341,15 +344,15 @@ export const SEED_ENTRIES: readonly SeedEntry[] = [
   {
     owner: 'student.full',
     daysAgo: 35,
-    title: 'Last month: starting a diary',
+    title: 'Back after a busy month',
     submissions: [
-      p('My first practice diary. I didn’t know what to write, so I noted today’s practice.'),
+      p('Work swallowed the whole month and I hardly wrote. Starting again with today’s practice.'),
     ],
     comments: [
       {
         leader: 'leader.voice',
         state: 'submitted',
-        body: p('Welcome. A little each day is enough.'),
+        body: p('Good to see you writing again. A little each day is enough.'),
       },
     ],
     commentsSeen: true,
@@ -597,8 +600,6 @@ interface SeedResponse {
   readonly done: 'draft' | 'sent' | 'shared';
   /** The class admin who opened it, which reviews it (D41). */
   readonly reviewer?: string;
-  /** A class admin's submitted comment on it. */
-  readonly comment?: readonly [string, string];
   /** Published again with this text after the review, so it's "sent" again until someone reads it. */
   readonly revised?: string;
 }
@@ -665,7 +666,6 @@ export const SEED_ANNOUNCEMENTS: readonly SeedAnnouncement[] = [
         text: 'My mind was quieter; when thoughts came, I could come back.',
         done: 'sent',
         reviewer: 'leader.voice',
-        comment: ['leader.voice', 'Honestly written. Keep going.'],
       },
       { author: 'student.shared', text: '早上念佛十分鐘，一天都比較安定。', done: 'shared' },
       { author: 'student.commented', text: 'Still thinking about how to put it…', done: 'draft' },
@@ -791,6 +791,7 @@ export interface SeedResult {
     resetPending: boolean;
     deleted: boolean;
   }[];
+  /** Entries and homework responses, hand-written and history together. */
   readonly entries: number;
   /** False when the recordings weren't found, so entries have no voice notes. */
   readonly voiceNotes: boolean;
@@ -813,6 +814,9 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
   if (options.reset) {
     // Announcements outlive their author (as a former leader's), so deleting the users alone would keep them.
     await ctx.db.delete(announcements);
+    // Entries first: deleting users alone both cascades to their entries' comments and nulls the authors of
+    // others' comments, and Postgres can apply those in an order that breaks the comments' foreign key.
+    await ctx.db.delete(documents);
     await ctx.db.delete(users);
     // Back to migration 0014's single recitation, so a run that changed it (e2e, trying it out) starts clean.
     await ctx.db.delete(countRecitations).where(ne(countRecitations.startsOn, '2000-01-01'));
@@ -978,13 +982,6 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
         const admin = userNamed(response.reviewer);
         await readEntry(atHours(2), { ...admin, username: admin.username }, document.id);
       }
-      if (response.comment) {
-        const [commenter, text] = response.comment;
-        await saveMyComment(atHours(3), userNamed(commenter), document.id, {
-          body: p(text),
-          state: 'submitted',
-        });
-      }
       if (response.revised) {
         const revised = p(response.revised);
         await submitDocument(atHours(4), owner.id, document.id, {
@@ -1011,6 +1008,14 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
     }
     await updateCountSettings(ctx, user.id, { autoSubmit });
   }
+  // The class's history before this month, on days the entries above leave free (one a day, D43).
+  const occupied = new Set(
+    SEED_ENTRIES.map(
+      (e) => `${e.owner}|${dayOf(new Date(now - e.daysAgo * 86_400_000), FALLBACK_TIME_ZONE)}`,
+    ),
+  );
+  const history = await seedHistory(ctx, userNamed, occupied);
+
   // Open flags, so 注意 has something to handle in development and every e2e project finds one.
   for (const [username, rule] of SEED_ALERTS) await raiseAlert(ctx, userNamed(username), rule);
 
@@ -1021,5 +1026,10 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
     if (spec.demotedAfterSeed) await adminUpdateUser(ctx, user.id, { role: spec.role });
     if (spec.deletedAfterSeed) await adminDeleteUser(ctx, admin.id, user.id);
   }
-  return { users: result, entries: SEED_ENTRIES.length, voiceNotes: recording !== null };
+  const responses = SEED_ANNOUNCEMENTS.reduce((n, a) => n + (a.responses?.length ?? 0), 0);
+  return {
+    users: result,
+    entries: SEED_ENTRIES.length + responses + history.entries + history.responses,
+    voiceNotes: recording !== null,
+  };
 }

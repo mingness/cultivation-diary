@@ -14,14 +14,12 @@ export const AnnouncementKind = z.enum(['notice', 'homework']);
 export type AnnouncementKind = z.infer<typeof AnnouncementKind>;
 
 /**
- * The caller's own response to a homework prompt (D41): `draft` until sent, then `sent`, and `reviewed` once a
- * class admin has opened the version last sent (never who). Nobody sees anyone else's.
+ * The caller's own response to a homework prompt (D41): `draft` until sent, then `sent`. Whether a class admin
+ * has read it isn't shown to its author, and responses take no comments (D48). Nobody sees anyone else's.
  */
 export const MyHomeworkResponse = z.object({
   documentId: z.uuid(),
-  state: z.enum(['draft', 'sent', 'reviewed']),
-  commentCount: z.number().int(),
-  hasUnseenComment: z.boolean(),
+  state: z.enum(['draft', 'sent']),
 });
 export type MyHomeworkResponse = z.infer<typeof MyHomeworkResponse>;
 

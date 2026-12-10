@@ -98,6 +98,14 @@ Class has announcements in every state: pinned, plain, edited (週六讀書會),
 homework due soon (pinned), overdue (back in the feed), with no due date, and a draft; replies in all three
 languages. Voice notes are a 6-second tone, as MP3 like the app's recordings, from `server/seed-assets/`.
 
+Those hand-written states sit in the last few weeks. Before the current month, `seed-history.ts` adds about
+21 months of class life (the same on every run): four terms with breaks, accounts joining at different times
+(`created_at`; `student.vietnamese` this autumn, `student.new` today), `student.locked` stopping a year in,
+homework every fortnight with responses in every state (sent, shared, reviewed, revised, late, an
+abandoned draft, hidden) and questions under the prompts, term notices with replies, and a few hundred
+entries with comments from leaders, the TA and classmates. Old announcements, comments and entries are marked
+read, as a class that kept up would have them. Seeding takes about 15 seconds.
+
 To start from an empty database instead: `docker compose down -v` (deletes the database volume), then
 `docker compose up -d --wait --build`. With no users at all, create the first admin as in production (see
 "Recovering an account" below).
