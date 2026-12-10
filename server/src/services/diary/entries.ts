@@ -7,7 +7,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, gte, isNull } from 'drizzle-orm';
-import { isClassAdmin, type EntryHomework, type EntryView } from '@diary/shared';
+import type { EntryHomework, EntryView } from '@diary/shared';
 import type { AppContext } from '../../context.js';
 import {
   announcements,
@@ -30,7 +30,7 @@ import { fieldAad } from '../../domain/crypto/contexts.js';
 import { forbidden } from '../../http-errors.js';
 import { peopleByIds } from '../people.js';
 import { ownAudioNotes, submittedAudioNotes } from './audio.js';
-import { myComment, submittedComments } from './comments.js';
+import { myComment, ownComments, submittedComments } from './comments.js';
 import { classDayTakenBy, notFound, toOwnDocument, type DocumentRow } from './documents.js';
 import { documentKey } from './keys.js';
 
@@ -100,11 +100,9 @@ export async function readEntry(ctx: AppContext, reader: Reader, id: string): Pr
   if (view === null) throw notFound();
   const dek = documentKey(ctx, id, row.dekWrapped);
 
-  // A class admin's own comment is always `myComment`, never one of `comments`, whichever view they get.
-  const isLeader = isClassAdmin(reader.role);
-
   if (view === 'owner') {
-    const shown = await submittedComments(ctx, id, dek, isLeader ? reader.id : undefined);
+    // Everyone else's comments; the author's own come separately, in every state (D44).
+    const shown = await submittedComments(ctx, id, dek, { withoutOwners: true });
     const now = ctx.clock();
     // Mark seen exactly what was shown: a comment resubmitted meanwhile has a new submitted_at and stays new.
     for (const c of shown.filter((c) => c.seenByOwnerAt === null)) {
@@ -127,26 +125,11 @@ export async function readEntry(ctx: AppContext, reader: Reader, id: string): Pr
         row,
         audio.some((a) => a.pending !== null),
       ),
-      comments: shown.map(
-        ({
-          id: commentId,
-          authorColour,
-          authorName,
-          authorTa,
-          submittedAt,
-          body,
-          seenByOwnerAt,
-        }) => ({
-          id: commentId,
-          authorColour,
-          authorName,
-          authorTa,
-          submittedAt,
-          body,
-          isNew: seenByOwnerAt === null,
-        }),
-      ),
-      myComment: isLeader ? await myComment(ctx, id, dek, reader.id) : null,
+      comments: shown.map(({ seenByOwnerAt, submittedAtDate: _at, ...comment }) => ({
+        ...comment,
+        isNew: seenByOwnerAt === null,
+      })),
+      ownComments: await ownComments(ctx, id, dek, reader.id),
       audio,
       homework: await homeworkOf(ctx, row),
       reviewed: await reviewedSinceSent(ctx, row),
@@ -172,16 +155,11 @@ export async function readEntry(ctx: AppContext, reader: Reader, id: string): Pr
     audio: await submittedAudioNotes(ctx, id),
     homework: await homeworkOf(ctx, row),
   };
-  const shownComments = (
-    await submittedComments(ctx, id, dek, view === 'leader' ? reader.id : undefined)
-  ).map(({ id: commentId, authorColour, authorName, authorTa, submittedAt, body }) => ({
-    id: commentId,
-    authorColour,
-    authorName,
-    authorTa,
-    submittedAt,
-    body,
-  }));
+  // Every submitted comment but the reader's own one, which comes as `myComment` (D44).
+  const shownComments = (await submittedComments(ctx, id, dek, { exceptReader: reader.id })).map(
+    ({ seenByOwnerAt: _seen, submittedAtDate: _at, ...comment }) => comment,
+  );
+  const mine = await myComment(ctx, id, dek, reader.id);
 
   if (view === 'leader') {
     await audit(ctx, reader, id);
@@ -191,10 +169,12 @@ export async function readEntry(ctx: AppContext, reader: Reader, id: string): Pr
       ...submitted,
       access: row.access,
       comments: shownComments,
-      myComment: await myComment(ctx, id, dek, reader.id),
+      myComment: mine,
     };
   }
-  if (view === 'reader') return { view: 'reader', ...submitted, comments: shownComments };
+  if (view === 'reader') {
+    return { view: 'reader', ...submitted, comments: shownComments, myComment: mine };
+  }
   // SYS_ADMIN's metadata view isn't served here (the route doesn't admit them anyway).
   throw notFound();
 }

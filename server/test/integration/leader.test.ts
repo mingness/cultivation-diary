@@ -122,13 +122,22 @@ describe('reading as a leader (spec §5.1, docs/ARCHITECTURE.md §7.1)', () => {
     expect(JSON.stringify(await view(owner, id))).not.toContain(leader.username);
   });
 
-  it('a leader’s own entry: owner view, and they may comment on it and share it like any other', async () => {
+  it('a leader’s own entry: owner view, and they comment on it as its author and share it like any other', async () => {
     const leader = await person('COURSE_LEADER');
     const id = await entry(leader, 'mine', '<p>x</p>');
-    expect((await comment(leader, id, '<p>note to self</p>', 'submitted')).statusCode).toBe(200);
-    // Their own comment is `myComment` (not one of `comments`) and never "new" to them.
+    // As its author (D44): their own comments, not the one a reader writes.
+    expect((await comment(leader, id, '<p>x</p>', 'submitted')).statusCode).toBe(403);
+    expect(
+      (
+        await call(leader, 'POST', `/api/documents/${id}/comments`, {
+          body: '<p>note to self</p>',
+          state: 'submitted',
+        })
+      ).statusCode,
+    ).toBe(201);
+    // Their own comments come as `ownComments` (not among `comments`) and are never "new" to them.
     const own = await ownerView(leader, id);
-    expect(own).toMatchObject({ comments: [], myComment: { body: '<p>note to self</p>' } });
+    expect(own).toMatchObject({ comments: [], ownComments: [{ body: '<p>note to self</p>' }] });
     const list = MyDocumentList.parse(
       (await call(leader, 'GET', '/api/documents/mine?month=2026-10')).json(),
     );
@@ -137,9 +146,9 @@ describe('reading as a leader (spec §5.1, docs/ARCHITECTURE.md §7.1)', () => {
       hasUnseenComment: false,
     });
     expect((await access(leader, id, SHARE)).json()).toEqual({ access: 'course' });
-    // Another leader reads it as a leader, comment included.
+    // Another leader reads it as a leader, comment included, marked as the author's.
     expect((await leaderView(await person('COURSE_LEADER'), id)).comments).toMatchObject([
-      { body: '<p>note to self</p>' },
+      { body: '<p>note to self</p>', byOwner: true },
     ]);
   });
 });
@@ -339,10 +348,11 @@ describe('To leaders (D42): a month of entries sent to leaders only', () => {
   it('only class admins can use the lists or comment', async () => {
     const owner = await person();
     const id = await entry(owner, 'x', '<p>x</p>');
-    for (const [who, status] of [
-      [null, 401],
-      [await person(), 403],
-      [await signedInAdmin(t), 403],
+    // A classmate can't even see an entry sent to leaders only, so can't comment on it (D44).
+    for (const [who, status, commentStatus] of [
+      [null, 401, 401],
+      [await person(), 403, 404],
+      [await signedInAdmin(t), 403, 403],
     ] as const) {
       for (const url of [
         '/api/leader/documents?month=2026-10&audience=leaders',
@@ -353,7 +363,7 @@ describe('To leaders (D42): a month of entries sent to leaders only', () => {
       expect(
         (await call(who, 'PUT', `/api/documents/${id}/comments/mine`, { body: '', state: 'draft' }))
           .statusCode,
-      ).toBe(status);
+      ).toBe(commentStatus);
     }
   });
 });

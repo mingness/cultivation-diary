@@ -1,33 +1,44 @@
 /** The comment editor's buttons (spec §5.2, §5.4), as a pure function so it can be tested exactly. */
-import { ENTRY_LIMITS } from '@diary/shared';
+import { COMMENT_LIMITS } from '@diary/shared';
 
 export type CommentState = 'none' | 'draft' | 'submitted';
 
 export interface CommentButtonInput {
   dirty: boolean;
   busy: boolean;
-  /** What the server holds for this leader's comment. */
+  /** What the server holds for this comment. */
   state: CommentState;
-  /** Some visible text or a photo: a submitted comment needs one or the other. */
+  /** Some visible text: a submitted comment needs it (comments hold no photos, D44). */
   hasContent: boolean;
   chars: number;
+  /** A class admin unpublished it and it hasn't been edited since (D44): it goes up again only changed. */
+  needsChange?: boolean;
 }
 
 export interface CommentButtons {
   draft: boolean;
   submit: boolean;
   submitLabel: 'submit' | 'update';
-  submitBlockedBy: 'empty' | 'tooLong' | null;
+  submitBlockedBy: 'empty' | 'tooLong' | 'unchanged' | null;
 }
 
 /**
- * 暫存 while there are unsaved changes. 提交批注 while there is something the student hasn't seen (changes, or
- * a saved draft), with content, within the length limit; it reads 更新批注 when the student sees an earlier one.
+ * 暫存 while there are unsaved changes. Submit while there is something the author hasn't seen (changes, or a
+ * saved draft), with text, within the 1,000-character limit, and, after a class admin unpublished it, changed;
+ * it reads Update once an earlier version is up.
  */
 export function commentButtons(input: CommentButtonInput): CommentButtons {
   const hasNews = input.dirty || input.state === 'draft';
-  const tooLong = input.chars > ENTRY_LIMITS.chars;
-  const blockedBy = !hasNews ? null : !input.hasContent ? 'empty' : tooLong ? 'tooLong' : null;
+  const tooLong = input.chars > COMMENT_LIMITS.chars;
+  const blockedBy = !hasNews
+    ? null
+    : !input.hasContent
+      ? 'empty'
+      : tooLong
+        ? 'tooLong'
+        : input.needsChange && !input.dirty
+          ? 'unchanged'
+          : null;
   return {
     draft: input.dirty && !input.busy,
     submit: hasNews && blockedBy === null && !input.busy,

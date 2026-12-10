@@ -71,10 +71,11 @@ describe('documentView', () => {
 describe('canOnDocument', () => {
   const A = DocumentAction;
   // Who may perform each action, by [actor kind][submitted]. Access state doesn't change WHO may act, except
-  // for a TA (D41): `reached` means only a homework response or an entry shared with the class.
+  // for a TA (D41): `reached` means only a homework response or an entry shared with the class; and for a
+  // classmate's comment (D44): `shared` means only an entry shared with the class.
   const allowed: Record<
     DocumentAction,
-    Record<ActorName, [notSubmitted: boolean, submitted: boolean | 'reached']>
+    Record<ActorName, [notSubmitted: boolean, submitted: boolean | 'reached' | 'shared']>
   > = {
     [A.Edit]: {
       owner: [true, true],
@@ -112,7 +113,26 @@ describe('canOnDocument', () => {
       ownerTa: [true, true],
       otherTa: [false, 'reached'],
     },
+    // D44: every reader but the author, once it's sent; a classmate only on a shared entry.
     [A.Comment]: {
+      owner: [false, false],
+      ownerLeader: [false, false],
+      otherUser: [false, 'shared'],
+      otherLeader: [false, true],
+      sysAdmin: [false, false],
+      ownerTa: [false, false],
+      otherTa: [false, 'reached'],
+    },
+    [A.CommentAsOwner]: {
+      owner: [false, true],
+      ownerLeader: [false, true],
+      otherUser: [false, false],
+      otherLeader: [false, false],
+      sysAdmin: [false, false],
+      ownerTa: [false, true],
+      otherTa: [false, false],
+    },
+    [A.UnpublishComment]: {
       owner: [false, false],
       ownerLeader: [false, true],
       otherUser: [false, false],
@@ -143,15 +163,20 @@ describe('canOnDocument', () => {
   };
 
   const cases: [DocumentAction, ActorName, boolean, Access, boolean, boolean][] = [];
-  const resolve = (rule: boolean | 'reached', access: Access, homework: boolean) =>
-    rule === 'reached' ? homework || access !== 'private' : rule;
+  // `reached`: what a TA reviews (a homework response or a shared entry); `shared`: what a classmate reads.
+  const resolve = (rule: boolean | 'reached' | 'shared', access: Access, homework: boolean) =>
+    rule === 'reached'
+      ? homework || access !== 'private'
+      : rule === 'shared'
+        ? access !== 'private'
+        : rule;
   for (const [action, byActor] of Object.entries(allowed) as [
     DocumentAction,
     (typeof allowed)[DocumentAction],
   ][]) {
     for (const [actor, [whenDraft, whenSubmitted]] of Object.entries(byActor) as [
       ActorName,
-      [boolean, boolean | 'reached'],
+      [boolean, boolean | 'reached' | 'shared'],
     ][]) {
       for (const access of ACCESS) {
         for (const homework of [false, true]) {

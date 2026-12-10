@@ -180,9 +180,10 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 - **Comments:** the `Comment:` label, then one card per submitted comment (leader name, date, text, its own
   translate buttons), its edge and name in that leader's colour (D36; plain blue for members). A deleted account's name is followed by Former and its icon greyed
   (D47); people otherwise show as they are now.
-- **Everyone comments (D44, to design):** a reader sees a small Write a comment under the others' cards (one
-  each; it becomes Edit once written). The author always sees Add a comment, and each of their comments
-  has its own Edit. Comment cards have no reply button. A class admin
+- **Everyone comments (D44, built 2026-12-10):** a reader sees a small Write a comment under the others' cards,
+  wherever they read the entry (Class, review, a homework's responses; one each; it becomes Edit once
+  written). The author sees Add a comment under their entry in My Diary, and each of their comments has its
+  own Edit (and Delete, in its editor); their cards carry an Author chip for everyone. Comment cards have no reply button. A class admin
   sees Unpublish on each comment (confirm dialog); the writer then finds it back in their editor, marked
   "Unpublished by a class admin". Members' cards are plain blue; leaders keep their colours. The comment
   editor is the same for everyone: no photo button, and a counter from 800 of 1,000 characters.

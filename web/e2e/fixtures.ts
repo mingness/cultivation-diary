@@ -5,6 +5,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { existsSync, readFileSync } from 'node:fs';
 import { test as base, expect, type Browser, type Page } from '@playwright/test';
+import pg from 'pg';
 import { en } from '../src/i18n/en.js';
 import {
   format,
@@ -15,6 +16,7 @@ import {
 } from '../src/i18n/messages.js';
 import { vi } from '../src/i18n/vi.js';
 import { zhHant } from '../src/i18n/zh-Hant.js';
+import { stackAddresses } from './stack.js';
 
 export { expect };
 
@@ -38,6 +40,33 @@ export function thisMonth(): string {
   const day = new Date(Date.now() - 4 * 60 * 60 * 1000);
   return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}`;
 }
+/**
+ * Makes room for today's entries (D43: one Diary entry and one Class entry a day), so a test can write one
+ * however many earlier tests did: moves the user's entries dated today (their own day, from 04:00 in their
+ * zone) to days of their own in 2001, which no month a test opens shows. Homework responses never count.
+ */
+export async function clearToday(username: string): Promise<void> {
+  const client = new pg.Client({ connectionString: stackAddresses().databaseUrl });
+  await client.connect();
+  try {
+    await client.query(
+      `WITH me AS (SELECT id, coalesce(time_zone, 'UTC') AS tz FROM users WHERE username = $1),
+            todays AS (
+              SELECT d.id, row_number() OVER (ORDER BY d.created_at) AS n FROM documents d, me
+               WHERE d.owner_id = me.id AND d.origin <> 'homework'
+                 AND d.diary_date = ((now() AT TIME ZONE me.tz) - interval '4 hours')::date),
+            oldest AS (
+              SELECT coalesce(min(diary_date), date '2001-12-31') AS day FROM documents, me
+               WHERE owner_id = me.id AND diary_date < date '2002-01-01')
+       UPDATE documents SET diary_date = (SELECT day FROM oldest) - todays.n::int
+         FROM todays WHERE documents.id = todays.id`,
+      [username],
+    );
+  } finally {
+    await client.end();
+  }
+}
+
 /** With CAPTCHA_FIXED=true (the dev and CI default) every CAPTCHA asks 1 + 2. */
 export const CAPTCHA_ANSWER = '3';
 export const AUTH_DIR = new URL('./.auth/', import.meta.url);
@@ -63,6 +92,11 @@ export interface Fixtures {
   adminPage: Page;
   /** A page already signed in as the seeded TA (D41; shared by every project). */
   taPage: Page;
+  /**
+   * A page signed in as another student of the class (`student.daily`, desktop-en's user, whose session
+   * global setup saves), for what a classmate does: reading a shared entry and commenting on it (D44).
+   */
+  classmatePage: Page;
 }
 
 export const test = base.extend<E2eOptions & Fixtures>({
@@ -97,6 +131,12 @@ export const test = base.extend<E2eOptions & Fixtures>({
   taPage: async ({ browser, lang, suggestInstall }, use) => {
     // Matches SESSION_TA in global-setup.ts.
     const page = await signedInPage(browser, { lang, suggestInstall }, 'ta.helper');
+    await use(page);
+    await page.context().close();
+  },
+
+  classmatePage: async ({ browser, lang, suggestInstall }, use) => {
+    const page = await signedInPage(browser, { lang, suggestInstall }, 'student.daily');
     await use(page);
     await page.context().close();
   },

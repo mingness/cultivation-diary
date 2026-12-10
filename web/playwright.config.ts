@@ -28,28 +28,37 @@ export default defineConfig<E2eOptions>({
       args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
     },
   },
-  // Each project signs in as its own seeded user, so projects running side by side never share settings.
-  // Leaders are shared by two or three projects, so leader tests work on entries their own test just created.
+  // Behaviour (what a user does and what the app then does) runs once, in phone-en: English is the default
+  // language and phones the main device, and the rules behind it are proven in the unit and integration
+  // tests. What changes with the language or the screen (accessibility, layout at the largest text, fonts)
+  // is tagged @every and runs in every project. Each project signs in as its own seeded user.
   projects: [
     {
-      name: 'phone-zh',
-      use: { ...phone, lang: 'zh-Hant', user: 'student.full', leader: 'leader.voice' },
-    },
-    {
       name: 'phone-en',
+      // One test at a time: they all write as the same student and leader, so two at once would race for
+      // the same day's entry (D43). The @every projects use the other worker meanwhile.
+      workers: 1,
       use: { ...phone, lang: 'en', user: 'student.shared', leader: 'leader.reviewer' },
     },
     {
+      name: 'phone-zh',
+      grep: /@every/,
+      use: { ...phone, lang: 'zh-Hant', user: 'student.full', leader: 'leader.voice' },
+    },
+    {
       name: 'desktop-zh',
+      grep: /@every/,
       use: { ...desktop, lang: 'zh-Hant', user: 'student.commented', leader: 'leader.voice' },
     },
     {
       name: 'desktop-en',
+      grep: /@every/,
       use: { ...desktop, lang: 'en', user: 'student.daily', leader: 'leader.reviewer' },
     },
     // Vietnamese runs longest, so it gets the narrow screen (D34).
     {
       name: 'phone-vi',
+      grep: /@every/,
       use: { ...phone, lang: 'vi', user: 'student.new', leader: 'leader.voice' },
     },
   ],

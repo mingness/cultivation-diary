@@ -5,6 +5,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import {
+  clearToday,
   expect,
   expectNoAxeViolations,
   expectNoSidewaysScroll,
@@ -14,6 +15,11 @@ import {
 } from './fixtures.js';
 
 const SAVED = /\/diary\/[0-9a-f-]{36}\/edit$/;
+
+// The leader writes today's entry in each test: earlier ones for today move out of the way (D43).
+test.beforeEach(async ({ leader }, testInfo) => {
+  if (!testInfo.tags.includes('@every')) await clearToday(leader);
+});
 const uniqueTitle = (word: string) => `${word} ${Date.now().toString(36)}`;
 
 /**
@@ -144,24 +150,25 @@ test('students have no recorder', async ({ userPage: page, t }) => {
   await expect(page.getByRole('button', { name: t('voice.record'), exact: true })).toHaveCount(0);
 });
 
-test('the recorder passes axe in both themes and fits the phone at the largest text size', async ({
-  leaderPage: page,
-  t,
-}) => {
-  await page.goto('/diary/new/edit');
-  await page.getByRole('button', { name: t('voice.record'), exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: t('voice.heading') });
-  await expect(sheet.getByRole('timer')).toBeVisible();
-  for (const scheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await expectNoAxeViolations(page);
-  }
-  await sheet.getByRole('button', { name: t('voice.stop') }).click();
-  await expect(sheet.getByRole('button', { name: t('voice.keep') })).toBeVisible();
-  await page.evaluate(() => (document.documentElement.style.fontSize = '22px'));
-  for (const scheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await expectNoAxeViolations(page);
-  }
-  await expectNoSidewaysScroll(page);
-});
+test(
+  'the recorder passes axe in both themes and fits the phone at the largest text size',
+  { tag: '@every' },
+  async ({ leaderPage: page, t }) => {
+    await page.goto('/diary/new/edit');
+    await page.getByRole('button', { name: t('voice.record'), exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: t('voice.heading') });
+    await expect(sheet.getByRole('timer')).toBeVisible();
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await expectNoAxeViolations(page);
+    }
+    await sheet.getByRole('button', { name: t('voice.stop') }).click();
+    await expect(sheet.getByRole('button', { name: t('voice.keep') })).toBeVisible();
+    await page.evaluate(() => (document.documentElement.style.fontSize = '22px'));
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await expectNoAxeViolations(page);
+    }
+    await expectNoSidewaysScroll(page);
+  },
+);

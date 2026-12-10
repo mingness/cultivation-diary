@@ -94,12 +94,14 @@ export const OwnDocument = z.object({
 });
 export type OwnDocument = z.infer<typeof OwnDocument>;
 
-/** A submitted comment, as the owner, other leaders and (for shared entries) readers see it (spec §5.4). */
+/** A submitted comment, as everyone who can read the entry sees it (spec §5.4, D44). */
 export const SubmittedComment = z.object({
   id: z.uuid(),
+  /** Written by the entry's author (D44: any number of their own comments, none a reply to anyone's). */
+  byOwner: z.boolean(),
   /** The writing leader's colour number (see `EntryAuthor`); null once they are no longer a leader. */
   authorColour: z.number().int().nullable(),
-  /** "family given", or the username without a name; null when the leader's account has been deleted. */
+  /** "family given", or the username without a name; null when the writer's account has been deleted. */
   authorName: z.string().nullable(),
   /** Written by a TA rather than a leader (D41). */
   authorTa: z.boolean(),
@@ -108,26 +110,37 @@ export const SubmittedComment = z.object({
 });
 export type SubmittedComment = z.infer<typeof SubmittedComment>;
 
-/** The leader's own comment on an entry; only that leader ever sees it while it's a draft. */
+/** My own comment on an entry (D44: one per reader); only I see it while it's a draft. */
 export const MyComment = z.object({
   body: z.string(),
   state: z.enum(['draft', 'submitted']),
   submittedAt: z.iso.datetime().nullable(),
   updatedAt: z.iso.datetime(),
+  /** A class admin unpublished it back to me (D44); shown until it is sent again. */
+  unpublished: z.boolean(),
+  /** Unpublished and not edited since: sending it again needs a change first (D44). */
+  needsChange: z.boolean(),
 });
 export type MyComment = z.infer<typeof MyComment>;
+
+/** One of the author's own comments on their entry (D44: any number), in any state. */
+export const OwnComment = MyComment.extend({ id: z.uuid() });
+export type OwnComment = z.infer<typeof OwnComment>;
+
+export const CommentIdParams = z.object({ id: z.uuid(), commentId: z.uuid() });
 
 /** `GET /api/documents/:id` for the owner: everything, plus submitted comments with a "new" marker. */
 export const OwnerEntryView = OwnDocument.extend({
   view: z.literal('owner'),
+  /** Everyone else's submitted comments, oldest first. */
   comments: z.array(
     SubmittedComment.extend({
       /** Submitted since the owner last opened the entry (drives the 有新批注 marker). */
       isNew: z.boolean(),
     }),
   ),
-  /** A leader's own comment on their own entry (never one of `comments`); null for everyone else. */
-  myComment: MyComment.nullable(),
+  /** My own comments on my entry (D44), in any state, oldest first; never among `comments`. */
+  ownComments: z.array(OwnComment),
   /** Voice notes (D35), oldest first, including those waiting for 提交/更新. */
   audio: z.array(OwnAudioNote),
   homework: EntryHomework,
@@ -204,6 +217,8 @@ export const ReaderEntryView = z.object({
   body: z.string(),
   submittedAt: z.iso.datetime(),
   comments: z.array(SubmittedComment),
+  /** My own comment (D44: every reader may write one); never among `comments`. */
+  myComment: MyComment.nullable(),
   /** The submitted entry's voice notes (D35), oldest first. */
   audio: z.array(AudioNote),
   homework: EntryHomework,

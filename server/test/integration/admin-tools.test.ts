@@ -187,14 +187,23 @@ describe('seed entries (spec §11)', () => {
     const { rows: dump } = await t.testDb.database.pool.query<{ text: string }>(
       "SELECT string_agg(row_to_json(d)::text, '') AS text FROM documents d",
     );
-    // Comments in draft and submitted state, from different leaders and a TA (spec §11, D41).
+    // Comments in draft and submitted state, from different leaders and a TA (spec §11, D41); from a
+    // classmate, the author's own, and one a class admin unpublished (D44).
     const { rows: seeded } = await t.testDb.database.pool.query<{ state: string; authors: number }>(
       'SELECT state::text, count(DISTINCT author_id)::int AS authors FROM comments GROUP BY state',
     );
     expect(Object.fromEntries(seeded.map((r) => [r.state, r.authors]))).toEqual({
-      draft: 2,
-      submitted: 4,
+      draft: 3,
+      submitted: 6,
     });
+    const { rows: kinds } = await t.testDb.database.pool.query<{ k: string }>(
+      `SELECT DISTINCT CASE WHEN by_owner THEN 'own' WHEN unpublished_at IS NOT NULL THEN 'unpublished'
+                            WHEN u.role = 'NORMAL_USER' THEN 'classmate' ELSE 'admin' END AS k
+         FROM comments c JOIN users u ON u.id = c.author_id`,
+    );
+    expect(new Set(kinds.map((r) => r.k))).toEqual(
+      new Set(['own', 'unpublished', 'classmate', 'admin']),
+    );
     // A deleted leader's submitted comment stays, without an author (D18).
     const { rows: former } = await t.testDb.database.pool.query<{ n: number }>(
       "SELECT count(*)::int AS n FROM comments WHERE author_id IS NULL AND state = 'submitted'",

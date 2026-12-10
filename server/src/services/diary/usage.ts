@@ -9,7 +9,6 @@ import {
   DAILY_LIMITS,
   DAILY_WARNINGS,
   ErrorCode,
-  type DailyLimitKind,
   type LimitName,
   type UsageKind,
 } from '@diary/shared';
@@ -43,8 +42,7 @@ export interface Elevated {
 }
 
 /**
- * Counts one more `kind` for today. Throws LimitReachedError if today's cap is already used up (comments have
- * no cap). Returns the warning level when this write is exactly the one that reaches it, so the account is
+ * Counts one more `kind` for today. Throws LimitReachedError if today's cap is already used up. Returns the warning level when this write is exactly the one that reaches it, so the account is
  * flagged once a day however busy it stays; the atomic upsert gives each concurrent write its own count.
  */
 export async function consumeDaily(
@@ -54,18 +52,17 @@ export async function consumeDaily(
   kind: UsageKind,
 ): Promise<Elevated | null> {
   const { day: today, timeZone } = await todayOf(ctx, tx, userId);
-  const cap = kind === 'comment' ? null : DAILY_LIMITS[kind];
+  const cap = DAILY_LIMITS[kind];
   const rows = await tx
     .insert(dailyUsage)
     .values({ userId, day: today, kind, n: 1 })
     .onConflictDoUpdate({
       target: [dailyUsage.userId, dailyUsage.day, dailyUsage.kind],
       set: { n: sql`${dailyUsage.n} + 1` },
-      ...(cap === null ? {} : { setWhere: sql`${dailyUsage.n} < ${cap}` }),
+      setWhere: sql`${dailyUsage.n} < ${cap}`,
     })
     .returning({ n: dailyUsage.n });
   const [row] = rows;
-  if (!row)
-    throw new LimitReachedError(kind as DailyLimitKind, nextDayStart(ctx.clock(), timeZone));
+  if (!row) throw new LimitReachedError(kind, nextDayStart(ctx.clock(), timeZone));
   return row.n === DAILY_WARNINGS[kind] ? { usage: kind, count: row.n } : null;
 }

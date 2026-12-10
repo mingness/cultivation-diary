@@ -59,10 +59,8 @@ test('empty fields are named instead of being sent', async ({ page, t }) => {
   await expect(page.getByLabel(t('auth.username'))).toHaveAttribute('aria-invalid', 'true');
 });
 
+// Authenticator codes can't be reused: like all behaviour tests, these run in one project only (phone-en).
 test.describe('administrators', () => {
-  // Authenticator codes can't be reused, so these run in one project only.
-  test.skip(({ lang, viewport }) => lang !== 'zh-Hant' || (viewport?.width ?? 0) < 1024);
-
   test('a SYS_ADMIN enters an authenticator code after the password', async ({ page, t }) => {
     await page.goto('/login');
     await signIn(page, t, 'admin.main');
@@ -105,9 +103,8 @@ test.describe('administrators', () => {
   });
 });
 
-test.describe('one project only (the server allows few of these per hour)', () => {
-  test.skip(({ lang, viewport }) => lang !== 'zh-Hant' || (viewport?.width ?? 0) >= 1024);
-
+// The server allows few of these per hour; like all behaviour tests, it runs in phone-en only.
+test.describe('forgot password', () => {
   test('forgot password confirms it was passed to the administrators', async ({ page, t }) => {
     await page.goto('/login');
     await page.getByRole('link', { name: t('auth.toForgot') }).click();

@@ -39,3 +39,11 @@
   color: var(--who);
   font-weight: 700;
 }
+
+/* Edit, Delete or Unpublish on a card: quiet, at the end, so the words stay the main thing. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

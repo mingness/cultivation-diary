@@ -121,24 +121,23 @@ describe('reading a shared entry (spec §5.3)', () => {
     expect((await call(reader, 'GET', `/api/documents/${sharedId}`)).statusCode).toBe(404);
   });
 
-  it('a reader can read but never write, comment or change sharing', async () => {
+  it('a reader can read and comment (D44), but never write or change sharing', async () => {
     const owner = await person();
     const reader = await person();
     const id = await entry(owner, 'look only', '<p>x</p>');
     const attempts = [
       ['PUT', `/api/documents/${id}/draft`, { title: 'x', body: '<p>x</p>' }, 'not_found'],
       ['POST', `/api/documents/${id}/submit`, { title: 'x', body: '<p>x</p>' }, 'not_found'],
-      [
-        'PUT',
-        `/api/documents/${id}/comments/mine`,
-        { body: '<p>x</p>', state: 'submitted' },
-        'forbidden',
-      ],
       ['POST', `/api/documents/${id}/access`, { action: 'unshare' }, 'forbidden'],
     ] as const;
     for (const [method, url, payload, expected] of attempts) {
       expect(code(await call(reader, method, url, payload)), url).toBe(expected);
     }
+    const said = await call(reader, 'PUT', `/api/documents/${id}/comments/mine`, {
+      body: '<p>x</p>',
+      state: 'submitted',
+    });
+    expect(said.statusCode).toBe(200);
   });
 });
 

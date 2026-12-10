@@ -13,6 +13,8 @@ import {
   ENTRY_LIMITS,
   OkResponse,
   OwnAudioNote,
+  OwnComment,
+  CommentIdParams,
   AccessChangeResponse,
   CreateDocumentRequest,
   DocumentIdParams,
@@ -33,7 +35,14 @@ import type { AppContext } from '../context.js';
 import { Capability } from '../domain/authz/policy.js';
 import { authOf, requireCapability } from '../plugins/auth.js';
 import { addAudio, playAudio, removeAudio } from '../services/diary/audio.js';
-import { saveMyComment } from '../services/diary/comments.js';
+import {
+  addOwnComment,
+  deleteOwnComment,
+  saveMyComment,
+  unpublishComment,
+  updateOwnComment,
+} from '../services/diary/comments.js';
+import { recordActivity, safely } from '../services/activity.js';
 import {
   createDocument,
   listOwnMonth,
@@ -321,16 +330,22 @@ export function documentRoutes(app: FastifyInstance, ctx: AppContext): void {
     async (request) => listVersions(ctx, readerOf(request), request.params.id),
   );
 
+  const commentTag = ['comments'];
+  const commentRules =
+    'One set of rules for every comment (D44): no photos; 1,000 characters when submitting; 30 submitted a ' +
+    'day. Saving exactly what is stored changes nothing.';
+
   routes.put(
     '/api/documents/:id/comments/mine',
     {
-      onRequest: requireCapability(Capability.LeaderReview),
+      onRequest: requireCapability(Capability.ReadOpenDiaries),
       schema: {
-        tags: ['leader'],
+        tags: commentTag,
         summary:
-          'Leaders: 暫存 (state=draft, only I see it) or 提交 (state=submitted, the owner sees it) my one ' +
-          "comment on someone else's submitted entry. Entry limits apply: 2 photos, and 5,000 characters " +
-          'when submitting.',
+          'My one comment as a reader of a sent entry (D44: leaders, TAs on what they reach, classmates on a ' +
+          'shared entry; never its author): 暫存 (state=draft, only I see it) or 提交 (state=submitted, ' +
+          'everyone who reads the entry sees it). An unpublished comment goes up again only changed (409 ' +
+          `comment_unpublished). ${commentRules}`,
         params: DocumentIdParams,
         body: SaveCommentRequest,
         response: { 200: MyComment },
@@ -342,6 +357,95 @@ export function documentRoutes(app: FastifyInstance, ctx: AppContext): void {
         saveMyComment(ctx, actor, request.params.id, request.body),
       );
       return comment;
+    },
+  );
+
+  routes.post(
+    '/api/documents/:id/comments',
+    {
+      onRequest: writer,
+      schema: {
+        tags: commentTag,
+        summary:
+          'The author adds one of their own comments to their sent entry (D44: any number, none a reply to ' +
+          `anyone's). ${commentRules}`,
+        params: DocumentIdParams,
+        body: SaveCommentRequest,
+        response: { 201: OwnComment },
+      },
+    },
+    async (request, reply) => {
+      const { actor, user } = authOf(request);
+      const { comment } = await tracked(ctx, request.log, user, () =>
+        addOwnComment(ctx, actor, request.params.id, request.body),
+      );
+      return reply.code(201).send(comment);
+    },
+  );
+
+  routes.put(
+    '/api/documents/:id/comments/:commentId',
+    {
+      onRequest: writer,
+      schema: {
+        tags: commentTag,
+        summary:
+          'The author changes, takes back (state=draft) or sends one of their own comments on their entry ' +
+          `(D44). ${commentRules}`,
+        params: CommentIdParams,
+        body: SaveCommentRequest,
+        response: { 200: OwnComment },
+      },
+    },
+    async (request) => {
+      const { actor, user } = authOf(request);
+      const { comment } = await tracked(ctx, request.log, user, () =>
+        updateOwnComment(ctx, actor, request.params.id, request.params.commentId, request.body),
+      );
+      return comment;
+    },
+  );
+
+  routes.delete(
+    '/api/documents/:id/comments/:commentId',
+    {
+      onRequest: writer,
+      schema: {
+        tags: commentTag,
+        summary: 'The author deletes one of their own comments on their entry (D44).',
+        params: CommentIdParams,
+        response: { 200: OkResponse },
+      },
+    },
+    async (request) => {
+      await deleteOwnComment(
+        ctx,
+        authOf(request).actor,
+        request.params.id,
+        request.params.commentId,
+      );
+      return { ok: true as const };
+    },
+  );
+
+  routes.post(
+    '/api/documents/:id/comments/:commentId/unpublish',
+    {
+      onRequest: requireCapability(Capability.LeaderReview),
+      schema: {
+        tags: commentTag,
+        summary:
+          'Class admins who reach the entry: send a submitted comment back to its writer as a draft (D44). It ' +
+          'goes up again only once changed. 409 invalid_transition if it is not submitted.',
+        params: CommentIdParams,
+        response: { 200: OkResponse },
+      },
+    },
+    async (request) => {
+      const { actor, user } = authOf(request);
+      await unpublishComment(ctx, actor, request.params.id, request.params.commentId);
+      await safely(request.log, () => recordActivity(ctx, user, 'comment_unpublished'));
+      return { ok: true as const };
     },
   );
 

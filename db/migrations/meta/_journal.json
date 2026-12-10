@@ -155,6 +155,13 @@
       "when": 1796902575410,
       "tag": "0021_one_entry_a_day",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796904476483,
+      "tag": "0022_everyone_comments",
+      "breakpoints": true
     }
   ]
 }

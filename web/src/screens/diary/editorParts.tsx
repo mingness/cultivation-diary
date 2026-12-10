@@ -122,17 +122,18 @@ export function usePhotoInsert(editor: Editor | null, onMessage: (m: EditorMessa
 export function Toolbar({
   editor,
   state,
-  images,
-  photoBusy,
+  images = 0,
+  photoBusy = false,
   onPhoto,
   compact = false,
 }: {
   editor: Editor;
   state: ToolbarState;
   /** Photos in the document now. */
-  images: number;
-  photoBusy: boolean;
-  onPhoto: () => void;
+  images?: number;
+  photoBusy?: boolean;
+  /** Inserts a photo; without it there is no photo button (comments hold no photos, D44). */
+  onPhoto?: () => void;
   compact?: boolean;
 }) {
   const t = useT();
@@ -221,16 +222,18 @@ export function Toolbar({
       >
         <u aria-hidden="true">U</u>
       </Button>
-      <Button
-        small
-        variant="quiet"
-        disabled={images >= ENTRY_LIMITS.images || photoBusy}
-        onClick={onPhoto}
-      >
-        <Icon name="image" />
-        {t('editor.image')}
-      </Button>
-      {images > 0 && (
+      {onPhoto && (
+        <Button
+          small
+          variant="quiet"
+          disabled={images >= ENTRY_LIMITS.images || photoBusy}
+          onClick={onPhoto}
+        >
+          <Icon name="image" />
+          {t('editor.image')}
+        </Button>
+      )}
+      {onPhoto && images > 0 && (
         <span className={styles.photoCount}>
           <span aria-hidden="true">
             {images}/{ENTRY_LIMITS.images}

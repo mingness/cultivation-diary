@@ -151,6 +151,7 @@ export const activityKindEnum = pgEnum('activity_kind', [
   'totp_changed',
   'announcement_published',
   'announcement_reply',
+  'comment_unpublished',
 ]);
 
 export const activityEvents = pgTable(
@@ -339,7 +340,10 @@ export const documentVersions = pgTable(
 
 export const commentStateEnum = pgEnum('comment_state', ['draft', 'submitted']);
 
-/** One per leader per entry (spec §3). A comment is either a draft (only its leader sees it) or submitted. */
+/**
+ * Comments (spec §5.4, D44): one per reader per entry, and any number by the entry's author (`by_owner`). A
+ * comment is a draft (only its writer sees it) or submitted. No replies: comments never point at one another.
+ */
 export const comments = pgTable(
   'comments',
   {
@@ -349,6 +353,14 @@ export const comments = pgTable(
       .references(() => documents.id, { onDelete: 'cascade' }),
     /** Null once the leader's account is deleted: the comment then shows as from a former leader. */
     authorId: uuid('author_id').references(() => users.id, { onDelete: 'set null' }),
+    /** Written by the entry's author (D44), set at insert: they may write any number, so the index skips them. */
+    byOwner: boolean('by_owner').notNull().default(false),
+    /**
+     * A class admin sent it back to its writer as a draft (D44). `unpublished_by` clears at the writer's first
+     * edit (so it may go up again); both clear when it is sent again.
+     */
+    unpublishedBy: uuid('unpublished_by').references(() => users.id, { onDelete: 'set null' }),
+    unpublishedAt: timestamptz('unpublished_at'),
     bodyCt: bytea('body_ct').notNull(),
     bodyNonce: bytea('body_nonce').notNull(),
     state: commentStateEnum('state').notNull(),
@@ -358,7 +370,10 @@ export const comments = pgTable(
     updatedAt: timestamptz('updated_at').notNull(),
   },
   (t) => [
-    uniqueIndex('comments_doc_author_key').on(t.documentId, t.authorId),
+    // One per reader per entry; the author's own are exempt (D44).
+    uniqueIndex('comments_doc_reader_key')
+      .on(t.documentId, t.authorId)
+      .where(sql`NOT ${t.byOwner}`),
     index('comments_document_idx').on(t.documentId),
   ],
 );

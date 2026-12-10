@@ -41,7 +41,8 @@ import { AudienceChips, CommentChip } from './chips.js';
 import { homeworkPath } from '../class/paths.js';
 import { AudienceControl } from './AudienceControl.js';
 import { ClassPostControl } from './ClassPostControl.js';
-import { CommentList } from './CommentList.js';
+import { CommentList, UnpublishButton } from './CommentList.js';
+import { OwnerComments } from './OwnerComments.js';
 import { RichContent } from './RichContent.js';
 import { TranslateBlock } from './TranslateBlock.js';
 import styles from './EntryArticle.module.css';
@@ -95,11 +96,9 @@ export function EntryArticle({
       : ownView
         ? entry.audio.filter((n) => n.pending !== 'remove')
         : entry.audio.filter((n) => n.pending !== 'add').map((n) => ({ ...n, pending: null }));
-  // Not a reader's view: the leader's own comment and sharing state are known.
+  // Not a reader's view: the sharing state is known.
   const withMine = entry.view === 'reader' ? null : entry;
   const reviewing = context === 'review' && entry.view !== 'reader';
-  // Class admins write comments in review (批閱); elsewhere their own shows with the others, read-only.
-  const commenting = isAdmin && submitted && context === 'review';
   const myName =
     session?.status === 'ready'
       ? personName(session.me.profile.familyName, session.me.profile.givenName) ||
@@ -109,22 +108,14 @@ export function EntryArticle({
   const iAmTa = session?.status === 'ready' && session.me.role === 'TA';
   /** A class admin's name as the class reads it: "Leader …" or, for a TA (D41), "TA …". */
   const adminName = (name: string, ta: boolean) => t(ta ? 'entry.ta' : 'entry.leader', { name });
-  const mine =
-    !commenting && withMine?.myComment?.state === 'submitted' && withMine.myComment.submittedAt
-      ? [
-          {
-            id: `mine-${entry.id}`,
-            authorColour: myColour,
-            authorName: myName,
-            authorTa: iAmTa,
-            submittedAt: withMine.myComment.submittedAt,
-            body: withMine.myComment.body,
-          },
-        ]
-      : [];
-  const comments = [...entry.comments, ...mine].sort((a, b) =>
-    a.submittedAt.localeCompare(b.submittedAt),
-  );
+  // Every submitted comment, mine included (D44: a reader's one, or the author's own).
+  const commentCount =
+    entry.comments.length +
+    (entry.view === 'owner'
+      ? entry.ownComments.filter((c) => c.state === 'submitted').length
+      : entry.myComment?.state === 'submitted'
+        ? 1
+        : 0);
   const Title = `h${level}` as const;
   const toast = useToast();
 
@@ -217,7 +208,7 @@ export function EntryArticle({
         {reviewing && entry.view === 'leader' && entry.access !== 'private' && (
           <StopSharing documentId={entry.id} />
         )}
-        {context !== 'read' && <CommentChip count={comments.length} />}
+        {context !== 'read' && <CommentChip count={commentCount} />}
       </div>
       {/* Quiet lines, not boxes: the entry itself should be the most visible thing here. */}
       {ownView && !ownView.submitted && (
@@ -258,9 +249,23 @@ export function EntryArticle({
           />
         )
       )}
-      <CommentList comments={comments} />
-      {commenting && withMine && (
-        <CommentEditor key={entry.id} documentId={entry.id} saved={withMine.myComment} />
+      {/* Everyone who reads a sent entry may comment once (D44), wherever they read it; its author any number. */}
+      {entry.view === 'owner' ? (
+        <OwnerComments entry={entry} editable={context === 'own'} admin={isAdmin} />
+      ) : (
+        <>
+          <CommentList
+            comments={entry.comments}
+            {...(isAdmin && entry.view === 'leader'
+              ? {
+                  actions: (c: { id: string }) => (
+                    <UnpublishButton documentId={entry.id} commentId={c.id} />
+                  ),
+                }
+              : {})}
+          />
+          <CommentEditor key={entry.id} documentId={entry.id} saved={entry.myComment} />
+        </>
       )}
     </article>
   );

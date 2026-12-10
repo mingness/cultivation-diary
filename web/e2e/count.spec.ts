@@ -1,15 +1,9 @@
 /**
- * 報數 (FRONTEND.md §4.5, spec §7) and the SYS_ADMIN's 報數管理 (spec §6.5.3). Each project counts as its own
- * seeded user; the admin tools work on accounts the test creates.
+ * 報數 (FRONTEND.md §4.5, spec §7): the input's notices, the date chips, accessibility, and the account page.
+ * Its rules (backdating, auto-submit, what is recited) are proven in the integration tests.
  */
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
-import type { Recitation } from '@diary/shared';
-import { expect, SEED_PASSWORD, test, unusedUsername } from './fixtures.js';
-
-async function csrf(page: Page): Promise<string> {
-  return (await (await page.request.get('/api/me')).json()).csrfToken as string;
-}
+import { expect, test } from './fixtures.js';
 
 test('input is cleaned as it is typed, with a notice for each change, and a report can replace the day’s', async ({
   userPage: page,
@@ -32,129 +26,41 @@ test('input is cleaned as it is typed, with a notice for each change, and a repo
   await expect(page.getByText(t('count.replaces', { n: 37 }))).toBeVisible();
 });
 
-test('a missed day can be reported for, by choosing its date', async ({ userPage: page, t }) => {
-  await page.goto('/count');
-  const summary = await (await page.request.get('/api/count/summary')).json();
-  const yesterday = summary.countDates[1] as string;
-  await page.getByLabel(t('count.number'), { exact: true }).fill('21');
-  await page.locator(`input[name="countDate"][value="${yesterday}"]`).check();
-  await page.getByRole('button', { name: t('count.submit'), exact: true }).click();
-  await expect(page.getByText(t('count.submitted', { n: 21 }))).toBeVisible();
-  const after = await (await page.request.get('/api/count/summary')).json();
-  const mine = (after.mine as { countDate: string; count: number | null }[]).find(
-    (m) => m.countDate === yesterday,
-  );
-  expect(mine?.count).toBe(21);
-});
+test(
+  'the date choices fit on one row at full width',
+  { tag: '@every' },
+  async ({ userPage: page, viewport }) => {
+    // On a phone they wrap, whatever their number; the complaint was the last one wrapping on a wide screen.
+    test.skip((viewport?.width ?? 0) < 1024, 'phones wrap the chips');
+    await page.goto('/count');
+    const chips = page.locator('label:has(input[name="countDate"])');
+    await expect(chips).toHaveCount(5);
+    const tops = await chips.evaluateAll((labels) =>
+      labels.map((label) => Math.round(label.getBoundingClientRect().top)),
+    );
+    expect(new Set(tops).size).toBe(1);
+  },
+);
 
-test('the date choices fit on one row at full width', async ({ userPage: page, viewport }) => {
-  // On a phone they wrap, whatever their number; the complaint was the last one wrapping on a wide screen.
-  test.skip((viewport?.width ?? 0) < 1024, 'phones wrap the chips');
-  await page.goto('/count');
-  const chips = page.locator('label:has(input[name="countDate"])');
-  await expect(chips).toHaveCount(5);
-  const tops = await chips.evaluateAll((labels) =>
-    labels.map((label) => Math.round(label.getBoundingClientRect().top)),
-  );
-  expect(new Set(tops).size).toBe(1);
-});
-
-test('自動報數 stays as chosen', async ({ userPage: page, t }) => {
-  await page.goto('/count');
-  const auto = page.getByRole('checkbox', { name: new RegExp(t('count.auto')) });
-  const was = await auto.isChecked();
-  await auto.setChecked(!was);
-  await expect(page.getByText(t(was ? 'count.autoOff' : 'count.autoOn'))).toBeVisible();
-  await page.reload();
-  await expect(auto).toBeChecked({ checked: !was });
-  await auto.setChecked(was);
-  await expect(auto).toBeChecked({ checked: was });
-});
-
-test('報數 passes axe in both themes and fits at the largest text size', async ({
-  userPage: page,
-}) => {
-  await page.goto('/count');
-  await expect(page.getByRole('progressbar')).toBeVisible();
-  for (const scheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    const results = await new AxeBuilder({ page }).analyze();
-    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target)}`)).toEqual([]);
-  }
-  await page.evaluate(() => (document.documentElement.style.fontSize = '22px'));
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    ),
-  ).toBeLessThanOrEqual(0);
-});
-
-test('a leader opens the recitation form with today’s settings; students have no 更改', async ({
-  leaderPage: page,
-  userPage,
-  t,
-}) => {
-  // Saving it unchanged writes nothing: a real change would reach every project's 報數 at once (D40).
-  await page.goto('/count');
-  const summary = await (await page.request.get('/api/count/summary')).json();
-  const name = t(`recitation.${summary.recitation as Recitation}`);
-  // Named in the page's language, from the app's own string table.
-  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
-  await page.getByRole('button', { name: t('count.change'), exact: true }).click();
-  await expect(page.getByLabel(t('recite.name'))).toHaveValue(summary.recitation);
-  await expect(page.getByLabel(t('recite.name')).locator('option:checked')).toHaveText(name);
-  await expect(page.getByLabel(new RegExp(t('recite.goal')))).toHaveValue(
-    summary.goal === null ? '' : String(summary.goal),
-  );
-  for (const scheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    const results = await new AxeBuilder({ page }).analyze();
-    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target)}`)).toEqual([]);
-  }
-  await page.getByRole('button', { name: t('recite.save'), exact: true }).click();
-  await expect(page.getByText(t('recite.unchanged'))).toBeVisible();
-  await expect(page.getByLabel(t('recite.name'))).toBeHidden();
-
-  await userPage.goto('/count');
-  await expect(userPage.getByRole('progressbar')).toBeVisible();
-  await expect(userPage.getByRole('button', { name: t('count.change'), exact: true })).toHaveCount(
-    0,
-  );
-});
-
-test('報數管理 switches a user’s automatic counting and runs the job', async ({
-  adminPage: page,
-  t,
-}) => {
-  const username = unusedUsername('cnt');
-  const created = await page.request.post('/api/admin/users', {
-    headers: { 'x-csrf-token': await csrf(page) },
-    data: { username, role: 'NORMAL_USER', credentials: { password: SEED_PASSWORD } },
-  });
-  const { user } = (await created.json()) as { user: { id: string } };
-
-  await page.goto('/count');
-  await page.getByRole('link', { name: t('count.manage') }).click();
-  await expect(page.getByRole('heading', { name: t('countAdmin.title') })).toBeVisible();
-
-  const toggle = page.getByRole('checkbox', { name: t('countAdmin.autoFor', { name: username }) });
-  await toggle.check();
-  await expect(toggle).toBeChecked();
-  // The box ticks at once (optimistic); the save lands a moment later.
-  await expect
-    .poll(async () => {
-      const users = await (await page.request.get('/api/admin/count/users')).json();
-      return (users.users as { userId: string; autoSubmit: boolean }[]).find(
-        (u) => u.userId === user.id,
-      )?.autoSubmit;
-    })
-    .toBe(true);
-
-  await page.getByRole('button', { name: t('countAdmin.runNow') }).click();
-  await expect(
-    page.getByText(new RegExp(`${t('countAdmin.ran')}|${t('countAdmin.skipped')}`)),
-  ).toBeVisible();
-});
+test(
+  '報數 passes axe in both themes and fits at the largest text size',
+  { tag: '@every' },
+  async ({ userPage: page }) => {
+    await page.goto('/count');
+    await expect(page.getByRole('progressbar')).toBeVisible();
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      const results = await new AxeBuilder({ page }).analyze();
+      expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target)}`)).toEqual([]);
+    }
+    await page.evaluate(() => (document.documentElement.style.fontSize = '22px'));
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+  },
+);
 
 test('the account page saves the profile and lists this device', async ({ userPage: page, t }) => {
   await page.goto('/me');
@@ -171,50 +77,4 @@ test('the account page saves the profile and lists this device', async ({ userPa
   await expect(
     page.getByText(`${before}`, { exact: false }).filter({ hasText: after ?? '' }),
   ).toBeVisible();
-});
-
-test.describe('one project only (it signs in a fresh account; the server allows 20 sign-ins a minute)', () => {
-  test.skip(({ lang, viewport }) => lang !== 'en' || (viewport?.width ?? 0) < 1024);
-
-  test('changing the password checks the current one and that the new ones match', async ({
-    adminPage,
-    browser,
-    lang,
-    t,
-  }) => {
-    // A fresh account: the change signs out the user's other devices, which other tests rely on.
-    const username = unusedUsername('pwd');
-    await adminPage.request.post('/api/admin/users', {
-      headers: { 'x-csrf-token': await csrf(adminPage) },
-      data: { username, role: 'NORMAL_USER', credentials: { password: 'first-password-1' } },
-    });
-    const context = await browser.newContext();
-    await context.addInitScript((value) => localStorage.setItem('diary.lang', value), lang);
-    const page = await context.newPage();
-    const captcha = (await (await page.request.get('/api/auth/captcha')).json()) as { id: string };
-    const signedIn = await page.request.post('/api/auth/login', {
-      data: { username, password: 'first-password-1', captchaId: captcha.id, captchaAnswer: '3' },
-    });
-    expect(signedIn.ok(), `signing in the fresh account: ${signedIn.status()}`).toBe(true);
-    await page.goto('/me');
-    await page.getByRole('button', { name: t('account.password') }).click();
-    const sheet = page.getByRole('dialog', { name: t('account.password') });
-    const field = (key: Parameters<typeof t>[0]) => sheet.getByLabel(t(key), { exact: true });
-
-    await field('account.currentPassword').fill('first-password-1');
-    await field('account.newPassword').fill('second-password-2');
-    await field('account.confirmPassword').fill('something-else-3');
-    await sheet.getByRole('button', { name: t('account.changePassword') }).click();
-    await expect(sheet.getByText(t('register.mismatch'))).toBeVisible();
-
-    await field('account.currentPassword').fill('not-my-password');
-    await field('account.confirmPassword').fill('second-password-2');
-    await sheet.getByRole('button', { name: t('account.changePassword') }).click();
-    await expect(sheet.getByText(t('error.wrong_password'))).toBeVisible();
-
-    await field('account.currentPassword').fill('first-password-1');
-    await sheet.getByRole('button', { name: t('account.changePassword') }).click();
-    await expect(page.getByText(t('account.passwordChanged'))).toBeVisible();
-    await page.context().close();
-  });
 });
