@@ -902,7 +902,9 @@ guess, to change if people find them too tight.
 - **Data model:**
   - `documents.origin ENUM(diary, class, homework)`, fixed at creation. A homework response is `homework`
     (built 2026-12-10): a deleted prompt clears `homework_id`, and the response must still stay outside these
-    rules rather than collide with that day's Diary entry. A CHECK keeps a posted Class entry shared:
+    rules rather than collide with that day's Diary entry. Entries from before D43 on the test server that shared
+    a day with another by the same writer took the same state in migration 0021 (one per day stays `diary`, a
+    shared one first), so nothing was redated or lost. A CHECK keeps a posted Class entry shared:
     `origin <> 'class' OR first_submitted_at IS NULL OR access = 'course' OR unshared_by_leader_at IS NOT NULL`.
   - `UNIQUE (owner_id, diary_date) WHERE origin = 'diary'`: one Diary entry a day.
   - `UNIQUE (owner_id, diary_date) WHERE origin = 'class'`: one Class entry a day, posted or not (per class

@@ -43,7 +43,29 @@ export function openProfile(keyring: Keyring, userId: string, row: SealedProfile
     { nonce: row.profileNonce, ciphertext: row.profileCt },
     fieldAad.profile(userId),
   );
-  return Profile.parse(JSON.parse(json));
+  return Profile.parse(upgradeProfile(JSON.parse(json)));
+}
+
+const EAST_ASIAN = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}·・]+$/u;
+
+/**
+ * Profiles sealed before the single Name field (2026-12) hold `familyName` and `givenName`; SQL can't reach
+ * them, so they are read into `name`, joined as they used to be shown (陳明德, John Smith). The old `address`
+ * is no longer kept and goes at the next save.
+ */
+function upgradeProfile(raw: unknown): unknown {
+  if (typeof raw !== 'object' || raw === null || 'name' in raw) return raw;
+  const { familyName, givenName, ...rest } = raw as Record<string, unknown>;
+  const family = typeof familyName === 'string' ? familyName.trim() : '';
+  const given = typeof givenName === 'string' ? givenName.trim() : '';
+  const name =
+    !family || !given
+      ? family || given
+      : EAST_ASIAN.test(family) && EAST_ASIAN.test(given)
+        ? `${family}${given}`
+        : `${given} ${family}`;
+  // Two old fields of 50 joined by a space can pass the new limit of 100.
+  return { ...rest, name: name.slice(0, 100) };
 }
 
 /** Display name for lists: the Name as written, or the username when none is set. */
