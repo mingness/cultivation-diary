@@ -146,8 +146,6 @@ export const OwnerEntryView = OwnDocument.extend({
   /** Voice notes (D35), oldest first, including those waiting for 提交/更新. */
   audio: z.array(OwnAudioNote),
   homework: EntryHomework,
-  /** A homework response a class admin has opened since it was last sent (D41); never who. */
-  reviewed: z.boolean(),
   /**
    * Another of my entries already has this entry's day in the class (D43: written there, or a Diary entry
    * shared with it), so this one can't be shared; null when the class is free that day.

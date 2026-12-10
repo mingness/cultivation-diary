@@ -4,8 +4,10 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  addDays,
   AnnouncementList,
   AnnouncementView,
+  dayOf,
   ErrorBody,
   HomeworkResponses,
   LeaderDocumentList,
@@ -17,6 +19,7 @@ import {
   type Role,
 } from '@diary/shared';
 import { EMPTY_PROFILE } from '../../src/services/profiles.js';
+import { UNDATED_HOMEWORK_OPEN_MS } from '../../src/services/homework.js';
 import { createUser } from '../../src/services/users.js';
 import {
   as,
@@ -155,7 +158,7 @@ describe('responding', () => {
     }
   });
 
-  it('once sent, leaders and TAs read and comment on it; classmates only if it is shared', async () => {
+  it('once sent, leaders and TAs read it, classmates only if it is shared; nobody comments on it', async () => {
     const leader = await person('COURSE_LEADER');
     const ta = await person('TA');
     const student = await person();
@@ -172,14 +175,14 @@ describe('responding', () => {
 
     const read = (await call(ta, 'GET', `/api/documents/${response}`)).json();
     expect(read).toMatchObject({ view: 'leader', homework: { id, title: '本週作業' } });
+    // No comments on a response (D48), from the class admins or its author: answering it is a new entry.
+    const comment = { body: '<p>寫得好</p>', state: 'submitted' };
     expect(
-      (
-        await call(ta, 'PUT', `/api/documents/${response}/comments/mine`, {
-          body: '<p>寫得好</p>',
-          state: 'submitted',
-        })
-      ).statusCode,
-    ).toBe(200);
+      (await call(ta, 'PUT', `/api/documents/${response}/comments/mine`, comment)).statusCode,
+    ).toBe(403);
+    expect(
+      (await call(student, 'POST', `/api/documents/${response}/comments`, comment)).statusCode,
+    ).toBe(403);
     // A sent response is in a leader's unread list, but never in To leaders (D42).
     const list = async (who: typeof ta, query: string) =>
       LeaderDocumentList.parse(
@@ -247,17 +250,21 @@ describe('what each person sees of the responses', () => {
 });
 
 describe('To do in Class (D42)', () => {
-  it('holds prompts not yet answered, due or not, until sent or hidden', async () => {
+  it('holds what is still coming until sent or hidden: due today or later, or undated for two weeks', async () => {
     const leader = await person('COURSE_LEADER');
     const student = await person();
-    const past = await prompt(leader, '2026-10-01');
+    // The day `as()` devices are in (earlier tests move the clock on).
+    const today = dayOf(t.clock.now(), 'Asia/Shanghai');
+    const past = await prompt(leader, addDays(today, -1));
+    const dueToday = await prompt(leader, today);
     t.clock.advance(MINUTE);
     const current = await prompt(leader);
     const ids = async () => (await openList(student)).map((h) => h.id);
     const listed = await ids();
-    // Newest first.
+    // Newest first; past its due date it is only in the class stream (D48).
     expect(listed.indexOf(current)).toBe(0);
-    expect(listed).toContain(past);
+    expect(listed).toContain(dueToday);
+    expect(listed).not.toContain(past);
 
     const { id: draft } = OwnDocument.parse((await respond(student, current)).json());
     expect((await openList(student)).find((h) => h.id === current)?.draftId).toBe(draft);
@@ -272,10 +279,17 @@ describe('To do in Class (D42)', () => {
     );
     expect(mine.documents.find((d) => d.id === draft)?.homework).toBe(true);
 
-    expect((await call(student, 'PUT', `/api/homework/${past}/unpin`)).statusCode).toBe(200);
-    expect(await ids()).not.toContain(past);
-    // Still in Class, and still answerable from there.
+    expect((await call(student, 'PUT', `/api/homework/${dueToday}/unpin`)).statusCode).toBe(200);
+    expect(await ids()).not.toContain(dueToday);
+    // Out of To do, a prompt is still in Class and still answerable from there.
     expect((await respond(student, past)).statusCode).toBe(201);
+
+    // An undated prompt leaves To do two weeks after it was posted.
+    const undated = await prompt(leader);
+    t.clock.advance(UNDATED_HOMEWORK_OPEN_MS - MINUTE);
+    expect(await ids()).toContain(undated);
+    t.clock.advance(2 * MINUTE);
+    expect(await ids()).not.toContain(undated);
   });
 
   it('never holds a class admin’s own prompt; the other class admins’ prompts are theirs to do', async () => {
@@ -303,19 +317,18 @@ describe('review (reviewed = read by a class admin)', () => {
   const ownView = async (who: Who, id: string) =>
     OwnerEntryView.parse((await call(who, 'GET', `/api/documents/${id}`)).json());
 
-  it('the author sees that the version last sent was reviewed, never who', async () => {
+  it('class admins see who reviewed the version last sent; its author sees only that it was sent', async () => {
     const leader = await person('COURSE_LEADER');
     const ta = await person('TA');
     const student = await person();
     const id = await prompt(leader);
     const response = await sentResponse(student, id);
-    expect((await announcement(student, id)).myResponse?.state).toBe('sent');
-    expect((await ownView(student, response)).reviewed).toBe(false);
 
     t.clock.advance(MINUTE);
     await call(ta, 'GET', `/api/documents/${response}`);
-    expect((await announcement(student, id)).myResponse?.state).toBe('reviewed');
-    expect((await ownView(student, response)).reviewed).toBe(true);
+    // Being read isn't shown to the author (D48): nothing to count or chase.
+    expect((await announcement(student, id)).myResponse?.state).toBe('sent');
+    expect(Object.keys(await ownView(student, response))).not.toContain('reviewed');
     expect((await responsesOf(leader, id)).find((r) => r.documentId === response)).toMatchObject({
       state: 'reviewed',
       // No name in the profile, so the username stands in.
@@ -328,7 +341,6 @@ describe('review (reviewed = read by a class admin)', () => {
       title: '本週作業',
       body: '<p>改寫了</p>',
     });
-    expect((await announcement(student, id)).myResponse?.state).toBe('sent');
     expect((await responsesOf(leader, id)).find((r) => r.documentId === response)).toMatchObject({
       state: 'sent',
       reviewers: [],

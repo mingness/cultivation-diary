@@ -59,7 +59,8 @@ Keep this file up to date when commands, conventions or pitfalls change.
   stack).
 - **What CI runs:** format, lint, typecheck, unit and integration tests, an image build with a start-up check,
   e2e tests, the secret scan and the dependency audit. A behaviour worth protecting gets a unit, integration or
-  e2e test; run e2e locally before pushing any UI change too. Functional tests are for the developer: run
+  e2e test. The e2e run takes several minutes, so it isn't run per slice: run it locally every few slices as a
+  check (and CI runs it on every push). Functional tests are for the developer: run
   them locally before merging a change they cover; they are never in CI.
 - **Tests ship with the code.** A bug fix starts with a failing test. Integration tests cover every role,
   allowed and denied.

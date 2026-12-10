@@ -86,9 +86,9 @@ test('a student finds homework in To do, hides it, then answers it from Class fo
   await responses.getByRole('listitem').first().scrollIntoViewIfNeeded();
   await expect(responses.getByText('Ten quiet minutes each morning.')).toBeVisible();
 
-  // The student sees that it was reviewed, not by whom.
+  // Being read isn't shown to the student (D48): still just sent.
   await page.reload();
-  await expect(page.getByText(t('homework.mineReviewed'))).toBeVisible();
+  await expect(page.getByText(t('homework.mineSent'))).toBeVisible();
 
   // The Diary shows the response only under All my writing.
   await page.goto('/diary');

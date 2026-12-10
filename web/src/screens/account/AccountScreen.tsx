@@ -1,9 +1,10 @@
 /**
  * The account page (FRONTEND.md §4.6, spec §4.4): profile, appearance, storage used, password, the
- * authenticator (SYS_ADMINs), signed-in devices (with how to install the app), and signing out.
+ * authenticator (SYS_ADMINs), signed-in devices (with how to install the app), signing out, and a link to About.
  */
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import { personName, type MeResponse } from '@diary/shared';
 import { api } from '../../api/client.js';
 import { SESSION_KEY, sessionFromMe, useMe, type Session } from '../../api/session.js';
@@ -25,9 +26,6 @@ import styles from './AccountScreen.module.css';
 export function displayName(me: { username: string; profile: MeResponse['user']['profile'] }) {
   return personName(me.profile.familyName, me.profile.givenName) || me.username;
 }
-
-/** Where the voice-note encoder's source is (`@breezystack/lamejs`, LGPL-3.0). */
-const LAME_SOURCE = 'https://github.com/shijinyu/lamejs';
 
 export function AccountScreen() {
   const { t } = useI18n();
@@ -77,12 +75,9 @@ export function AccountScreen() {
           {t('account.logout')}
         </Button>
       </div>
-      {/* The LGPL asks that people can find the encoder and its source (voice notes, D35). */}
+      {/* The licences (the voice-note encoder's LGPL asks to be findable) live on their own page. */}
       <p className={styles.credits}>
-        {t('account.credits')}{' '}
-        <a href={LAME_SOURCE} rel="noreferrer" target="_blank">
-          {LAME_SOURCE.replace('https://', '')}
-        </a>
+        <Link to="/about">{t('about.link')}</Link>
       </p>
     </div>
   );

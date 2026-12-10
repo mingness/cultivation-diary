@@ -163,6 +163,8 @@ describe('canOnDocument', () => {
   };
 
   const cases: [DocumentAction, ActorName, boolean, Access, boolean, boolean][] = [];
+  // D48: a homework response takes no comments, whoever would write them.
+  const NO_COMMENTS = new Set<DocumentAction>([A.Comment, A.CommentAsOwner]);
   // `reached`: what a TA reviews (a homework response or a shared entry); `shared`: what a classmate reads.
   const resolve = (rule: boolean | 'reached' | 'shared', access: Access, homework: boolean) =>
     rule === 'reached'
@@ -187,7 +189,7 @@ describe('canOnDocument', () => {
             true,
             access,
             homework,
-            resolve(whenSubmitted, access, homework),
+            resolve(whenSubmitted, access, homework) && !(homework && NO_COMMENTS.has(action)),
           ]);
         }
       }

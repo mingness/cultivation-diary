@@ -47,14 +47,27 @@ test(
   },
 );
 
-test('the account screen passes axe in both themes', { tag: '@every' }, async ({ userPage, t }) => {
-  await userPage.goto('/me');
-  await expect(userPage.getByRole('heading', { name: t('account.appearance') })).toBeVisible();
-  for (const scheme of ['light', 'dark'] as const) {
-    await userPage.emulateMedia({ colorScheme: scheme });
-    await expectNoAxeViolations(userPage);
-  }
-});
+test(
+  'the account and About screens pass axe in both themes',
+  { tag: '@every' },
+  async ({ userPage, t }) => {
+    await userPage.goto('/me');
+    await expect(userPage.getByRole('heading', { name: t('account.appearance') })).toBeVisible();
+    for (const scheme of ['light', 'dark'] as const) {
+      await userPage.emulateMedia({ colorScheme: scheme });
+      await expectNoAxeViolations(userPage);
+    }
+    // The licences moved off Me to About (D48), one link away.
+    await userPage.getByRole('link', { name: t('about.link') }).click();
+    await expect(userPage.getByRole('heading', { name: t('about.licences') })).toBeVisible();
+    for (const scheme of ['light', 'dark'] as const) {
+      await userPage.emulateMedia({ colorScheme: scheme });
+      await expectNoAxeViolations(userPage);
+    }
+    await userPage.evaluate(() => (document.documentElement.style.fontSize = '22px'));
+    await expectNoSidewaysScroll(userPage);
+  },
+);
 
 test('text size and theme are saved to the account and applied at once', async ({
   userPage,

@@ -93,7 +93,16 @@ export const vi: Messages = {
   'account.size20': 'Rất lớn',
   'account.size22': 'Lớn nhất',
   // For the reviewer (D35).
-  'account.credits': 'Ghi âm được mã hoá bằng bộ mã hoá LAME MP3 (giấy phép LGPL-3.0). Mã nguồn:',
+  // For the reviewer (D48): the About page.
+  'about.link': 'Giới thiệu và giấy phép',
+  'about.back': 'Quay lại Tôi',
+  'about.title': 'Giới thiệu',
+  'about.what':
+    'Nhật ký tu tập là nhật ký riêng của lớp: viết mỗi ngày, chia sẻ với người hướng dẫn hoặc cả lớp, và tham gia Lớp học.',
+  'about.licences': 'Giấy phép',
+  'about.openSource':
+    'Ứng dụng được xây dựng bằng phần mềm mã nguồn mở. Các phần sau yêu cầu được ghi nhận ở đây:',
+  'about.lame': 'Ghi âm được mã hóa bằng bộ mã hóa LAME MP3 (LGPL-3.0). Mã nguồn:',
   'account.preview': 'Hôm nay tôi ngồi thiền một giờ, tâm rất an tĩnh.',
   'account.previewLabel': 'Xem trước',
   'account.theme': 'Chủ đề',
@@ -782,7 +791,8 @@ export const vi: Messages = {
   // TAs and homework (D41, 2026-12-02): drafted, for the reviewer.
   'entry.ta': 'Trợ giảng {name}',
   'audience.homeworkAdmins': 'Người hướng dẫn và trợ giảng',
-  'audience.homeworkAdminsHint': 'Người hướng dẫn và trợ giảng đọc được và có thể phê.',
+  // For the reviewer (D48): responses take no comments now, so "và có thể phê" was dropped.
+  'audience.homeworkAdminsHint': 'Người hướng dẫn và trợ giảng đọc được.',
   'audience.homeworkClass': 'Người hướng dẫn, trợ giảng và cả lớp',
   'audience.sendTitleHomework': 'Gửi cho người hướng dẫn và trợ giảng?',
   'editor.submittedHomework':
@@ -810,7 +820,6 @@ export const vi: Messages = {
   'homework.hide': 'Ẩn', // D42, for the reviewer
   'homework.hideLabel': 'Ẩn {title}', // D42, for the reviewer
   'homework.hidden': 'Đã ẩn. Bài đã về chỗ cũ trong Lớp.', // D42, for the reviewer
-  'homework.mineReviewed': 'Bài trả lời của tôi: đã xem',
   'homework.reviewed': 'Đã xem',
   'homework.state.notSent': 'Chưa gửi',
   'homework.state.sent': 'Đã gửi',
