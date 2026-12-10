@@ -3,7 +3,7 @@
  * student in Class's To do (D42), hiding one from that list, and for class admins who has responded. Titles are plaintext (like entry titles), so nothing here touches
  * diary content or the diary keyring.
  */
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { ErrorCode, type HomeworkResponses, type OpenHomeworkList } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { announcements, documents, homeworkReviews, homeworkUnpins, users } from '../db/schema.js';
@@ -101,7 +101,8 @@ export async function homeworkResponses(ctx: AppContext, id: string): Promise<Ho
   const students = await ctx.db
     .select({ id: users.id })
     .from(users)
-    .where(eq(users.role, 'NORMAL_USER'));
+    // A deleted account (D47) is no longer one of the class; what it sent is still listed below.
+    .where(and(eq(users.role, 'NORMAL_USER'), isNull(users.deletedAt)));
   const people = await peopleByIds(ctx, [
     ...students.map((u) => u.id),
     ...sent.map((d) => d.ownerId),

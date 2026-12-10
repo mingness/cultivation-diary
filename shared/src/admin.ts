@@ -6,7 +6,8 @@ import { z } from 'zod';
 import { Email, Password, Profile, Username } from './auth.js';
 import { Role } from './roles.js';
 
-export const AdminUserStatus = z.enum(['active', 'reset_pending']);
+/** `deleted`: kept, but closed for good (D47); listed only when the filter asks for it. */
+export const AdminUserStatus = z.enum(['active', 'reset_pending', 'deleted']);
 
 export const AdminUser = z.object({
   id: z.uuid(),

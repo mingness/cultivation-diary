@@ -68,10 +68,12 @@ export const AnnouncementSummary = z.object({
   id: z.uuid(),
   title: z.string(),
   state: AnnouncementState,
-  /** "family given", or the username without a name; null once the leader's account is deleted. */
+  /** "family given", or the username without a name; null only for one from before D47 kept no author. */
   authorName: z.string().nullable(),
   /** Posted by a TA rather than a leader (D41). */
   authorTa: z.boolean(),
+  /** The author's account was deleted (D47): shown greyed, with Former. */
+  authorFormer: z.boolean(),
   /** The caller wrote it (only its author may edit it). */
   mine: z.boolean(),
   publishedAt: z.iso.datetime().nullable(),
@@ -95,6 +97,8 @@ export type AnnouncementSummary = z.infer<typeof AnnouncementSummary>;
 export const Reply = z.object({
   id: z.uuid(),
   authorName: z.string(),
+  /** The writer's account was deleted (D47): shown greyed, with Former. */
+  authorFormer: z.boolean(),
   mine: z.boolean(),
   /** Plain text: show it as text, never as HTML. */
   body: z.string(),

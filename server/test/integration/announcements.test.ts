@@ -451,10 +451,11 @@ describe('who else', () => {
     expect((await open(c.student, a.id)).statusCode).toBe(404);
   });
 
-  it('deleting a leader keeps their published announcements, as a former leader’s, and deletes their drafts', async () => {
+  it('deleting a leader keeps what they wrote under their name, marked Former (D47)', async () => {
     const c = await aClass();
     const kept = view(await post(c.leader, published()));
     const draft = view(await post(c.leader, { ...published(), state: 'draft' }));
+    await reply(c.student, kept.id, '謝謝');
     const admin = await signedInAdmin(t);
     const res = await t.app.inject({
       method: 'DELETE',
@@ -462,8 +463,28 @@ describe('who else', () => {
       headers: as(admin),
     });
     expect(res.statusCode).toBe(200);
-    expect(view(await open(c.student, kept.id)).authorName).toBeNull();
+    expect(view(await open(c.student, kept.id))).toMatchObject({
+      authorName: c.leader.name,
+      authorFormer: true,
+      authorTa: false,
+    });
+    // A draft nobody saw stays unseen; nothing is removed.
     const left = await t.ctx.db.select().from(announcements).where(eq(announcements.id, draft.id));
-    expect(left).toEqual([]);
+    expect(left).toHaveLength(1);
+  });
+
+  it('a deleted student’s replies stay, marked Former (D47)', async () => {
+    const c = await aClass();
+    const a = view(await post(c.leader, published()));
+    await reply(c.student, a.id, '我會來');
+    const admin = await signedInAdmin(t);
+    await t.app.inject({
+      method: 'DELETE',
+      url: `/api/admin/users/${c.student.id}`,
+      headers: as(admin),
+    });
+    expect(view(await open(c.classmate, a.id)).replies).toMatchObject([
+      { body: '我會來', authorName: c.student.name, authorFormer: true },
+    ]);
   });
 });

@@ -17,6 +17,7 @@ import { ApiError } from '../../api/client.js';
 import { useMe } from '../../api/session.js';
 import { Button } from '../../components/Button.js';
 import { Chip } from '../../components/Chip.js';
+import { PersonName } from '../../components/PersonName.js';
 import { ConfirmButton } from '../../components/ConfirmButton.js';
 import { Notice } from '../../components/Notice.js';
 import { useI18n } from '../../i18n/index.js';
@@ -75,7 +76,9 @@ function ReplyItem({ announcementId, reply }: { announcementId: string; reply: R
   return (
     <li className={styles.reply}>
       <div className={styles.replyMeta}>
-        <span className={styles.replyAuthor}>{reply.authorName}</span>
+        <PersonName former={reply.authorFormer} className={styles.replyAuthor}>
+          {reply.authorName}
+        </PersonName>
         <span>{formatDateTime(reply.createdAt, lang)}</span>
         {reply.editedAt && (
           <span>{t('announcement.edited', { time: formatTime(reply.editedAt, lang) })}</span>

@@ -148,7 +148,7 @@ export const vi: Messages = {
   'entry.commentLabel': 'Lời phê:',
   'entry.newComment': 'Mới',
   'entry.leader': 'Người hướng dẫn {name}',
-  'entry.formerLeader': 'Người hướng dẫn cũ',
+  'person.former': 'Cựu thành viên', // D47, for the reviewer
   'entry.mine': 'Của tôi',
 
   'translate.button': 'Dịch sang tiếng Việt',
@@ -460,6 +460,7 @@ export const vi: Messages = {
   'nav.documentsWide': 'Bài viết',
 
   'admin.resetPending': 'Đang chờ mật khẩu mới',
+  'users.statusDeleted': 'Đã xóa', // D47, for the reviewer
   'admin.totpOn': 'Đã bật xác thực',
   'admin.actions': 'Thao tác',
 
@@ -531,7 +532,7 @@ export const vi: Messages = {
   'users.deleteSelected': 'Xóa các học viên đã chọn',
   'users.deleteSelectedTitle': 'Xóa {n} học viên?',
   'users.deleteBody':
-    'Các bài, lời phê và số biến của họ sẽ bị xóa vĩnh viễn cùng tài khoản. Không thể hoàn tác.',
+    'Tài khoản của họ sẽ bị đóng vĩnh viễn. Mọi nội dung đã viết vẫn được giữ, kèm tên và nhãn Cựu thành viên.', // D47, for the reviewer
   'users.deleted': 'Đã xóa {n} người dùng.',
   'users.skipped': 'Bỏ qua {n}: không phải học viên, hoặc không thể xóa.',
   'users.setPassword': 'Đặt mật khẩu',
@@ -565,7 +566,7 @@ export const vi: Messages = {
   'userForm.totpRemoved': 'Đã gỡ ứng dụng xác thực.',
   'userForm.danger': 'Xóa tài khoản',
   'userForm.deleteBody':
-    'Các bài, lời phê và số biến của tài khoản sẽ bị xóa vĩnh viễn cùng tài khoản. Không thể hoàn tác.',
+    'Tài khoản sẽ bị đóng vĩnh viễn, không thể đăng nhập lại. Mọi nội dung đã viết vẫn được giữ, kèm tên và nhãn Cựu thành viên.', // D47, for the reviewer
   'userForm.deletedOne': 'Đã xóa người dùng.',
   'userForm.lastLogin': 'Đăng nhập lần cuối {time}',
   'userForm.neverLoggedIn': 'Chưa từng đăng nhập',

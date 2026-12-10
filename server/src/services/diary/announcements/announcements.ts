@@ -167,15 +167,17 @@ async function summaries(
       replyCount: sql<number>`(
         SELECT count(*)::int FROM announcement_replies r WHERE r.announcement_id = ${A.id})`,
       unread: sql<boolean>`${unreadCondition(actor.id)}`,
-      // The diary members other than the author who have opened it (never who: D14's spirit).
+      // The diary members other than the author who have opened it (never who: D14's spirit). Deleted
+      // accounts (D47) are no longer of the class, so count neither way.
       seenRead: sql<number>`(
         SELECT count(*)::int FROM announcement_reads ar JOIN users u ON u.id = ar.user_id
          WHERE ar.announcement_id = ${A.id}
-           AND u.role IN ${DIARY_MEMBER_ROLES}
+           AND u.role IN ${DIARY_MEMBER_ROLES} AND u.deleted_at IS NULL
            AND u.id IS DISTINCT FROM ${A.authorId})`,
       seenOf: sql<number>`(
         SELECT count(*)::int FROM users u
-         WHERE u.role IN ${DIARY_MEMBER_ROLES} AND u.id IS DISTINCT FROM ${A.authorId})`,
+         WHERE u.role IN ${DIARY_MEMBER_ROLES} AND u.deleted_at IS NULL
+           AND u.id IS DISTINCT FROM ${A.authorId})`,
     })
     .from(announcements)
     .where(where)
@@ -196,6 +198,7 @@ async function summaries(
     state: r.state,
     authorName: (r.authorId && authors.get(r.authorId)?.name) ?? null,
     authorTa: r.authorId ? (authors.get(r.authorId)?.ta ?? false) : false,
+    authorFormer: r.authorId ? (authors.get(r.authorId)?.former ?? true) : true,
     mine: r.authorId === actor.id,
     publishedAt: r.publishedAt?.toISOString() ?? null,
     editedAt: r.editedAt?.toISOString() ?? null,

@@ -293,14 +293,41 @@ describe('passwords (spec §4.3)', () => {
 });
 
 describe('deleting users', () => {
-  it('deletes a user and their sessions', async () => {
+  it('closes the account for good and keeps it (D47): signed out, no sign-in or reset, username still taken', async () => {
     const { id, username } = await plainUser();
     const signin = await login(t.app, username);
+    await t.ctx.db
+      .update(users)
+      .set({ email: `${username}@example.org` })
+      .where(eq(users.id, id));
     expect((await call('DELETE', `/api/admin/users/${id}`)).statusCode).toBe(200);
     expect(
       (await t.app.inject({ method: 'GET', url: '/api/me', headers: as(signin) })).statusCode,
     ).toBe(401);
+    expect(code((await login(t.app, username)).res)).toBe('invalid_credentials');
+    // Gone for every admin action, but the row stays, closed: email cleared, the username kept.
     expect((await call('GET', `/api/admin/users/${id}`)).statusCode).toBe(404);
+    expect((await call('DELETE', `/api/admin/users/${id}`)).statusCode).toBe(404);
+    const [row] = await t.ctx.db.select().from(users).where(eq(users.id, id));
+    expect(row).toMatchObject({ email: null, totpSecretCt: null });
+    expect(row?.deletedAt).not.toBeNull();
+    const again = await call('POST', '/api/admin/users', admin, {
+      username,
+      role: 'NORMAL_USER',
+      credentials: { generate: true },
+    });
+    expect(code(again)).toBe('username_taken');
+  });
+
+  it('lists deleted accounts only when the filter asks for them', async () => {
+    const { id, username } = await plainUser();
+    await call('DELETE', `/api/admin/users/${id}`);
+    const listed = async (query: string) =>
+      AdminUserList.parse((await call('GET', `/api/admin/users?q=${username}${query}`)).json())
+        .users;
+    expect(await listed('')).toEqual([]);
+    expect(await listed('&status=active')).toEqual([]);
+    expect(await listed('&status=deleted')).toMatchObject([{ id, status: 'deleted' }]);
   });
 
   it('refuses to delete yourself', async () => {
@@ -319,6 +346,9 @@ describe('deleting users', () => {
       deleted: [u1.id, u2.id],
       skipped: [leader.id, admin.id, missing],
     });
+    // Kept and closed, like a single delete (D47); a second batch finds nothing left to delete.
+    const again = await call('POST', '/api/admin/users/batch-delete', admin, { ids: [u1.id] });
+    expect(again.json()).toEqual({ deleted: [], skipped: [u1.id] });
   });
 });
 
@@ -362,6 +392,28 @@ describe('the last SYS_ADMIN', () => {
     });
     expect(res.statusCode).toBe(409);
     expect(code(res)).toBe('last_admin');
+  });
+
+  it('a deleted SYS_ADMIN no longer counts (D47): the one left can’t be demoted', async () => {
+    const app = await createTestApp();
+    try {
+      const [first, second] = [await soloAdmin(app), await soloAdmin(app)];
+      const del = await app.app.inject({
+        method: 'DELETE',
+        url: `/api/admin/users/${second.id}`,
+        headers: as(first),
+      });
+      expect(del.statusCode).toBe(200);
+      const res = await app.app.inject({
+        method: 'PATCH',
+        url: `/api/admin/users/${first.id}`,
+        headers: as(first),
+        payload: { role: 'NORMAL_USER' },
+      });
+      expect(code(res)).toBe('last_admin');
+    } finally {
+      await app.close();
+    }
   });
 
   it('two simultaneous demotions can never leave zero admins (row locks, not luck)', async () => {

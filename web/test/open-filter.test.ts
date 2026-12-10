@@ -6,7 +6,14 @@ const row = (id: string, diaryDate: string, author: string, name = ''): OpenDocu
   id,
   title: id,
   diaryDate,
-  author: { id: author, username: `u-${author}`, name, leaderColour: null, ta: false },
+  author: {
+    id: author,
+    username: `u-${author}`,
+    name,
+    leaderColour: null,
+    ta: false,
+    former: false,
+  },
   commentCount: 0,
 });
 
@@ -26,6 +33,17 @@ describe('open diary filters', () => {
       { id: 'p1', name: '陳明德', entries: 2 },
       { id: 'p2', name: 'u-p2', entries: 1 },
     ]);
+  });
+
+  it('no longer offer a deleted account as an author, though its entries stay (D47)', () => {
+    const gone = {
+      ...row('d', '2026-10-02', 'p3', '林'),
+      author: { ...row('d', '', 'p3').author, former: true },
+    };
+    expect(authorsOf([...rows, gone]).map((a) => a.id)).toEqual(['p1', 'p2']);
+    expect(
+      applyFilter([...rows, gone], { date: '2026-10-02', user: null }).map((r) => r.id),
+    ).toEqual(['d']);
   });
 
   it('narrow by day, by author, or both', () => {

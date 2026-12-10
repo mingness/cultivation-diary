@@ -111,8 +111,13 @@ describe('seed', () => {
   it('loads every role, admins with authenticators, and one locked account', async () => {
     const result = await seed(t.ctx, { reset: true });
     const [{ n } = { n: 0 }] = await t.ctx.db.select({ n: sql<number>`count(*)::int` }).from(users);
-    // One leader is deleted after commenting.
-    expect(n).toBe(SEED_USERS.length - 1);
+    // One leader is deleted after commenting: the account is kept, marked deleted (D47).
+    expect(n).toBe(SEED_USERS.length);
+    const [{ gone } = { gone: 0 }] = await t.ctx.db
+      .select({ gone: sql<number>`count(*)::int` })
+      .from(users)
+      .where(sql`${users.deletedAt} IS NOT NULL`);
+    expect(gone).toBe(1);
     expect(result.voiceNotes).toBe(true);
     expect(result.users.filter((u) => u.role === 'SYS_ADMIN').every((u) => u.totpSecret)).toBe(
       true,
@@ -194,7 +199,7 @@ describe('seed entries (spec §11)', () => {
     );
     expect(Object.fromEntries(seeded.map((r) => [r.state, r.authors]))).toEqual({
       draft: 3,
-      submitted: 6,
+      submitted: 7,
     });
     const { rows: kinds } = await t.testDb.database.pool.query<{ k: string }>(
       `SELECT DISTINCT CASE WHEN by_owner THEN 'own' WHEN unpublished_at IS NOT NULL THEN 'unpublished'
@@ -204,9 +209,10 @@ describe('seed entries (spec §11)', () => {
     expect(new Set(kinds.map((r) => r.k))).toEqual(
       new Set(['own', 'unpublished', 'classmate', 'admin']),
     );
-    // A deleted leader's submitted comment stays, without an author (D18).
+    // A deleted leader's submitted comment stays under their kept account (D47).
     const { rows: former } = await t.testDb.database.pool.query<{ n: number }>(
-      "SELECT count(*)::int AS n FROM comments WHERE author_id IS NULL AND state = 'submitted'",
+      `SELECT count(*)::int AS n FROM comments c JOIN users u ON u.id = c.author_id
+        WHERE u.deleted_at IS NOT NULL AND c.state = 'submitted'`,
     );
     expect(former[0]!.n).toBe(1);
     // Titles are plaintext by design (spec §3); bodies never are. "tally counter" is only in a seeded body.
@@ -214,11 +220,12 @@ describe('seed entries (spec §11)', () => {
   });
 
   it('include announcements and homework in every state a class screen shows (spec §11, D32, D41)', async () => {
-    // Seeding again replaces them: only the seed's own former leader's announcement is left without an author.
+    // Seeding again replaces them: one announcement is the seed's deleted leader's (D47).
     await seed(t.ctx, { reset: true });
     const { rows } = await t.testDb.database.pool.query<Record<string, number>>(
       `
-      SELECT count(*) FILTER (WHERE author_id IS NULL)::int AS orphans,
+      SELECT count(*) FILTER (WHERE author_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL))::int
+               AS orphans,
              count(*) FILTER (WHERE pinned AND kind = 'notice')::int AS pinned,
              count(*) FILTER (WHERE edited_at IS NOT NULL)::int AS edited,
              count(*) FILTER (WHERE state = 'draft' AND kind = 'notice')::int AS "draftNotices",

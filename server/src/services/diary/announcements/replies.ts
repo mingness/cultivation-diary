@@ -18,7 +18,7 @@ import {
 import { openText, sealText } from '../../../domain/crypto/aead.js';
 import { fieldAad } from '../../../domain/crypto/contexts.js';
 import { forbidden, HttpError } from '../../../http-errors.js';
-import { peopleByIds } from '../../people.js';
+import { peopleByIds, type Person } from '../../people.js';
 import { announcementKey } from '../keys.js';
 import { consumeDaily, type Elevated } from '../usage.js';
 import { announcementNotFound, factsOf, loadRow, markRead } from './common.js';
@@ -55,20 +55,21 @@ export async function repliesFor(
     ctx,
     rows.map((r) => r.authorId),
   );
-  return rows.map((r) => toReply(actor, dek, r, authors.get(r.authorId)?.name ?? '', readBefore));
+  return rows.map((r) => toReply(actor, dek, r, authors.get(r.authorId), readBefore));
 }
 
 function toReply(
   actor: Actor,
   dek: Buffer,
   row: ReplyRow,
-  authorName: string,
+  author: Person | undefined,
   readBefore: Date | null,
 ): Reply {
   const mine = row.authorId === actor.id;
   return {
     id: row.id,
-    authorName,
+    authorName: author?.name ?? '',
+    authorFormer: author?.former ?? false,
     mine,
     body: openReply(dek, row),
     createdAt: row.createdAt.toISOString(),
@@ -96,8 +97,8 @@ async function loadReply(ctx: AppContext, actor: Actor, id: string) {
   return { reply, dek: announcementKey(ctx, announcement.id, announcement.dekWrapped) };
 }
 
-async function authorName(ctx: AppContext, id: string): Promise<string> {
-  return (await peopleByIds(ctx, [id])).get(id)?.name ?? '';
+async function authorOf(ctx: AppContext, id: string): Promise<Person | undefined> {
+  return (await peopleByIds(ctx, [id])).get(id);
 }
 
 export interface ReplyWritten {
@@ -139,7 +140,7 @@ export async function createReply(
   });
   if (!row) throw new Error('reply insert returned no row');
   return {
-    reply: toReply(actor, dek, row, await authorName(ctx, actor.id), null),
+    reply: toReply(actor, dek, row, await authorOf(ctx, actor.id), null),
     activity: 'announcement_reply',
     elevated,
   };
@@ -165,7 +166,7 @@ export async function editReply(
     if (!updated) throw replyNotFound();
     row = updated;
   }
-  return toReply(actor, dek, row, await authorName(ctx, row.authorId), null);
+  return toReply(actor, dek, row, await authorOf(ctx, row.authorId), null);
 }
 
 /** Deletes a reply: its author's own, or any reply for a leader (moderation). */

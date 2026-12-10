@@ -18,6 +18,7 @@ const announcement = (id: string, publishedAt: string): AnnouncementSummary => (
   state: 'published',
   authorName: '林 35',
   authorTa: false,
+  authorFormer: false,
   mine: false,
   publishedAt,
   editedAt: null,
@@ -33,7 +34,7 @@ const entry = (id: string, diaryDate: string): OpenDocumentRow => ({
   id,
   title: id,
   diaryDate,
-  author: { id: 'p', username: 'p', name: '', leaderColour: null, ta: false },
+  author: { id: 'p', username: 'p', name: '', leaderColour: null, ta: false, former: false },
   commentCount: 0,
 });
 

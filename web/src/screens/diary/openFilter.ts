@@ -21,10 +21,14 @@ export interface Author {
   entries: number;
 }
 
-/** Everyone with an open entry in the list, most entries first, then by name. */
+/**
+ * Everyone with an open entry in the list, most entries first, then by name. A deleted account (D47) is no
+ * longer offered, though its entries stay in the feed.
+ */
 export function authorsOf(rows: readonly ClassEntryRow[]): Author[] {
   const byId = new Map<string, Author>();
   for (const row of rows) {
+    if (row.author.former) continue;
     const found = byId.get(row.author.id);
     if (found) found.entries += 1;
     else {

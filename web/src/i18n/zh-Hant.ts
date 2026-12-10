@@ -136,7 +136,7 @@ export const zhHant = {
   'entry.commentLabel': '批注：',
   'entry.newComment': '新',
   'entry.leader': '{name}導師',
-  'entry.formerLeader': '前導師',
+  'person.former': '前成員',
   'entry.mine': '我的',
 
   'translate.button': '翻譯成中文',
@@ -423,6 +423,7 @@ export const zhHant = {
   'nav.documentsWide': '筆記管理',
 
   'admin.resetPending': '等待重設密碼',
+  'users.statusDeleted': '已刪除',
   'admin.totpOn': '已啟用驗證器',
   'admin.actions': '操作',
 
@@ -492,7 +493,7 @@ export const zhHant = {
   'users.selected': '已選 {n} 位',
   'users.deleteSelected': '刪除所選的學員',
   'users.deleteSelectedTitle': '刪除 {n} 位學員？',
-  'users.deleteBody': '他們的筆記、批注和報數記錄都會一併永久刪除，不能復原。',
+  'users.deleteBody': '他們的帳戶會永久關閉。寫過的內容都會保留，名字旁標示「前成員」。',
   'users.deleted': '已刪除 {n} 位用戶。',
   'users.skipped': '{n} 位不是學員或不能刪除，已略過。',
   'users.setPassword': '設定密碼',
@@ -524,7 +525,7 @@ export const zhHant = {
   'userForm.removeTotpBody': '他下次登入時需要重新設定驗證器。',
   'userForm.totpRemoved': '已移除驗證器。',
   'userForm.danger': '刪除帳戶',
-  'userForm.deleteBody': '這個帳戶的筆記、批注和報數記錄都會一併永久刪除，不能復原。',
+  'userForm.deleteBody': '帳戶會永久關閉，不能再登入。寫過的內容都會保留，名字旁標示「前成員」。',
   'userForm.deletedOne': '已刪除用戶。',
   'userForm.lastLogin': '最近登入 {time}',
   'userForm.neverLoggedIn': '從未登入',
