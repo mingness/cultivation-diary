@@ -178,7 +178,8 @@ test.describe('photos (one project: generating them is slow)', () => {
     }
     await expect(editorBody(page).locator('img')).toHaveCount(2);
     await expect(button).toBeDisabled();
-    await expect(page.getByText(t('editor.imageLimit'))).toBeVisible();
+    // The count beside the button is the only explanation needed: 2/2 says why it's off.
+    await expect(page.getByText(t('editor.imageCount', { n: 2, max: 2 }))).toBeAttached();
 
     await page.getByRole('button', { name: t('editor.save'), exact: true }).click();
     await expect(page).toHaveURL(SAVED);

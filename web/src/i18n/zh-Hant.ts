@@ -197,7 +197,7 @@ export const zhHant = {
   'editor.bold': '粗體',
   'editor.underline': '底線',
   'editor.image': '圖片',
-  'editor.imageLimit': '每篇最多 2 張相片',
+  'editor.imageCount': '相片 {n}/{max} 張',
   'editor.imageWorking': '正在處理相片…',
   'editor.imageShrunk': '相片已縮小：{from} → {to}。已移除位置等相片資料。',
   'editor.imageStripped': '已移除相片的位置等資料。',

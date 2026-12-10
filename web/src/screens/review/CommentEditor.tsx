@@ -236,7 +236,7 @@ function CommentForm({
           compact
           editor={editor}
           state={view}
-          imagesFull={view.images >= ENTRY_LIMITS.images}
+          images={view.images}
           photoBusy={photo.busy}
           onPhoto={photo.choose}
         />

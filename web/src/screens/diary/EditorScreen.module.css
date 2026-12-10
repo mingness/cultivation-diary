@@ -42,6 +42,12 @@
   border-radius: var(--radius-input);
 }
 
+.photoCount {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
 .tool select {
   min-height: var(--touch-compact);
   padding: 0 var(--space-2);

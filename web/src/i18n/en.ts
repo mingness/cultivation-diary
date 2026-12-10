@@ -202,7 +202,7 @@ export const en: Messages = {
   'editor.bold': 'Bold',
   'editor.underline': 'Underline',
   'editor.image': 'Photo',
-  'editor.imageLimit': 'At most 2 photos per entry',
+  'editor.imageCount': '{n} of {max} photos',
   'editor.imageWorking': 'Preparing the photo…',
   'editor.imageShrunk': 'Photo made smaller: {from} → {to}. Location and other photo data removed.',
   'editor.imageStripped': 'Location and other photo data removed from the photo.',

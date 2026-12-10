@@ -2,6 +2,7 @@
  * Pieces shared by the diary editor and the leader's comment editor (spec §5.2: one editor for both): the
  * formatting toolbar, what it shows for the current selection, and inserting a photo.
  */
+import { ENTRY_LIMITS } from '@diary/shared';
 import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { NodeSelection } from '@tiptap/pm/state';
@@ -114,18 +115,22 @@ export function usePhotoInsert(editor: Editor | null, onMessage: (m: EditorMessa
   };
 }
 
-/** The formatting toolbar; `compact` (comments) keeps bold, underline and photos only. */
+/**
+ * The formatting toolbar; `compact` (comments) keeps bold, underline and photos only. Once a photo is in, "1/2"
+ * beside the photo button shows the limit before it is reached (ARCHITECTURE §8.3).
+ */
 export function Toolbar({
   editor,
   state,
-  imagesFull,
+  images,
   photoBusy,
   onPhoto,
   compact = false,
 }: {
   editor: Editor;
   state: ToolbarState;
-  imagesFull: boolean;
+  /** Photos in the document now. */
+  images: number;
   photoBusy: boolean;
   onPhoto: () => void;
   compact?: boolean;
@@ -216,10 +221,25 @@ export function Toolbar({
       >
         <u aria-hidden="true">U</u>
       </Button>
-      <Button small variant="quiet" disabled={imagesFull || photoBusy} onClick={onPhoto}>
+      <Button
+        small
+        variant="quiet"
+        disabled={images >= ENTRY_LIMITS.images || photoBusy}
+        onClick={onPhoto}
+      >
         <Icon name="image" />
         {t('editor.image')}
       </Button>
+      {images > 0 && (
+        <span className={styles.photoCount}>
+          <span aria-hidden="true">
+            {images}/{ENTRY_LIMITS.images}
+          </span>
+          <span className="visually-hidden">
+            {t('editor.imageCount', { n: images, max: ENTRY_LIMITS.images })}
+          </span>
+        </span>
+      )}
     </div>
   );
 }
