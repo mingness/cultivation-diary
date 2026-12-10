@@ -4,7 +4,13 @@
  * project publishes one prompt a run, found by a unique title.
  */
 import type { Page } from '@playwright/test';
-import { expect, expectNoAxeViolations, expectNoSidewaysScroll, test } from './fixtures.js';
+import {
+  expect,
+  expectNoAxeViolations,
+  expectNoSidewaysScroll,
+  test,
+  thisMonth,
+} from './fixtures.js';
 
 const editorBody = (page: Page) => page.locator('.ProseMirror[contenteditable="true"]');
 
@@ -98,11 +104,7 @@ test('the homework screens pass axe in both themes and fit the phone at the larg
   t,
 }) => {
   // The seeded TA's prompt, whatever this project's student has done with it.
-  const month = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Shanghai',
-    year: 'numeric',
-    month: '2-digit',
-  }).format(new Date());
+  const month = thisMonth();
   const list = await (await page.request.get(`/api/announcements?month=${month}`)).json();
   const seeded = (list.pinned as { id: string; kind: string }[]).find((a) => a.kind === 'homework');
   expect(seeded).toBeTruthy();

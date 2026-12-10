@@ -69,6 +69,11 @@ export const users = pgTable(
     totpPendingNonce: bytea('totp_pending_nonce'),
     fontSize: smallint('font_size').notNull().default(18),
     theme: themeEnum('theme').notNull().default('system'),
+    /**
+     * The IANA time zone the user's device last sent (D45), canonical. Their day, which dates entries and resets
+     * daily limits, is computed in it; null until a device has sent one (then UTC is used).
+     */
+    timeZone: text('time_zone'),
     /** {familyName, givenName, address, phone, photo} as encrypted JSON. */
     profileCt: bytea('profile_ct').notNull(),
     profileNonce: bytea('profile_nonce').notNull(),
@@ -233,7 +238,7 @@ export const documents = pgTable(
     title: text('title').notNull(),
     /** A pending title change that leaders don't see yet; null when nothing is pending. */
     draftTitle: text('draft_title'),
-    /** The Beijing date of creation, set by the server (spec §5.1, D22). */
+    /** The writer's day at creation, in their device's zone from 04:00 (D45), set by the server (D22). */
     diaryDate: date('diary_date', { mode: 'string' }).notNull(),
     /** What leaders see: the last submitted body. */
     contentCt: bytea('content_ct'),
@@ -441,7 +446,7 @@ export const announcements = pgTable(
     pinned: boolean('pinned').notNull().default(false),
     /** Fixed once published (D41). */
     kind: announcementKindEnum('kind').notNull().default('notice'),
-    /** Homework only: after this Beijing date the prompt leaves Class's pinned section (D41). */
+    /** Homework only: once the reader's day is past this date the prompt leaves Class's pinned section (D41, D45). */
     dueOn: date('due_on'),
     dekWrapped: bytea('dek_wrapped').notNull(),
     /** Copy of the wrapped key's version, so key rotation can find old ones with an index. */

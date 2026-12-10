@@ -7,7 +7,7 @@
  * manageable, and to keep entries focused. The per-entry limits apply to leaders' comments too.
  */
 
-/** Per user, per Beijing calendar date; they reset at midnight Beijing time. */
+/** Per user, per day of their own (D45); they reset at 04:00 in the zone their device last sent. */
 export const DAILY_LIMITS = {
   /** New entries created. */
   create: 20,

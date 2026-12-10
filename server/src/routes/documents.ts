@@ -69,7 +69,7 @@ export function documentRoutes(app: FastifyInstance, ctx: AppContext): void {
       onRequest: writer,
       schema: {
         tags: TAG,
-        summary: 'My entries in a Beijing calendar month, newest first',
+        summary: 'My entries in a calendar month (by diary date), newest first',
         querystring: MyDocumentsQuery,
         response: { 200: MyDocumentList },
       },
@@ -84,7 +84,7 @@ export function documentRoutes(app: FastifyInstance, ctx: AppContext): void {
       schema: {
         tags: TAG,
         summary:
-          '開放日記: open entries in a Beijing calendar month (?month=), or every shared response to one ' +
+          '開放日記: open entries in a calendar month (?month=, by diary date), or every shared response to one ' +
           'homework prompt (?homework=, D41), newest first (read each with GET /api/documents/:id)',
         querystring: OpenDocumentsQuery,
         response: { 200: OpenDocumentList },
@@ -100,7 +100,7 @@ export function documentRoutes(app: FastifyInstance, ctx: AppContext): void {
       schema: {
         tags: TAG,
         summary:
-          'Create an entry dated today (Beijing; it can never be changed). Daily limit: 20 (spec §5.5).',
+          "Create an entry dated the writer's day (their device's zone, from 04:00; it can never be changed). Daily limit: 20 (spec §5.5).",
         body: CreateDocumentRequest,
         response: { 201: OwnDocument },
       },

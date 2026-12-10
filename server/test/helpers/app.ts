@@ -4,7 +4,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
-import { CSRF_HEADER } from '@diary/shared';
+import { CSRF_HEADER, TIME_ZONE_HEADER } from '@diary/shared';
 import { buildApp } from '../../src/app.js';
 import { loadConfig, type Config } from '../../src/config.js';
 import { createContext, type AppContext } from '../../src/context.js';
@@ -155,9 +155,21 @@ export async function login(
   return { res, cookie: sessionCookieOf(res), csrf: (body.csrfToken as string) ?? '' };
 }
 
-/** Headers for a signed-in request; includes the CSRF token, which only matters for non-GET requests. */
-export function as(signin: Pick<Signin, 'cookie' | 'csrf'>): Record<string, string> {
-  return { cookie: signin.cookie, [CSRF_HEADER]: signin.csrf };
+/**
+ * The zone test devices are in, as the web app sends on every call (D45). The test clock's 02:00 UTC is then
+ * 10:00 on the same date, so a test's "today" is the clock's date.
+ */
+export const TEST_TIME_ZONE = 'Asia/Shanghai';
+
+/**
+ * Headers for a signed-in request: the CSRF token (which only matters for non-GET requests) and the device's
+ * time zone. Pass `timeZone` to sign the request from somewhere else.
+ */
+export function as(
+  signin: Pick<Signin, 'cookie' | 'csrf'>,
+  timeZone = TEST_TIME_ZONE,
+): Record<string, string> {
+  return { cookie: signin.cookie, [CSRF_HEADER]: signin.csrf, [TIME_ZONE_HEADER]: timeZone };
 }
 
 /** A SYS_ADMIN signed in with password and authenticator, optionally with an account email for alerts. */

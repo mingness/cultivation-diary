@@ -14,11 +14,17 @@
  */
 import { readFile } from 'node:fs/promises';
 import { eq, ne, sql } from 'drizzle-orm';
-import { isClassAdmin, type Access, type Profile, type Role } from '@diary/shared';
+import {
+  dayOf,
+  FALLBACK_TIME_ZONE,
+  isClassAdmin,
+  type Access,
+  type Profile,
+  type Role,
+} from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { announcements, comments, countRecitations, users } from '../db/schema.js';
 import { generateTotpSecret } from '../domain/auth/totp.js';
-import { beijingDate } from '../domain/count/schedule.js';
 import type { AlertRule } from '../domain/limits/attention.js';
 import { raiseAlert } from './activity.js';
 import { AdminToolError, enableTotp } from './admin-tools.js';
@@ -886,7 +892,7 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
       dueOn:
         spec.homeworkDueInDays === undefined
           ? null
-          : beijingDate(new Date(now + spec.homeworkDueInDays * 86_400_000)),
+          : dayOf(new Date(now + spec.homeworkDueInDays * 86_400_000), FALLBACK_TIME_ZONE),
     };
     const { announcement } = await createAnnouncement(atHours(0), author, {
       ...content,

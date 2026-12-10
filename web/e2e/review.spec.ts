@@ -6,7 +6,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.js';
+import { expect, test, thisMonth } from './fixtures.js';
 
 interface Created {
   id: string;
@@ -54,13 +54,6 @@ async function apiAs(page: Page, method: 'POST' | 'PUT', path: string, data: obj
   });
   expect(response.ok(), `${method} ${path}`).toBe(true);
 }
-
-const thisMonth = () =>
-  new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Shanghai',
-    year: 'numeric',
-    month: '2-digit',
-  }).format(new Date());
 
 /** Opens the filters, which fold under a summary line on phones. */
 async function openFilters(page: Page) {

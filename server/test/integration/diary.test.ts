@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import {
+  addDays,
   DAILY_LIMITS,
   DAILY_WARNINGS,
   ENTRY_LIMITS,
@@ -102,14 +103,30 @@ describe('lifecycle (spec §5.1, §5.2)', () => {
     expect(doc(await draft(w, id, 't', '<p>x</p>')).state).toBe('submitted');
   });
 
-  it('dates the entry by its creation day in Beijing, ignores any date sent, and never changes it', async () => {
+  it('dates the entry by its creation day, ignores any date sent, and never changes it', async () => {
     const w = await writer();
-    // The test clock starts at 02:00 UTC = 10:00 in Beijing on 2026-10-14.
+    // The test clock starts at 02:00 UTC = 10:00 in Shanghai, the test devices' zone, on 2026-10-14.
     const res = await create(w, { title: 'x', body: '', diaryDate: '2020-01-01' });
     const created = doc(res);
     expect(created.diaryDate).toBe('2026-10-14');
     t.clock.advance(3 * DAY);
     expect(doc(await submit(w, created.id, 'x', '<p>later</p>')).diaryDate).toBe('2026-10-14');
+  });
+
+  it('dates entries in the writer’s own day, in the zone their device last sent (D45)', async () => {
+    const w = await writer();
+    const createFrom = (headers: Record<string, string>) =>
+      t.app.inject({ method: 'POST', url: '/api/documents', headers, payload: { title: 'z' } });
+    const { cookie, csrf } = w;
+    // The test clock reads a little after 02:00 UTC: 16:00 that day in Kiritimati (UTC+14), 22:00 the evening
+    // before in New York, and before 04:00 in UTC, so the day before there too.
+    const kiritimati = t.clock.now().toISOString().slice(0, 10);
+    const newYork = addDays(kiritimati, -1);
+    expect(doc(await createFrom(as(w, 'Pacific/Kiritimati'))).diaryDate).toBe(kiritimati);
+    // A request without a zone, or with one that doesn't exist, keeps the zone last sent (UTC would differ).
+    expect(doc(await createFrom({ cookie, 'x-csrf-token': csrf })).diaryDate).toBe(kiritimati);
+    expect(doc(await createFrom(as(w, 'Mars/Olympus_Mons'))).diaryDate).toBe(kiritimati);
+    expect(doc(await createFrom(as(w, 'America/New_York'))).diaryDate).toBe(newYork);
   });
 
   it('several entries can share a date', async () => {
@@ -255,10 +272,10 @@ describe('daily limits (spec §5.5)', () => {
     });
     const refused = await create(w, { title: 'one too many' });
     expect(refused.statusCode).toBe(409);
-    // Next midnight in Beijing: 2026-10-14 16:00 UTC from wherever the clock is today.
+    // The writer's next day starts at 04:00 in Shanghai (D45), 20:00 UTC.
     const { details } = code(refused);
     expect(details?.limit).toBe('create');
-    expect(new Date(String(details?.resetsAt)).getUTCHours()).toBe(16);
+    expect(new Date(String(details?.resetsAt)).getUTCHours()).toBe(20);
     t.clock.advance(DAY);
     expect((await create(w, { title: 'tomorrow' })).statusCode).toBe(201);
   });

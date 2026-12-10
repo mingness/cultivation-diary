@@ -10,7 +10,7 @@ import {
   type EntryAuthor,
 } from '@diary/shared';
 import type { z } from 'zod';
-import { beijingDate } from '../../lib/dates.js';
+import { userDay } from '../../lib/dates.js';
 
 /**
  * What the type filter can show (D42): everything, notices, homework prompts, shared entries, and, for a
@@ -48,18 +48,25 @@ export function announcementsOfType<T extends Pick<AnnouncementSummary, 'kind'>>
   return announcements;
 }
 
-/** The Beijing day an announcement was published on; null for a draft. */
-export function announcementDay(announcement: AnnouncementSummary): string | null {
-  return announcement.publishedAt ? beijingDate(new Date(announcement.publishedAt)) : null;
+/**
+ * The reader's day an announcement was published on (D45; the server's month list uses the same days); null for
+ * a draft.
+ */
+export function announcementDay(
+  announcement: AnnouncementSummary,
+  timeZone?: string,
+): string | null {
+  return announcement.publishedAt ? userDay(new Date(announcement.publishedAt), timeZone) : null;
 }
 
-/** Published announcements per Beijing day, for the calendar's announcement dots. */
+/** Published announcements per day of the reader's, for the calendar's announcement dots. */
 export function announcementDayCounts(
   announcements: readonly AnnouncementSummary[],
+  timeZone?: string,
 ): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const announcement of announcements) {
-    const day = announcementDay(announcement);
+    const day = announcementDay(announcement, timeZone);
     if (day) counts[day] = (counts[day] ?? 0) + 1;
   }
   return counts;
@@ -69,8 +76,9 @@ export function announcementDayCounts(
 export function announcementsOn(
   announcements: readonly AnnouncementSummary[],
   date: string | null,
+  timeZone?: string,
 ): readonly AnnouncementSummary[] {
-  return date ? announcements.filter((a) => announcementDay(a) === date) : announcements;
+  return date ? announcements.filter((a) => announcementDay(a, timeZone) === date) : announcements;
 }
 
 /** What the feed needs of an entry row, shared or sent to leaders. */
@@ -85,13 +93,14 @@ export type FeedItem<E extends ClassEntryRow = ClassEntryRow> =
   { kind: 'announcement'; row: AnnouncementSummary } | { kind: 'entry'; row: E };
 
 /**
- * One feed, newest first: announcements by the Beijing day they were published, entries by their diary date.
+ * One feed, newest first: announcements by the reader's day they were published, entries by their diary date.
  * On the same day the announcements come first: they are what the class needs to know. Both lists arrive
  * newest first and keep their own order.
  */
 export function classFeed<E extends ClassEntryRow>(
   announcements: readonly AnnouncementSummary[],
   entries: readonly E[],
+  timeZone?: string,
 ): FeedItem<E>[] {
   const feed: FeedItem<E>[] = [];
   let a = 0;
@@ -99,7 +108,10 @@ export function classFeed<E extends ClassEntryRow>(
   while (a < announcements.length || e < entries.length) {
     const announcement = announcements[a];
     const entry = entries[e];
-    if (announcement && (!entry || (announcementDay(announcement) ?? '') >= entry.diaryDate)) {
+    if (
+      announcement &&
+      (!entry || (announcementDay(announcement, timeZone) ?? '') >= entry.diaryDate)
+    ) {
       feed.push({ kind: 'announcement', row: announcement });
       a += 1;
     } else if (entry) {

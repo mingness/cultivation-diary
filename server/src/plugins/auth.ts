@@ -13,8 +13,10 @@ import type {
   FastifyRequest,
   onRequestAsyncHookHandler,
 } from 'fastify';
-import { CSRF_HEADER, type Role } from '@diary/shared';
+import { canonicalTimeZone, CSRF_HEADER, TIME_ZONE_HEADER, type Role } from '@diary/shared';
+import { eq } from 'drizzle-orm';
 import type { AppContext } from '../context.js';
+import { users } from '../db/schema.js';
 import { hasCapability, type Actor, type Capability } from '../domain/authz/policy.js';
 import {
   idleLimitMs,
@@ -78,13 +80,26 @@ export async function installAuth(app: FastifyInstance, ctx: AppContext): Promis
       clearSessionCookie(reply, ctx);
       return;
     }
-    const { session, user } = loaded;
+    const { session } = loaded;
+    const user = await keepTimeZone(ctx, loaded.user, request.headers[TIME_ZONE_HEADER]);
     request.auth = { session, user, actor: { id: user.id, role: user.role } };
     // Keep a remembered device's cookie in step with the sliding server-side expiry.
     if (session.kind === 'device') {
       setSessionCookie(reply, ctx, token, session.kind, user.role, session.mfa);
     }
   });
+}
+
+/**
+ * Saves the device's time zone (D45) when it differs from the one stored, so the user's day is computed in the
+ * zone they're in now, by every service, without each route passing it along. A missing or unknown zone is
+ * ignored: the stored one (or UTC) still applies, and the request goes ahead.
+ */
+async function keepTimeZone(ctx: AppContext, user: UserRow, header: unknown): Promise<UserRow> {
+  const timeZone = canonicalTimeZone(header);
+  if (!timeZone || timeZone === user.timeZone) return user;
+  await ctx.db.update(users).set({ timeZone }).where(eq(users.id, user.id));
+  return { ...user, timeZone };
 }
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);

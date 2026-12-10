@@ -59,7 +59,7 @@ export const AudioIdParams = z.object({ id: z.uuid(), audioId: z.uuid() });
 /** The owner's view of one entry. */
 export const OwnDocument = z.object({
   id: z.uuid(),
-  /** The Beijing date the entry was created (spec §5.1: no backdating). */
+  /** The writer's day the entry was created (D45; spec §5.1: no backdating). */
   diaryDate: z.iso.date(),
   state: DocumentState,
   access: Access,
@@ -194,13 +194,13 @@ export const AccessChangeRequest = z.discriminatedUnion('action', [
 ]);
 export const AccessChangeResponse = z.object({ access: Access });
 
-/** `YYYY-MM`, a Beijing calendar month. */
+/** `YYYY-MM`, a calendar month. */
 export const Month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
 export const MyDocumentsQuery = z.object({ month: Month });
 
 /**
- * `GET /api/documents/open`: the 開放日記 list for one Beijing month, or every shared response to one homework
+ * `GET /api/documents/open`: the 開放日記 list for one month (by diary date), or every shared response to one homework
  * prompt (D41), whatever its month.
  */
 export const OpenDocumentsQuery = z

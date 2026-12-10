@@ -99,7 +99,7 @@ README.md          what it is, quick start, how to run tests
   1. **Unit:** crypto (round-trip, wrong key fails, tampered ciphertext fails, nonce uniqueness, ciphertext moved
      to another record fails), key rotation re-wrap, the permission policy (every role × action, including leaders
      never seeing unsubmitted drafts), history cap of 3, the sharing state machine, count clamping/trimming, the
-     02:00 Beijing scheduler (inject a clock; never sleep in tests), and image downscaling decisions.
+     02:00 auto-submit scheduler (each user's own time, D45) (inject a clock; never sleep in tests), and image downscaling decisions.
   2. **Integration:** the HTTP API against a real database of the production type (in a container), migrations
      applied from scratch. Cover every row of the role × endpoint matrix, both allowed and denied.
   3. **End-to-end:** a headless browser (for example Playwright) runs the §11 acceptance checklist against the

@@ -83,6 +83,10 @@ Keep this file up to date when commands, conventions or pitfalls change.
   `X-CSRF-Token` header. Never trust a role or user ID sent in a request body.
 - **Time and randomness** come from the context (`ctx.clock()`, `ctx.captchaQuestion()`), never `new Date()`
   inside services, so tests can control them.
+- **The user's day** (D45) starts at 04:00 in the zone their device last sent: use `todayOf` from
+  `server/src/services/day.ts` (or `dayOf`/`dayStart` from `shared/`), never a fixed zone. Integration tests'
+  `as()` sends `X-Time-Zone: Asia/Shanghai`, so the test clock's 02:00 UTC is 10:00 on the same date; pass
+  another zone as its second argument to test from elsewhere.
 - **Errors:** always `{code, message, requestId}`. Codes come from `ErrorCode` in `shared/`; the web app
   translates them. Never put stack traces or secrets in responses. Throw `HttpError` for anything the client
   should understand (even a 5xx such as 504); any other error becomes a generic `internal_error`.

@@ -44,7 +44,7 @@ export function announcementRoutes(app: FastifyInstance, ctx: AppContext): void 
       schema: {
         tags: TAG,
         summary:
-          'Announcements published in a Beijing month, newest first; pinned ones separately (every month); ' +
+          'Announcements published in a month of the reader’s days (their zone, D45), newest first; pinned ones separately (every month); ' +
           'a leader’s own drafts in `drafts`. Read each with GET /api/announcements/:id.',
         querystring: AnnouncementsQuery,
         response: { 200: AnnouncementList },

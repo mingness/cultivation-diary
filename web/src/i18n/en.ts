@@ -273,7 +273,7 @@ export const en: Messages = {
   'limit.chars': 'Submitted entries can have up to {max} characters.',
   'limit.audio': 'You’ve uploaded {max} voice notes today, the daily limit.',
   'limit.audioNotes': 'An entry can have at most {max} voice notes.',
-  'limit.resets': 'It resets at midnight Beijing time. Your text is still here in the editor.',
+  'limit.resets': 'It resets at 4 am. Your text is still here in the editor.',
   'limit.kept': 'Your text is still here in the editor.',
 
   'leave.title': 'You have unsaved changes',
