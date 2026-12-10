@@ -135,6 +135,14 @@ const diaryRoutes: RouteObject[] = [
       Component: (await import('./screens/diary/EditorScreen.js')).EditorScreen,
     }),
   },
+  // The same editor inside Class (writing for the class, homework responses), so Back and the tab stay there.
+  {
+    path: '/class/write/:id',
+    ...detail,
+    lazy: async () => ({
+      Component: (await import('./screens/diary/EditorScreen.js')).EditorScreen,
+    }),
+  },
 ];
 
 // Class admins' announcement editor (Tiptap, so it loads on first use too).

@@ -132,9 +132,3 @@
   cursor: pointer;
   font-weight: 600;
 }
-
-/* The homework prompt a response answers (D41), above the title. */
-.homework {
-  margin: 0;
-  font-weight: 600;
-}

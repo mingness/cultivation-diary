@@ -1,6 +1,8 @@
 /**
  * The replies under an announcement (FRONTEND.md §4.9): one thread the whole class sees, oldest first, then
- * a plain text box. Authors edit or delete their own replies; leaders may delete any.
+ * a plain text box. Under homework they are questions about it. Folded to one line unless something in it is
+ * new, so a long thread doesn't bury the prompt; small text, with class admins' answers marked as theirs.
+ * Authors edit or delete their own replies; leaders may delete any.
  */
 import { useId, useState } from 'react';
 import {
@@ -33,17 +35,30 @@ export function ReplyThread({
 }: {
   announcement: AnnouncementView;
   /** The thread heading's level: one below the announcement's title. */
-  level: 3 | 4;
+  level: 2 | 3 | 4;
 }) {
   const { t } = useI18n();
   const post = usePostReply(announcement.id);
   const Heading = `h${level}` as const;
   const count = announcement.replies.length;
+  const homework = announcement.kind === 'homework';
+  const [open, setOpen] = useState(() => announcement.replies.some((r) => r.isNew));
+  const summary = homework
+    ? count === 0
+      ? t('question.none')
+      : t('question.summary', { n: count })
+    : count === 0
+      ? t('reply.none')
+      : t(count === 1 ? 'reply.one' : 'reply.many', { n: count });
   return (
-    <div className={styles.thread}>
-      <Heading className={styles.threadHeading}>
-        {count === 0 ? t('reply.none') : t(count === 1 ? 'reply.one' : 'reply.many', { n: count })}
-      </Heading>
+    <details
+      className={styles.thread}
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary className={styles.threadSummary}>
+        <Heading className={styles.threadHeading}>{summary}</Heading>
+      </summary>
       {count > 0 && (
         <ul className={styles.replies}>
           {announcement.replies.map((reply) => (
@@ -52,15 +67,15 @@ export function ReplyThread({
         </ul>
       )}
       <ReplyForm
-        label={t('reply.label')}
-        submitLabel={t('reply.send')}
+        label={t(homework ? 'question.label' : 'reply.label')}
+        submitLabel={t(homework ? 'question.send' : 'reply.send')}
         initial=""
         clearOnSuccess
         onSubmit={async (body) => {
           await post.mutateAsync(body);
         }}
       />
-    </div>
+    </details>
   );
 }
 
@@ -74,10 +89,14 @@ function ReplyItem({ announcementId, reply }: { announcementId: string; reply: R
   const error = remove.error instanceof ApiError ? remove.error : null;
 
   return (
-    <li className={styles.reply}>
+    <li className={reply.authorAdmin ? `${styles.reply} ${styles.replyAdmin}` : styles.reply}>
       <div className={styles.replyMeta}>
         <PersonName former={reply.authorFormer} className={styles.replyAuthor}>
-          {reply.authorName}
+          {reply.authorAdmin
+            ? t(reply.authorAdmin === 'ta' ? 'entry.ta' : 'entry.leader', {
+                name: reply.authorName,
+              })
+            : reply.authorName}
         </PersonName>
         <span>{formatDateTime(reply.createdAt, lang)}</span>
         {reply.editedAt && (

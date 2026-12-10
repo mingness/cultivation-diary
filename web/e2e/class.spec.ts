@@ -117,7 +117,8 @@ test('a student posts today’s entry from Class, and + Write then opens it as T
   await clearToday(user);
   await page.goto('/class');
   await page.getByRole('button', { name: t('class.write') }).click();
-  await expect(page).toHaveURL(/\/diary\/new\/edit\?from=class$/);
+  // The editor opens inside Class (D48), so Back and the tab stay there.
+  await expect(page).toHaveURL(/\/class\/write\/new$/);
   // Written for the class (D43): no who-can-read choice, only Post to class.
   await expect(page.getByRole('radio', { name: t('audience.me'), exact: true })).toHaveCount(0);
   await editorBody(page).click();
@@ -128,13 +129,13 @@ test('a student posts today’s entry from Class, and + Write then opens it as T
     .getByRole('button', { name: t('post.button') })
     .click();
   await expect(page.getByText(t('post.posted'))).toBeVisible();
-  await expect(page).toHaveURL(/\/diary\/[0-9a-f-]{36}\/edit$/);
+  await expect(page).toHaveURL(/\/class\/write\/[0-9a-f-]{36}$/);
   const address = page.url();
   // Back goes to Class, even though the first save changed the address.
   await page.getByRole('button', { name: t('common.back'), exact: true }).click();
   await expect(page).toHaveURL(/\/class$/);
   await page.getByRole('button', { name: t('diary.today') }).click();
-  await expect(page).toHaveURL(new RegExp(`${new URL(address).pathname}\\?from=class$`));
+  await expect(page).toHaveURL(new RegExp(`${new URL(address).pathname}$`));
   await expect(editorBody(page)).toContainText('Written in Class.');
 });
 
@@ -162,6 +163,8 @@ test('a student sees a new announcement on the badge, reads it, and replies to t
     })
     .toBe(false);
 
+  // Replies are folded to one line until opened (D48).
+  await announcement.getByText(t('reply.none')).click();
   const box = announcement.getByLabel(t('reply.label'));
   await box.fill('收到，謝謝！');
   await announcement.getByRole('button', { name: t('reply.send'), exact: true }).click();

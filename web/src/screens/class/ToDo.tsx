@@ -11,7 +11,7 @@ import { Icon } from '../../components/Icon.js';
 import { useToast } from '../../components/Toast.js';
 import { useI18n } from '../../i18n/index.js';
 import { formatDiaryDate } from '../../lib/dates.js';
-import { homeworkPath, respondPath } from './paths.js';
+import { classWritePath, homeworkPath, respondPath } from './paths.js';
 import styles from './class.module.css';
 
 export function ToDo({ items }: { items: OpenHomeworkList['homework'] }) {
@@ -39,7 +39,7 @@ export function ToDo({ items }: { items: OpenHomeworkList['homework'] }) {
               )}
               <span className={styles.todoActions}>
                 <Link
-                  to={h.draftId ? `/diary/${h.draftId}/edit` : respondPath(h.id)}
+                  to={h.draftId ? classWritePath(h.draftId) : respondPath(h.id)}
                   className={buttonClass('primary', { small: true })}
                 >
                   <Icon name="pen" />

@@ -59,8 +59,10 @@ test('a student finds homework in To do, hides it, then answers it from Class fo
   // It stays in Class: the prompt's own page offers Respond.
   await page.goto(`/class/homework/${id}`);
   await page.getByRole('link', { name: t('homework.respond') }).click();
-  await expect(page).toHaveURL(new RegExp(`/diary/new/edit\\?homework=${id}$`));
-  await expect(page.getByRole('link', { name: t('homework.answering', { title }) })).toBeVisible();
+  // The editor stays in Class, with the prompt above it (D48): what was asked, without going back.
+  await expect(page).toHaveURL(new RegExp(`/class/write/new\\?homework=${id}$`));
+  await expect(page.locator('summary').filter({ hasText: title })).toBeVisible();
+  await expect(page.getByText('寫下一個體會。')).toBeVisible();
   await expect(page.getByLabel(t('editor.title'))).toHaveValue(title);
 
   await editorBody(page).click();
@@ -71,7 +73,7 @@ test('a student finds homework in To do, hides it, then answers it from Class fo
     .getByRole('button', { name: t('audience.send') })
     .click();
   await expect(page.getByText(t('editor.submittedHomework'))).toBeVisible();
-  const responseId = /\/diary\/([0-9a-f-]{36})\/edit/.exec(page.url())?.[1];
+  const responseId = /\/class\/write\/([0-9a-f-]{36})/.exec(page.url())?.[1];
   expect(responseId).toBeTruthy();
 
   await page.goto(`/class/homework/${id}`);
@@ -113,7 +115,7 @@ test(
     const screens: [Page, string, string][] = [
       [page, '/diary', t('diary.title')],
       [page, `/class/homework/${seeded!.id}`, t('homework.sharedTitle')],
-      [page, `/diary/new/edit?homework=${seeded!.id}`, t('editor.newTitle')],
+      [page, `/class/write/new?homework=${seeded!.id}`, t('editor.newTitle')],
       // What class admins see of a prompt: who has responded, and the responses.
       [taPage, `/class/homework/${seeded!.id}`, t('homework.whoTitle')],
     ];

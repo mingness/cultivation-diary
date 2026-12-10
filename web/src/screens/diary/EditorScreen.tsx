@@ -4,13 +4,15 @@
  * unsaved changes, and limits that refuse a submit without touching the text.
  *
  * A new entry exists only in the editor until its first save; that save creates it on the server and the
- * address changes from /diary/new/edit to the entry's own, without remounting the editor.
+ * address changes from …/new… to the entry's own, without remounting the editor.
  *
- * Where it was written decides who reads it (D43): a Diary entry has the who-can-read choice; an entry
- * started from Class (`?from=class`) is for the class, posted with Post to class.
+ * It opens where the writing started: /diary/:id/edit, or /class/write/:id inside Class, so Back and the tab
+ * stay there. Where it was written decides who reads it (D43): a Diary entry has the who-can-read choice; a new
+ * entry started in Class is for the class, posted with Post to class. A homework response shows its prompt
+ * above the editor (D48).
  */
 import { useEffect, useRef, useState } from 'react';
-import { Link, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useBlocker, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { Gapcursor, Placeholder, UndoRedo } from '@tiptap/extensions';
@@ -52,7 +54,8 @@ import { HistorySheet } from './HistorySheet.js';
 import { counterTone, editorButtons } from './rules.js';
 import { contentExtensions, countImages } from './schema.js';
 import { EditorVoiceNotes } from './VoiceNotes.js';
-import { homeworkPath } from '../class/paths.js';
+import { classWritePath, homeworkPath } from '../class/paths.js';
+import { PromptPanel } from '../class/PromptPanel.js';
 import { AudienceControl } from './AudienceControl.js';
 import { ClassPostControl } from './ClassPostControl.js';
 import contentStyles from './content.module.css';
@@ -69,12 +72,15 @@ export function EditorScreen() {
   const [params] = useSearchParams();
   const homeworkId = isNew ? params.get('homework') : null;
   const prompt = useAnnouncement(homeworkId);
+  // Opened inside Class (or by an old `?from=class` link): the writing belongs to Class.
+  const inClass = useLocation().pathname.startsWith('/class') || params.get('from') === 'class';
+  const home = inClass ? '/class' : '/diary';
 
   if (homeworkId && prompt.isPending) return <LoadingState />;
   if (homeworkId && (prompt.isError || prompt.data?.kind !== 'homework')) {
     return (
       <>
-        <DetailHeader fallback="/diary" />
+        <DetailHeader fallback={home} />
         <EmptyState title={t('homework.notFound')} />
       </>
     );
@@ -86,7 +92,7 @@ export function EditorScreen() {
       (query.error instanceof ApiError && query.error.code === ErrorCode.NotFound);
     return (
       <>
-        <DetailHeader fallback="/diary" />
+        <DetailHeader fallback={home} />
         {notFound ? (
           <EmptyState title={t('entry.notFound')} />
         ) : (
@@ -98,11 +104,10 @@ export function EditorScreen() {
   const initial = isNew ? null : (query.data as OwnerEntry);
   const homework =
     initial?.homework ?? (prompt.data ? { id: prompt.data.id, title: prompt.data.title } : null);
-  const fromClass = params.get('from') === 'class';
-  // Writing started in Class (D42) and homework responses go back to Class when opened directly.
-  const back = homework || fromClass ? '/class' : '/diary';
+  // In Class, a homework response goes back to its prompt; anything else to where it was opened.
+  const back = inClass && homework ? homeworkPath(homework.id) : home;
   // A new entry started in Class is a Class entry (D43); an existing one keeps where it was written.
-  const classEntry = initial ? initial.origin === 'class' : fromClass && !homework;
+  const classEntry = initial ? initial.origin === 'class' : inClass && !homework;
   // Same element in both cases, so the first save of a new entry (which changes the address) keeps it mounted.
   return (
     <EntryEditor
@@ -110,6 +115,7 @@ export function EditorScreen() {
       homework={homework}
       origin={classEntry ? 'class' : 'diary'}
       back={back}
+      addressOf={(entryId) => (inClass ? classWritePath(entryId) : `/diary/${entryId}/edit`)}
     />
   );
 }
@@ -147,6 +153,7 @@ function EntryEditor({
   homework,
   origin,
   back: backAtStart,
+  addressOf,
 }: {
   initial: OwnerEntry | null;
   /** The homework prompt this entry answers (D41), fixed when it's created. */
@@ -155,6 +162,8 @@ function EntryEditor({
   origin: WriteOrigin;
   /** Where Back goes when there's no page to return to. */
   back: string;
+  /** The editor's address for a saved entry: in Class or in the Diary, wherever it was opened. */
+  addressOf: (id: string) => string;
 }) {
   const { t, tError, lang } = useI18n();
   // The first save drops `?from=class` from the address; Back still goes where the writing started.
@@ -275,7 +284,7 @@ function EntryEditor({
           id = saved.id;
           storeOwnDocument(queryClient, saved);
           if (!options.leaving) {
-            ownAddress.current = `/diary/${id}/edit`;
+            ownAddress.current = addressOf(id);
             void navigate(ownAddress.current, { replace: true });
           }
         }
@@ -313,7 +322,7 @@ function EntryEditor({
         const existing = opensExisting && apiError?.details.documentId;
         if (apiError && existing) {
           toast.show(tError(apiError.code));
-          ownAddress.current = `/diary/${String(existing)}/edit`;
+          ownAddress.current = addressOf(String(existing));
           void navigate(ownAddress.current, { replace: true });
           return null;
         }
@@ -409,13 +418,7 @@ function EntryEditor({
         {server.id ? t('editor.editTitle') : t('editor.newTitle')}
       </h1>
 
-      {homework && (
-        <p className={styles.homework}>
-          <Link to={homeworkPath(homework.id)}>
-            {t('homework.answering', { title: homework.title || t('entry.untitled') })}
-          </Link>
-        </p>
-      )}
+      {homework && <PromptPanel id={homework.id} writing={dirty} />}
       <TextField
         label={t('editor.title')}
         className={styles.titleInput}

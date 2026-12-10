@@ -5,13 +5,26 @@ export function homeworkPath(id: string): string {
   return `/class/homework/${id}`;
 }
 
-/** A new response to a homework prompt (D41). */
-export function respondPath(homeworkId: string): string {
-  return `/diary/new/edit?homework=${homeworkId}`;
+/**
+ * The editor inside Class: writing started there stays there (the Class tab, Back to Class or the prompt),
+ * whether it's an entry for the class or a homework response. `new` for one not saved yet.
+ */
+export function classWritePath(id: string): string {
+  return `/class/write/${id}`;
 }
 
-/** A new entry started from Class (D42): back returns to Class when the editor was opened directly. */
-export const entryFromClassPath = '/diary/new/edit?from=class';
+/** A new response to a homework prompt (D41), written in Class with the prompt above the editor. */
+export function respondPath(homeworkId: string): string {
+  return `${classWritePath('new')}?homework=${homeworkId}`;
+}
+
+/** A new entry started from Class (D42, D43): a Class entry. */
+export const entryFromClassPath = classWritePath('new');
 
 /** A new announcement with "This is homework" already ticked (D42). */
 export const homeworkEditPath = '/class/announcements/new/edit?kind=homework';
+
+/** Where an own entry is edited from the screen at `pathname`: in Class when opened from Class. */
+export function editEntryPath(id: string, pathname: string): string {
+  return pathname.startsWith('/class') ? classWritePath(id) : `/diary/${id}/edit`;
+}

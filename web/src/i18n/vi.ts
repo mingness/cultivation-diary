@@ -384,6 +384,11 @@ export const vi: Messages = {
   'announcement.deleteBody': 'Thông báo và mọi trả lời sẽ bị xoá. Không thể hoàn tác.',
   'announcement.deleted': 'Đã xoá thông báo.',
   'announcement.notFound': 'Không tìm thấy thông báo này',
+  // For the reviewer (D48): questions under homework.
+  'question.none': 'Đặt câu hỏi',
+  'question.summary': 'Câu hỏi ({n})',
+  'question.label': 'Câu hỏi của bạn',
+  'question.send': 'Gửi',
   'reply.none': 'Chưa có trả lời',
   'reply.one': '{n} trả lời',
   'reply.many': '{n} trả lời',
