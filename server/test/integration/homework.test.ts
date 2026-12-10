@@ -221,7 +221,7 @@ describe('responding', () => {
 });
 
 describe('what each person sees of the responses', () => {
-  it('my own status only, and the shared responses for everyone', async () => {
+  it('my own response and who can read it, and the shared responses for everyone', async () => {
     const leader = await person('COURSE_LEADER');
     const [a, b, c] = [await person(), await person(), await person()];
     const id = await prompt(leader);
@@ -230,13 +230,14 @@ describe('what each person sees of the responses', () => {
     const { id: draft } = OwnDocument.parse((await respond(a, id)).json());
     expect((await announcement(a, id)).myResponse).toMatchObject({
       documentId: draft,
-      state: 'draft',
+      audience: 'me',
     });
     const shared = await sentResponse(b, id);
     await call(b, 'POST', `/api/documents/${shared}/access`, { action: 'share', scope: 'course' });
     await sentResponse(c, id);
 
-    expect((await announcement(b, id)).myResponse).toMatchObject({ state: 'sent' });
+    expect((await announcement(b, id)).myResponse).toMatchObject({ audience: 'class' });
+    expect((await announcement(c, id)).myResponse).toMatchObject({ audience: 'admins' });
     // Nobody learns anyone else's: a classmate sees only their own, the author none.
     expect((await announcement(leader, id)).myResponse).toBeNull();
     for (const who of [a, b, c, leader])
@@ -327,7 +328,7 @@ describe('review (reviewed = read by a class admin)', () => {
     t.clock.advance(MINUTE);
     await call(ta, 'GET', `/api/documents/${response}`);
     // Being read isn't shown to the author (D48): nothing to count or chase.
-    expect((await announcement(student, id)).myResponse?.state).toBe('sent');
+    expect((await announcement(student, id)).myResponse?.audience).toBe('admins');
     expect(Object.keys(await ownView(student, response))).not.toContain('reviewed');
     expect((await responsesOf(leader, id)).find((r) => r.documentId === response)).toMatchObject({
       state: 'reviewed',

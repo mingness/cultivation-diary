@@ -108,6 +108,7 @@ async function myResponses(
       id: documents.id,
       homeworkId: documents.homeworkId,
       firstSubmittedAt: documents.firstSubmittedAt,
+      access: documents.access,
     })
     .from(documents)
     .where(and(eq(documents.ownerId, actor.id), inArray(documents.homeworkId, [...promptIds])));
@@ -119,7 +120,11 @@ async function myResponses(
               r.homeworkId,
               {
                 documentId: r.id,
-                state: r.firstSubmittedAt ? ('sent' as const) : ('draft' as const),
+                audience: !r.firstSubmittedAt
+                  ? ('me' as const)
+                  : r.access === 'private'
+                    ? ('admins' as const)
+                    : ('class' as const),
               },
             ],
           ]

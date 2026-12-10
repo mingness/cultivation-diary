@@ -1,11 +1,12 @@
 /**
  * The homework prompt above its response editor (D41, D48): what was asked, its due date, the description and
  * the questions about it, so a student answers without going back and forth. Open at first; it folds to one
- * line once they start writing, and opens again with a tap.
+ * line once they start writing, and opens again with a tap; an arrow says so.
  */
 import { useState } from 'react';
 import { useAnnouncement } from '../../api/announcements.js';
 import { Chip } from '../../components/Chip.js';
+import { Icon } from '../../components/Icon.js';
 import { LoadingState } from '../../components/States.js';
 import { useI18n } from '../../i18n/index.js';
 import { formatDiaryDate } from '../../lib/dates.js';
@@ -36,6 +37,9 @@ export function PromptPanel({ id, writing }: { id: string; writing: boolean }) {
       }}
     >
       <summary className={styles.promptSummary}>
+        <span className={styles.chevron}>
+          <Icon name="forward" size="1em" />
+        </span>
         <Chip tone="primary" strong>
           {t('homework.chip')}
         </Chip>

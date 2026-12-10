@@ -13,7 +13,8 @@ export function Avatar({
   photo: string | null;
   /** The name as shown (or the username), for the initials. */
   name: string;
-  size?: 'md' | 'lg';
+  /** `sm` beside a name in a list or feed; `md`/`lg` on a profile. */
+  size?: 'sm' | 'md' | 'lg';
 }) {
   const className = `${styles.avatar} ${styles[size]}`;
   if (photo) return <img className={className} src={photo} alt="" />;

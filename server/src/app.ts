@@ -40,6 +40,7 @@ import { internalRoutes } from './routes/internal.js';
 import { translateRoutes } from './routes/translate.js';
 import { healthRoutes } from './routes/health.js';
 import { meRoutes } from './routes/me.js';
+import { peopleRoutes } from './routes/people.js';
 
 /** Largest accepted request body: one 8 MB document plus headroom (docs/ARCHITECTURE.md §8.3). */
 export const BODY_LIMIT_BYTES = 10 * 1024 * 1024;
@@ -169,6 +170,7 @@ export async function buildApp({
   };
   authRoutes(app, ctx, { ...DEFAULT_AUTH_LIMITS, ...authLimits }, throttles);
   meRoutes(app, ctx, throttles);
+  peopleRoutes(app, ctx);
   adminUserRoutes(app, ctx);
   adminActivityRoutes(app, ctx);
   adminDocumentRoutes(app, ctx);

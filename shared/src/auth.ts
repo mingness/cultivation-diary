@@ -40,11 +40,13 @@ export const ProfilePhoto = z
 export const Profile = z.object({
   /** One field, written as the person wants it shown (see `shownName`). */
   name: z.string().trim().max(100).default(''),
-  /**
-   * Encrypted with the rest of the profile; unlike email it isn't unique and nothing is sent to it. A person
-   * gives one way to reach them, email or phone; the app clears the other when they choose.
-   */
+  /** Encrypted with the rest of the profile; unlike email it isn't unique and nothing is sent to it. */
   phone: PhoneOrNone.default(''),
+  /**
+   * How the person prefers to be reached (D49): the account email or the phone. Only that one is asked for on the
+   * account page; the other, if given before, is kept.
+   */
+  contact: z.enum(['email', 'phone']).default('email'),
   photo: ProfilePhoto.nullable().default(null),
 });
 export type Profile = z.infer<typeof Profile>;

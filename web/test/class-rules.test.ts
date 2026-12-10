@@ -34,7 +34,15 @@ const entry = (id: string, diaryDate: string): OpenDocumentRow => ({
   id,
   title: id,
   diaryDate,
-  author: { id: 'p', username: 'p', name: '', leaderColour: null, ta: false, former: false },
+  author: {
+    id: 'p',
+    username: 'p',
+    name: '',
+    leaderColour: null,
+    ta: false,
+    former: false,
+    hasPhoto: false,
+  },
   commentCount: 0,
 });
 
@@ -133,9 +141,9 @@ describe('announcement editor buttons', () => {
 
 describe('reply counter', () => {
   it('appears from 800 characters and warns over 1,000', () => {
-    expect(replyCounter(799)).toBe('hidden');
-    expect(replyCounter(800)).toBe('quiet');
-    expect(replyCounter(1_000)).toBe('quiet');
-    expect(replyCounter(1_001)).toBe('over');
+    expect(replyCounter(111)).toBe('hidden');
+    expect(replyCounter(112)).toBe('quiet');
+    expect(replyCounter(140)).toBe('quiet');
+    expect(replyCounter(141)).toBe('over');
   });
 });

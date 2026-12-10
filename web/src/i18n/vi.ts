@@ -69,8 +69,7 @@ export const vi: Messages = {
   'profile.name': 'Tên',
   'profile.nameHint': 'Cách lớp sẽ thấy tên.',
   'contact.label': 'Cách liên lạc',
-  'contact.hint': 'Một cách là đủ: khi lưu chỉ giữ cách đã chọn.',
-  'contact.noAlerts': 'Email cảnh báo gửi tới địa chỉ email, chọn Điện thoại sẽ không nhận được.',
+  'contact.noAlerts': 'Cảnh báo được gửi qua email, không có địa chỉ email thì sẽ không nhận được.',
   'register.email': 'Email',
   'register.phone': 'Điện thoại',
   'register.badPhone': 'Số điện thoại không đúng định dạng',
@@ -141,24 +140,21 @@ export const vi: Messages = {
   'chip.me': 'Chỉ mình tôi',
   'chip.leaders': 'Người hướng dẫn',
   'chip.class': 'Người hướng dẫn và cả lớp',
+  // For the reviewer (2026-12-10): the chips in an entry's header, said as a phrase.
+  'chip.visibleMe': 'Chỉ mình tôi xem được',
+  'chip.visibleLeaders': 'Người hướng dẫn xem được',
+  'chip.visibleClass': 'Người hướng dẫn và cả lớp xem được',
   'chip.comment': '{n} lời phê',
   'chip.comments': '{n} lời phê',
-  'chip.noComment': 'Chưa có lời phê',
   'chip.newComment': 'Lời phê mới',
 
   'entry.notFound': 'Không tìm thấy bài này',
   'entry.edit': 'Sửa',
-  // For the reviewer (2026-12-10): the choice is now only in the editor, reached with Sửa.
-  'entry.draftNote':
-    'Chỉ bạn thấy được. Muốn người hướng dẫn đọc, hãy bấm Sửa rồi chọn ở mục Ai đọc được bài này.',
-  'entry.draftNoteLeader':
-    'Chỉ bạn thấy được. Muốn những người hướng dẫn khác đọc, hãy bấm Sửa rồi chọn ở mục Ai đọc được bài này.',
   'entry.pendingNote':
     'Đây là những thay đổi chưa đăng. Người khác vẫn thấy bản bạn đăng lần trước cho đến khi bạn bấm Đăng thay đổi.',
   'entry.empty': '(Không có nội dung)',
   'entry.untitled': '(Không có tiêu đề)',
   'content.photo': 'Ảnh', // 2026-12-09, for the reviewer
-  'entry.commentLabel': 'Lời phê:',
   'entry.newComment': 'Mới',
   'entry.leader': 'Người hướng dẫn {name}',
   'person.former': 'Cựu thành viên', // D47, for the reviewer
@@ -805,7 +801,7 @@ export const vi: Messages = {
   'audience.homeworkClass': 'Người hướng dẫn, trợ giảng và cả lớp',
   'audience.sendTitleHomework': 'Gửi cho người hướng dẫn và trợ giảng?',
   'editor.submittedHomework':
-    'Đã gửi. Người hướng dẫn và trợ giảng giờ đã đọc được bài trả lời của bạn.',
+    'Đã lưu. Người hướng dẫn và trợ giảng giờ đã đọc được bài trả lời của bạn.', // 2026-12-10, for the reviewer
   'editor.updatedHomework': 'Đã đăng thay đổi. Người hướng dẫn và trợ giảng giờ thấy bản mới.',
   'announcementEditor.homework': 'Đây là bài tập',
   'announcementEditor.homeworkHint':
@@ -818,9 +814,15 @@ export const vi: Messages = {
   'homework.due': 'Hạn: {date}',
   'homework.respond': 'Trả lời',
   'homework.continue': 'Viết tiếp',
-  'homework.openMine': 'Mở',
-  'homework.mineDraft': 'Bài trả lời của tôi: bản nháp',
-  'homework.mineSent': 'Bài trả lời của tôi: đã gửi',
+  // 2026-12-10, for the reviewer
+  'homework.mineTitle': 'Bài trả lời của tôi',
+  'homework.mine.me': 'Bài trả lời của tôi · Chỉ mình tôi',
+  'homework.mine.admins': 'Bài trả lời của tôi · Người hướng dẫn và trợ giảng',
+  'homework.mine.class': 'Bài trả lời của tôi · Người hướng dẫn, trợ giảng và cả lớp',
+  'homework.savedMe': 'Đã lưu. Chỉ mình bạn xem được bài trả lời.',
+  'homework.savedForLater': 'Đã lưu. Người đọc vẫn thấy bản bạn đăng lần trước.',
+  'homework.showAll': 'Xem hết',
+  'homework.showLess': 'Thu gọn',
   'homework.shared': 'Bài trả lời được chia sẻ: {n}',
   'homework.sharedTitle': 'Bài trả lời được chia sẻ',
   'homework.noShared': 'Chưa có bài trả lời nào được chia sẻ',
@@ -830,13 +832,13 @@ export const vi: Messages = {
   'homework.hideLabel': 'Ẩn {title}', // D42, for the reviewer
   'homework.hidden': 'Đã ẩn. Bài đã về chỗ cũ trong Lớp.', // D42, for the reviewer
   'homework.reviewed': 'Đã xem',
-  'homework.state.notSent': 'Chưa gửi',
-  'homework.state.sent': 'Đã gửi',
+  'homework.state.notSent': 'Chưa trả lời', // 2026-12-10, for the reviewer
+  'homework.state.sent': 'Đã trả lời', // 2026-12-10, for the reviewer
   'homework.whoTitle': 'Ai đã trả lời',
-  'homework.sentCount': 'Đã gửi {n}/{of}',
+  'homework.sentCount': 'Đã trả lời {n}/{of}', // 2026-12-10, for the reviewer
   'homework.reviewedBy': '{names} đã đọc',
   'homework.responsesTitle': 'Bài trả lời',
-  'homework.noResponses': 'Chưa ai gửi bài trả lời',
+  'homework.noResponses': 'Chưa có bài trả lời nào', // 2026-12-10, for the reviewer
   'error.not_found': 'Không tìm thấy.',
   'error.validation_failed': 'Một số thông tin chưa đúng. Vui lòng kiểm tra rồi thử lại.',
   'error.payload_too_large': 'Nội dung quá lớn để gửi.',

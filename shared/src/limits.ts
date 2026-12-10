@@ -80,14 +80,15 @@ export const TRANSLATE_LIMITS = {
 
 /**
  * Announcements (spec §6.7, D32). Bodies have the entry limits (`ENTRY_LIMITS`): 2 photos, and 5,000 characters
- * when published. Replies are plain text; their length is what keeps the leaders' reading load bounded, since
- * leaders read every reply.
+ * when published. Replies are plain text and short (140, the old tweet length, 2026-12-10): a question or a
+ * quick answer, not a second entry. That keeps the leaders' reading load bounded, since leaders read every
+ * reply, and keeps a thread from pushing the homework's responses down the page.
  */
 export const ANNOUNCEMENT_LIMITS = {
   /** Visible characters per reply (whitespace not counted, as for entries). */
-  replyChars: 1_000,
+  replyChars: 140,
   /** The reply box's counter appears from this many characters (80%). */
-  replyCounterFrom: 800,
+  replyCounterFrom: 112,
 } as const;
 
 /**

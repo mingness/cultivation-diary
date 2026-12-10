@@ -186,7 +186,7 @@ The daily caps are set high enough that an honest user, even one catching up on 
 | Announcements published | 10 per leader per day | Counts the first 發布 only; edits don't count |
 | Replies | 30 per user per day | Leaders read every reply |
 | Comments | 30 per user per day, 1,000 characters, no photos | The same for everyone, leaders included. Leaders read every comment (D44) |
-| Reply length | 1,000 characters | Plain text. Keeps the leaders' reading load bounded |
+| Reply length | 140 characters | Plain text: a question or a quick answer. Keeps the leaders' reading load bounded |
 | Body length | 5,000 characters per entry | Visible text after sanitising, not HTML. Framed as care for the leader who reads it, e.g. "日記以精簡為佳，方便導師細讀" / "A focused entry is easier for your leader to read closely" (final wording reviewed by a native speaker). A counter appears from 80% |
 | Voice notes | 6 per entry, 2 minutes each | Course leaders' own entries only. A boundary against misuse, not a limit on leaders' teaching. Recording stops itself at 2:00. Re-recording counts toward a hidden cap of 40 uploads per day (warning at 20) |
 
@@ -257,7 +257,7 @@ One page, 班級 / Class, holds the class's shared life: the class admins' annou
 - **Announcement card:** a 公告 label (so it never reads as a diary), title, leader's name (greyed, with Former, for a deleted account), publish time (and 已編輯 with the time once edited), the body, a play button if it was recorded, translate, the reply count, then the replies.
 - **Writing (COURSE_LEADER):** the diary editor (same formatting and limits), with 暫存 (a draft only its author sees) and 發布 (publish to the class). Publishing needs a title. The author may edit a published announcement (it shows 已編輯) and pin or unpin it; it can't go back to a draft. Any leader may delete any announcement (confirm).
 - **Recording (COURSE_LEADER, D33):** the leader may record the announcement (in English or Chinese, up to 10 minutes) instead of typing it. The recording is kept and the class can play it. When a speech-to-text service is configured, the transcript is inserted into the draft for the leader to correct; nothing is published automatically.
-- **Replies:** plain text, up to 1,000 characters, in time order under the announcement, each with its author's name. Everyone who can read the announcement sees every reply. Authors edit or delete their own; any leader may delete any reply.
+- **Replies:** plain text, up to 140 characters, in time order under the announcement, each with its author's name. Everyone who can read the announcement sees every reply. Authors edit or delete their own; any leader may delete any reply.
 - **Unread:** the 班級 tab shows a badge with the number of announcements the user hasn't opened, or that have replies from others since they last opened them; those replies are marked 新. It refreshes about once a minute while the app is open. Shared diaries have no unread state.
 - **Seen count (leaders only):** each announcement shows how many of the class have opened it ("已讀 14/20"), never who.
 - Translation (§8) works on announcements and replies like on diaries and comments.

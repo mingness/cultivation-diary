@@ -1,0 +1,10 @@
+/* About six lines of body text; sized in em so it follows the reader's text size. */
+.clamped {
+  max-height: 10em;
+  overflow: hidden;
+}
+
+/* Fades out at the cut, so it's plain there is more. */
+.faded {
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}

@@ -1,7 +1,7 @@
 /**
- * One way to reach a person (2026-12-10): Email (the default) or Phone, with only the chosen field shown. Saving
- * keeps only the chosen one and clears the other (`contactToSave`), so the app holds no more than it needs. Used on
- * the account page and in the admin's user form.
+ * How to reach a person (D49): Email (the default) or Phone, with only the chosen field shown, and required. The
+ * other one, if given before, is kept as it was saved, so switching back doesn't mean typing it again. Used on the
+ * account page and in the admin's user form, where it may be left empty (`optional`).
  */
 import { useId } from 'react';
 import { Email, isPhone } from '@diary/shared';
@@ -13,28 +13,34 @@ export type ContactWay = 'email' | 'phone';
 
 export interface Contact {
   via: ContactWay;
-  /** Both are kept while the form is open, so switching back doesn't lose what was typed. */
   email: string;
   phone: string;
+  /** As last saved: what is kept for the way not chosen, whatever was typed into it meanwhile. */
+  saved: { email: string; phone: string };
 }
 
-/** The form's starting state: Phone only for someone who gave a phone and no email. */
-export function contactOf(email: string | null, phone: string): Contact {
-  return { via: phone && !email ? 'phone' : 'email', email: email ?? '', phone };
+export function contactOf(email: string | null, phone: string, via: ContactWay): Contact {
+  const saved = { email: email ?? '', phone };
+  return { via, ...saved, saved };
 }
 
-/** What is saved: the chosen way, and the other cleared. */
-export function contactToSave(contact: Contact): { email: string | null; phone: string } {
-  return contact.via === 'email'
-    ? { email: contact.email.trim() || null, phone: '' }
-    : { email: null, phone: contact.phone.trim() };
+/** What is saved: the chosen way as typed, the other as it was. */
+export function contactToSave(contact: Contact): {
+  email: string | null;
+  phone: string;
+  via: ContactWay;
+} {
+  const email = contact.via === 'email' ? contact.email.trim() : contact.saved.email;
+  const phone = contact.via === 'phone' ? contact.phone.trim() : contact.saved.phone;
+  return { email: email || null, phone, via: contact.via };
 }
 
-/** Whether the chosen field holds something that can't be saved. */
-export function contactBad(contact: Contact): boolean {
+/** Why the chosen field can't be saved, if it can't: empty (unless `optional`), or not an email address / phone number. */
+export function contactProblem(contact: Contact, optional = false): 'missing' | 'bad' | null {
   const value = (contact.via === 'email' ? contact.email : contact.phone).trim();
-  if (value === '') return false;
-  return contact.via === 'email' ? !Email.safeParse(value).success : !isPhone(value);
+  if (value === '') return optional ? null : 'missing';
+  const ok = contact.via === 'email' ? Email.safeParse(value).success : isPhone(value);
+  return ok ? null : 'bad';
 }
 
 export function ContactFields({
@@ -43,19 +49,30 @@ export function ContactFields({
   checked,
   emailError,
   alertsByEmail,
+  optional = false,
 }: {
   value: Contact;
   onChange: (next: Contact) => void;
-  /** The form was submitted once, so a bad value says so. */
+  /** The form was submitted once, so a missing or bad value says so. */
   checked: boolean;
   /** The server's refusal of the email (already taken), if any. */
   emailError: string | null;
-  /** The person is a SYS_ADMIN: alerts go to their email, and choosing Phone means none. */
+  /** The person is a SYS_ADMIN: alerts go to their email, so Phone without one means none. */
   alertsByEmail: boolean;
+  /** An admin creating or editing an account may not know how to reach the person yet. */
+  optional?: boolean;
 }) {
   const t = useT();
   const name = useId();
-  const bad = checked && contactBad(value);
+  const problem = checked ? contactProblem(value, optional) : null;
+  const message =
+    problem === 'missing'
+      ? t('auth.required', {
+          field: t(value.via === 'email' ? 'register.email' : 'register.phone'),
+        })
+      : problem === 'bad'
+        ? t(value.via === 'email' ? 'register.badEmail' : 'register.badPhone')
+        : null;
   return (
     <div className={styles.contact}>
       <SegmentedControl<ContactWay>
@@ -68,31 +85,32 @@ export function ContactFields({
           { value: 'phone', label: t('register.phone') },
         ]}
       />
-      <p className={styles.muted}>{t('contact.hint')}</p>
       {value.via === 'email' ? (
         <TextField
           label={t('register.email')}
-          optional
+          {...(optional ? { optional: true } : { required: true })}
           type="email"
           autoComplete="email"
           maxLength={200}
           value={value.email}
           onChange={(e) => onChange({ ...value, email: e.target.value })}
-          error={emailError ?? (bad ? t('register.badEmail') : null)}
+          error={emailError ?? message}
         />
       ) : (
         <>
           <TextField
             label={t('register.phone')}
-            optional
+            {...(optional ? { optional: true } : { required: true })}
             type="tel"
             autoComplete="tel"
             maxLength={30}
             value={value.phone}
             onChange={(e) => onChange({ ...value, phone: e.target.value })}
-            error={bad ? t('register.badPhone') : null}
+            error={message}
           />
-          {alertsByEmail && <p className={styles.muted}>{t('contact.noAlerts')}</p>}
+          {alertsByEmail && !value.saved.email && (
+            <p className={styles.muted}>{t('contact.noAlerts')}</p>
+          )}
         </>
       )}
     </div>

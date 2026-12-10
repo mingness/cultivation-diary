@@ -184,7 +184,11 @@ export const EntryAuthor = z.object({
   ta: z.boolean(),
   /** A deleted account (D47): shown greyed, with Former, and without a leader's colour. */
   former: z.boolean(),
+  /** Has a profile photo, at `GET /api/people/:id/photo`; otherwise the app shows their initials. */
+  hasPhoto: z.boolean(),
 });
+
+export const PersonIdParams = z.object({ id: z.uuid() });
 
 /**
  * `GET /api/documents/:id` for a leader (not the owner): the last submitted version only, never the owner's

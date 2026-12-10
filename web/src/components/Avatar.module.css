@@ -7,6 +7,11 @@
   object-fit: cover;
 }
 
+.sm {
+  width: 2rem;
+  height: 2rem;
+}
+
 .md {
   width: 4.5rem;
   height: 4.5rem;
@@ -25,6 +30,10 @@
   font-weight: 700;
   line-height: 1;
   user-select: none;
+}
+
+.sm.initials {
+  font-size: 0.8rem;
 }
 
 .md.initials {

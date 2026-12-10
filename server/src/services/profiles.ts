@@ -11,6 +11,7 @@ import type { Keyring } from '../domain/crypto/keyring.js';
 export const EMPTY_PROFILE: Profile = {
   name: '',
   phone: '',
+  contact: 'email',
   photo: null,
 };
 

@@ -28,3 +28,14 @@ export const homeworkEditPath = '/class/announcements/new/edit?kind=homework';
 export function editEntryPath(id: string, pathname: string): string {
   return pathname.startsWith('/class') ? classWritePath(id) : `/diary/${id}/edit`;
 }
+
+/**
+ * Router state for the editor opened from a homework's page: saving goes back to that page (Back, not a second
+ * copy of it on the history).
+ */
+export const FROM_PROMPT = { fromPrompt: true } as const;
+
+/** Whether the editor was opened from its homework's page (see `FROM_PROMPT`). */
+export function openedFromPrompt(state: unknown): boolean {
+  return typeof state === 'object' && state !== null && 'fromPrompt' in state;
+}

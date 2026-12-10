@@ -31,7 +31,7 @@ import { prepareAvatar } from '../../lib/avatar.js';
 import { formatDateTime } from '../../lib/dates.js';
 import {
   ContactFields,
-  contactBad,
+  contactProblem,
   contactOf,
   contactToSave,
   type Contact,
@@ -78,7 +78,11 @@ function UserForm({ user }: { user: AdminUser | null }) {
     role: user?.role ?? 'NORMAL_USER',
     name: user?.profile.name ?? '',
     photo: user?.profile.photo ?? null,
-    contact: contactOf(user?.email ?? null, user?.profile.phone ?? ''),
+    contact: contactOf(
+      user?.email ?? null,
+      user?.profile.phone ?? '',
+      user?.profile.contact ?? 'email',
+    ),
   });
   const [password, setPassword] = useState<PasswordChoice>(GENERATE);
   const [revealed, setRevealed] = useState<string | null>(null);
@@ -93,7 +97,7 @@ function UserForm({ user }: { user: AdminUser | null }) {
   const [checked, setChecked] = useState(false);
 
   const usernameBad = user === null && !Username.safeParse(form.username).success;
-  const contactWrong = contactBad(form.contact);
+  const contactWrong = contactProblem(form.contact, true) !== null;
   const passwordMissing = user === null && passwordBody(password) === null;
 
   async function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
@@ -126,11 +130,11 @@ function UserForm({ user }: { user: AdminUser | null }) {
     setChecked(true);
     setProblem(null);
     if (usernameBad || contactWrong || passwordMissing) return;
-    const { email, phone } = contactToSave(form.contact);
+    const { email, phone, via } = contactToSave(form.contact);
     const common = {
       role: form.role,
       email,
-      profile: { name: form.name.trim(), phone, photo: form.photo },
+      profile: { name: form.name.trim(), phone, photo: form.photo, contact: via },
     };
     if (user === null) {
       create.mutate(
@@ -153,8 +157,7 @@ function UserForm({ user }: { user: AdminUser | null }) {
     } else {
       update.mutate(common, {
         onSuccess: () => {
-          // What was cleared stays cleared in the form too.
-          setForm((f) => ({ ...f, contact: contactOf(email, phone) }));
+          setForm((f) => ({ ...f, contact: contactOf(email, phone, via) }));
           toast.show(t('userForm.saved'));
         },
         onError: fail,
@@ -229,6 +232,7 @@ function UserForm({ user }: { user: AdminUser | null }) {
           checked={checked}
           emailError={problem?.field === 'email' ? problem.text : null}
           alertsByEmail={form.role === 'SYS_ADMIN'}
+          optional
         />
         <fieldset className={styles.fieldset}>
           <legend className={styles.cardTitle}>{t('userForm.photo')}</legend>

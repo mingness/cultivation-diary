@@ -62,7 +62,7 @@ test(
   },
 );
 
-test('the account page saves the profile, keeping one way to reach me, and lists this device', async ({
+test('the account page saves the profile and the preferred contact, keeping the other, and lists this device', async ({
   userPage: page,
   t,
 }) => {
@@ -78,7 +78,7 @@ test('the account page saves the profile, keeping one way to reach me, and lists
   const name = page.getByRole('textbox', { name: new RegExp(`^${t('profile.name')}`) });
   const value = `Nguyễn Văn ${Date.now() % 1000}`;
   await name.fill(value);
-  // Phone instead of email: only the chosen one is kept.
+  // Phone instead of email: only the chosen one is asked for, and the email on file is kept.
   await page.getByRole('radio', { name: t('register.phone'), exact: true }).check();
   await page
     .getByRole('textbox', { name: new RegExp(`^${t('register.phone')}`) })
@@ -89,8 +89,8 @@ test('the account page saves the profile, keeping one way to reach me, and lists
   await expect(name).toHaveValue(value);
   await expect(page.getByRole('radio', { name: t('register.phone'), exact: true })).toBeChecked();
   const saved = (await (await page.request.get('/api/me')).json()).user;
-  expect(saved.email).toBeNull();
-  expect(saved.profile.phone).toBe('+84 90 555 0123');
+  expect(saved.email).toBe(email);
+  expect(saved.profile).toMatchObject({ phone: '+84 90 555 0123', contact: 'phone' });
   await expect(page.getByText(t('account.thisDevice'))).toBeVisible();
   // "儲存空間：已使用 1 KB" / "Storage: 1 KB used", whatever the size.
   const [before, after] = t('account.storage').split('{size}');

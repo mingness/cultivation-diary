@@ -126,7 +126,7 @@ users
   font_size SMALLINT DEFAULT 18, theme ENUM(light, dark, system) DEFAULT system
   time_zone NULL                          -- D45; the device's IANA zone, latest seen, for jobs and email
   deleted_at NULL                         -- D47; a deleted account is never removed: it can't sign in, its writing stays
-  profile_ct, profile_nonce, profile_dek_wrapped     -- {name, phone, photo} (D49)
+  profile_ct, profile_nonce, profile_dek_wrapped     -- {name, phone, contact, photo} (D49)
   created_at, updated_at
 
 documents
@@ -638,7 +638,8 @@ one thread everyone in the class can see. Wherever this section says "leader", T
   published announcement can't go back to a draft (409 `invalid_transition`); it is edited or deleted. Saving
   exactly what is stored changes nothing, so it isn't marked 已編輯. A deleted leader's drafts stay, unseen,
   like everything else of theirs (D47).
-- **Replies:** plain text (no formatting, no photos), up to 1,000 visible characters, in time order under the
+- **Replies:** plain text (no formatting, no photos), up to 140 visible characters (2026-12-10: a question or
+  a quick answer), in time order under the
   announcement, each labelled with its author's name. Everyone who can read the announcement sees every reply
   (D32). Authors edit or delete their own replies; any leader may delete a reply.
 - **Limits (D21, D28):** per day, 10 announcements published per leader and 30 replies per user, counted in
@@ -1501,5 +1502,5 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D46 | Several classes | **Agreed in principle** (2026-12-10; built with the second class): sending to leaders reaches every leader of the author's classes once and asks nothing; sharing names a class only when there's a choice; `classes`, `class_members` (role per class), `document_shares` replacing `access = course`. §8.18 |
 | D47 | Deleted accounts | **Agreed** (2026-12-10): an account is never removed. Deleting marks it (`users.deleted_at`): it can't sign in, and everything it wrote stays, under the same ID, its name greyed and marked Former. Tools to remove a deleted account's writing may come later. People are shown with their current role; Former is only for deleted accounts. §8.18 |
 | D48 | Less to count | **Agreed** (2026-12-10): homework responses take **no comments** (anyone wanting a conversation writes a new entry), and the student sees only **Sent**, never Reviewed, to keep counting, grading and attachment low. **To do** holds only upcoming prompts, for everyone: due today or later, or posted in the last two weeks if undated; older ones stay answerable in the class stream, so a new student doesn't inherit the class's history. Class admins keep who-has-responded and seen-by counts (never shown to students); comments on shared entries stay as D44. Licences move from Me to an About page. §8.16, §8.17 |
-| D49 | One name, one contact | **Agreed** (2026-12-10): the profile has **one Name** field, written as the person wants their class to see it, in place of family and given names (the app ordered those itself and got Vietnamese names wrong: Nguyễn + Văn An showed as “Văn An Nguyễn”). **One preferred contact**: Email (the default) or Phone, only the chosen one shown; saving keeps it and clears the other, so the app holds no more than it needs (a SYS_ADMIN choosing Phone gets no alert emails, and is told so). **No address.** Without a photo, an avatar shows the name's initials (built in; an avatar library was declined as a runtime dependency). FRONTEND.md §4.6, §4.8 |
+| D49 | One name, one contact | **Agreed** (2026-12-10): the profile has **one Name** field, written as the person wants their class to see it, in place of family and given names (the app ordered those itself and got Vietnamese names wrong: Nguyễn + Văn An showed as “Văn An Nguyễn”). **One preferred contact**: Email (the default) or Phone (`profile.contact`), only the chosen one shown; on the account page Name and that contact are **required**. The other contact, if given before, is **kept**, so switching back needs no retyping (alerts still go to a SYS_ADMIN's email if there is one; one choosing Phone with no email is told they get none). An admin's user form may leave both empty. **No address.** Without a photo, an avatar shows the name's initials (built in; an avatar library was declined as a runtime dependency). FRONTEND.md §4.6, §4.8 |
 | F1–F6 | Frontend decisions | **Agreed**: see FRONTEND.md §11 |

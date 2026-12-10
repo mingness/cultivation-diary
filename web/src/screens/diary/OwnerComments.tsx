@@ -19,10 +19,13 @@ export function OwnerComments({
   entry,
   editable,
   admin,
+  level,
 }: {
   entry: OwnerEntry;
   editable: boolean;
   admin: boolean;
+  /** The comments heading's level, one below the entry's title. */
+  level: 2 | 3 | 4;
 }) {
   const t = useT();
   const { data: session } = useSession();
@@ -71,7 +74,7 @@ export function OwnerComments({
 
   return (
     <>
-      <CommentList comments={shown} actions={actions} />
+      <CommentList comments={shown} actions={actions} level={level} />
       {editable && (
         <>
           {changing && (

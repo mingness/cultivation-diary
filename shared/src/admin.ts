@@ -54,7 +54,7 @@ export const CreateUserRequest = z.object({
   username: Username,
   role: Role.default('NORMAL_USER'),
   email: Email.nullable().default(null),
-  profile: Profile.default({ name: '', phone: '', photo: null }),
+  profile: Profile.default({ name: '', phone: '', photo: null, contact: 'email' }),
   credentials: NewPassword,
 });
 

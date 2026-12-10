@@ -9,7 +9,7 @@
  * It opens where the writing started: /diary/:id/edit, or /class/write/:id inside Class, so Back and the tab
  * stay there. Where it was written decides who reads it (D43): a Diary entry has the who-can-read choice; a new
  * entry started in Class is for the class, posted with Post to class. A homework response shows its prompt
- * above the editor (D48).
+ * above the editor (D48); in Class, Save and Publish take it back to the prompt's page, where it is listed.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useBlocker, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -54,7 +54,7 @@ import { HistorySheet } from './HistorySheet.js';
 import { counterTone, editorButtons } from './rules.js';
 import { contentExtensions, countImages } from './schema.js';
 import { EditorVoiceNotes } from './VoiceNotes.js';
-import { classWritePath, homeworkPath } from '../class/paths.js';
+import { classWritePath, homeworkPath, openedFromPrompt } from '../class/paths.js';
 import { PromptPanel } from '../class/PromptPanel.js';
 import { AudienceControl } from './AudienceControl.js';
 import { ClassPostControl } from './ClassPostControl.js';
@@ -115,6 +115,7 @@ export function EditorScreen() {
       homework={homework}
       origin={classEntry ? 'class' : 'diary'}
       back={back}
+      doneTo={inClass && homework ? homeworkPath(homework.id) : null}
       addressOf={(entryId) => (inClass ? classWritePath(entryId) : `/diary/${entryId}/edit`)}
     />
   );
@@ -153,6 +154,7 @@ function EntryEditor({
   homework,
   origin,
   back: backAtStart,
+  doneTo,
   addressOf,
 }: {
   initial: OwnerEntry | null;
@@ -162,6 +164,8 @@ function EntryEditor({
   origin: WriteOrigin;
   /** Where Back goes when there's no page to return to. */
   back: string;
+  /** Where Save and Publish lead once done (a homework response in Class: its prompt); null to stay. */
+  doneTo: string | null;
   /** The editor's address for a saved entry: in Class or in the Diary, wherever it was opened. */
   addressOf: (id: string) => string;
 }) {
@@ -170,6 +174,7 @@ function EntryEditor({
   const [back] = useState(backAtStart);
   const toast = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
 
   const start = initial?.draft ?? initial?.submitted ?? { title: homework?.title ?? '', body: '' };
@@ -190,6 +195,8 @@ function EntryEditor({
   const busy = useRef(false);
   /** The address the first save moves to, which the leave guard must let through. */
   const ownAddress = useRef<string | null>(null);
+  /** Where a finished Save or Publish is going (`doneTo`), which the leave guard must let through too. */
+  const leavingTo = useRef<string | null>(null);
 
   const editor = useEditor({
     extensions: [
@@ -272,7 +279,12 @@ function EntryEditor({
       busy.current = true;
       const doc = editor.state.doc;
       const sentTitle = title;
-      const content: EntryContent = { title: sentTitle.trim(), body: editor.getHTML() };
+      // A homework response has no title of its own: it carries its prompt's, kept current on every save, so
+      // lists elsewhere (All my writing, review) still say what it answers.
+      const content: EntryContent = {
+        title: (homework ? homework.title : sentTitle).trim(),
+        body: editor.getHTML(),
+      };
       setStatus({ kind: 'saving' });
       setMessage(null);
       try {
@@ -285,7 +297,8 @@ function EntryEditor({
           storeOwnDocument(queryClient, saved);
           if (!options.leaving) {
             ownAddress.current = addressOf(id);
-            void navigate(ownAddress.current, { replace: true });
+            // Keeps the router state: whether it was opened from its prompt's page (`doneTo`).
+            void navigate(ownAddress.current, { replace: true, state: location.state });
           }
         }
         if (kind === 'submit' || !saved) {
@@ -348,6 +361,22 @@ function EntryEditor({
     return isLeader ? 'editor.updatedLeader' : 'editor.updated';
   }
 
+  /**
+   * Save or Publish from the bar. A homework response in Class then goes back to its prompt, where it's listed
+   * first: Back when it was opened from there, otherwise in place of the editor.
+   */
+  async function saveFromBar(kind: 'draft' | 'submit') {
+    const savedId = await persist(kind);
+    if (!savedId || !doneTo) return;
+    // Publishing has said who reads it; a save says so here, as the editor is gone.
+    if (kind === 'draft') {
+      toast.show(t(submittedOnce ? 'homework.savedForLater' : 'homework.savedMe'));
+    }
+    leavingTo.current = doneTo;
+    if (openedFromPrompt(location.state)) void navigate(-1);
+    else void navigate(doneTo, { replace: true });
+  }
+
   function messageFor(error: ApiError | null): Message {
     if (error?.code === ErrorCode.LimitReached) {
       const limit = String(error.details.limit ?? '');
@@ -405,7 +434,8 @@ function EntryEditor({
     ({ currentLocation, nextLocation }) =>
       (dirty || anyUnsaved) &&
       currentLocation.pathname !== nextLocation.pathname &&
-      nextLocation.pathname !== ownAddress.current,
+      nextLocation.pathname !== ownAddress.current &&
+      nextLocation.pathname !== leavingTo.current,
   );
 
   const photo = usePhotoInsert(editor, setMessage);
@@ -419,13 +449,15 @@ function EntryEditor({
       </h1>
 
       {homework && <PromptPanel id={homework.id} writing={dirty} />}
-      <TextField
-        label={t('editor.title')}
-        className={styles.titleInput}
-        maxLength={ENTRY_LIMITS.titleChars}
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-      />
+      {!homework && (
+        <TextField
+          label={t('editor.title')}
+          className={styles.titleInput}
+          maxLength={ENTRY_LIMITS.titleChars}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+      )}
       <div className={styles.date}>
         <span className={styles.dateLabel}>{t('editor.date')}</span>
         <span>{formatDiaryDate(server.diaryDate, lang)}</span>
@@ -503,7 +535,7 @@ function EntryEditor({
         <Button
           variant={buttons.publish === null ? 'primary' : 'secondary'}
           disabled={!buttons.save}
-          onClick={() => void persist('draft')}
+          onClick={() => void saveFromBar('draft')}
         >
           {t(buttons.saveLabel === 'save' ? 'editor.save' : 'editor.saveForLater')}
         </Button>
@@ -511,7 +543,7 @@ function EntryEditor({
           <Button
             variant="primary"
             disabled={!buttons.publish}
-            onClick={() => void persist('submit')}
+            onClick={() => void saveFromBar('submit')}
             aria-describedby={buttons.publishBlockedBy === 'tooLong' ? 'too-long' : undefined}
           >
             {t('editor.publish')}

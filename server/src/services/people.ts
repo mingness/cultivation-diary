@@ -1,8 +1,9 @@
 /**
  * Display names for lists that show other people (leader screens, comment authors). Names live in the
  * encrypted profile, so each one is decrypted here; the app is small enough that doing so per request is fine.
+ * Profile photos are only flagged here (`hasPhoto`) and fetched one by one (`photoOf`), so lists stay small.
  */
-import { and, asc, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { AppContext } from '../context.js';
 import { users } from '../db/schema.js';
 import { displayName, openProfile } from './profiles.js';
@@ -25,6 +26,8 @@ export interface Person {
    * has no leader's colour or badge, whatever it was when it wrote.
    */
   readonly former: boolean;
+  /** Has a profile photo to show beside their name (`photoOf`); never for a deleted account. */
+  readonly hasPhoto: boolean;
 }
 
 const columns = {
@@ -41,14 +44,28 @@ function toPerson(
   leaders: ReadonlyMap<string, ClassAdmin>,
   row: { id: string; username: string; deletedAt: Date | null } & Parameters<typeof openProfile>[2],
 ): Person {
+  const profile = openProfile(ctx.config.profileKeyring, row.id, row);
   return {
     id: row.id,
     username: row.username,
     leaderColour: leaders.get(row.id)?.colour ?? null,
     ta: leaders.get(row.id)?.ta ?? false,
-    name: displayName(openProfile(ctx.config.profileKeyring, row.id, row), row.username),
+    name: displayName(profile, row.username),
     former: row.deletedAt !== null,
+    hasPhoto: profile.photo !== null && row.deletedAt === null,
   };
+}
+
+/**
+ * A person's profile photo as JPEG bytes, for the avatar beside their name; null without one, and for a deleted
+ * account (D47), which shows as greyed initials.
+ */
+export async function photoOf(ctx: AppContext, userId: string): Promise<Buffer | null> {
+  const [row] = await ctx.db.select(columns).from(users).where(eq(users.id, userId));
+  if (!row || row.deletedAt !== null) return null;
+  const photo = openProfile(ctx.config.profileKeyring, row.id, row).photo;
+  // ProfilePhoto guarantees a base64 JPEG data URL.
+  return photo ? Buffer.from(photo.slice(photo.indexOf(',') + 1), 'base64') : null;
 }
 
 interface ClassAdmin {

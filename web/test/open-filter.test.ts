@@ -13,6 +13,7 @@ const row = (id: string, diaryDate: string, author: string, name = ''): OpenDocu
     leaderColour: null,
     ta: false,
     former: false,
+    hasPhoto: false,
   },
   commentCount: 0,
 });

@@ -172,14 +172,17 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 
 ### 4.4 Entry view (owner, leaders, readers of open entries)
 
-- **Read-only:** title, a meta row of values only (date, author for non-owners, access chip, comment count),
-  then the body.
+- **Read-only (header revised 2026-12-10):** one line, wrapping on a narrow screen: the title, the
+  author for non-owners, the chips, and the date at the right. The chips saying who can read it read as a phrase ("Visible to: only me",
+  "Visible to: leaders", "Visible to: leaders and class"; 只有我看得到 / 導師看得到 / 導師和同班看得到). Then
+  the body. No comment count in the header: the comments' own line gives it.
 - **Translation:** one small button at the right (low-key, 2026-10-15) that translates into the interface language (翻譯成中文 / Translate into English / Dịch sang tiếng Việt; D34, 2026-11-13), with the result shown as plain text below it. When the server
   has no translation provider (`GET /api/me` → `features.translation: false`), the buttons are greyed out.
 - **Voice notes (D35):** under the body, one compact player per note (play/pause, elapsed / length). The audio
   downloads only when play is first tapped. Readers hear the submitted notes only.
-- **Comments:** the `Comment:` label, then one card per submitted comment (leader name, date, text, its own
-  translate buttons), its edge and name in that leader's colour (D36; plain blue for members). A deleted account's name is followed by Former and its icon greyed
+- **Comments (revised 2026-12-10):** a "2 comments" line that folds the cards away, open while one is new
+  (with a New comment chip), then one card per submitted comment: name, date and its translate button on one
+  line, then the text, its edge and name in that leader's colour (D36; plain blue for members). A deleted account's name is followed by Former and its icon greyed
   (D47); people otherwise show as they are now.
 - **Everyone comments (D44, built 2026-12-10):** a reader sees a small Write a comment under the others' cards,
   wherever they read the entry (Class, review, a homework's responses; one each; it becomes Edit once
@@ -192,15 +195,15 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
   leader's colour. The reader's own entry met outside 我的日記 is tinted (`--primary-soft`) with a 我的 chip.
 - **Owner actions:** 編輯 (opens 4.3), the only way to change who can read it (2026-12-10: the 誰可以閱讀
   choice, or Post to class / Take back for a Class entry, is in the editor only). Chips by the date say who
-  can read it: 只有我, or 給導師 / 給導師和同班, plus 有未發佈的修改 while saved changes wait; a draft's note
-  says to tap 編輯 to send it.
+  can read it, plus 有未發佈的修改 while saved changes wait; a draft has no separate note, the chip says it.
+  編輯 sits at the end of the writing, on the translate button's row (編輯 at the left, translate at the right, where it is everywhere).
 - **開放日記 (revised 2026-10-15; part of 班級 with announcements, §4.9):** just for reading. One month as a continuous feed of whole entries
   (title, date, author, text, translate, comments, a leader's own included), with no chips, counts, editing
   or sharing controls, the reader's own shared entries included. Filters: a day on the calendar and/or an
   author (those with shared entries that month), kept in the address; beside the feed on wide screens, folded
   under a one-line summary on phones. No page per entry. Stopping sharing happens elsewhere: the owner's
   share toggle, or 取消開放 beside the 已開放 chip in the leaders' review.
-- **Visual weight (2026-10-15):** the entry is the most visible thing. Notes (draft, pending changes) are
+- **Visual weight (2026-10-15):** the entry is the most visible thing. Notes (pending changes) are
   muted lines, not boxes; a shared entry has no notice at all (in review, a small 取消開放 beside its chip). Without a translation provider the
   translate buttons are greyed, the reason in their tooltip. Formatting toolbars, translate and stepping use the compact
   size (`--touch-compact`, 40 px at 18 px text); main actions keep 45 / 52 px.
@@ -246,9 +249,10 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 ### 4.6 Account (all)
 
 - **Profile (D49):** photo (picked and resized to 300×300 in the browser; without one, the name's initials on a
-  tinted circle, here and in the page header), one Name ("as the class will see it"), then Preferred contact:
-  Email (default) / Phone, showing only that field, with "One is enough: saving keeps only the one chosen"
-  (a SYS_ADMIN choosing Phone is told alert emails then stop), and 儲存.
+  tinted circle, here and in the page header), Name ("as the class will see it"), then Preferred contact:
+  Email (default) / Phone, showing only that field; Name and that field are required. The other contact, if
+  given before, is kept as saved, so switching back needs no retyping (a SYS_ADMIN choosing Phone with no
+  email is told alerts are emailed). Then 儲存.
 - **Appearance:** text size (with a live preview) and theme (淺色 / 深色 / 跟隨裝置).
 - **Storage used:** one information line under the name and username ("已使用 12.4 MB"), no limit or warning.
 - **Signed-in devices:** device name from the user agent, "this device" marker, last used, and 登出 for each; below them "如何加到手機主畫面" (opens the install how-to, with which
@@ -298,7 +302,8 @@ and **my comment**. A shared entry shows its 已開放 chip with a small 取消�
   checkbox (students only, never yourself), username, name, role, status chips (等待重設密碼, 已啟用驗證器),
   storage, created, 編輯 / 刪除 (confirm). Batch delete applies to selected students. Deleting marks the
   account (D47); deleted accounts are hidden unless a filter shows them.
-- **新增 / 編輯用戶:** role, Name, the same Preferred contact choice as the account page (D49), photo (cropped and
+- **新增 / 編輯用戶:** role, Name, the same Preferred contact choice as the account page (D49; here
+  Name and contact may be left empty), photo (cropped and
   resized to 300 × 300 in the browser; initials without one).
   A new account's password is generated (8 characters, shown once in a dialog with a copy button, before
   anything else happens) or typed. An existing account has **帳戶安全** (設定密碼, 移除驗證器, 登出所有裝置,
@@ -321,21 +326,29 @@ and **my comment**. A shared entry shows its 已開放 chip with a small 取消�
   an unsaved comment asks first. `/review` redirects to `/class`.
 - **Homework (D41, 2026-12-02):** a class admin ticks "This is homework" in the announcement editor (fixed
   once published; pinned by default) and may set a due date. Its card shows "Homework", the due date, my
-  own status ("My response: draft / sent" with Continue / Open, or Respond) and "Shared responses: N",
-  which opens the prompt's page (`/class/homework/:id`: the prompt, its questions, the shared responses).
-  **To do** (D42), at the top of Class under All and Homework, lists the prompts I haven't answered, due or
+  own response with who can read it ("My response · Only me / Leaders and TAs / Leaders, TAs and class" with
+  Edit, or Respond; revised 2026-12-10: a private answer is an answer, not a draft, and nothing says "sent")
+  and "Shared responses: N", which opens the prompt's page (`/class/homework/:id`). That page shows the prompt
+  and its questions, then **My response** in full whoever can read it (framed, with Edit and who can read it;
+  Respond if there is none), then the others' responses, compact: the author's name and date, no title or
+  homework link (the page is the homework), others' writing cut to about six lines with Show all, a hairline
+  between them rather than a card each.
+  **To do** (D42), at the top of Class under All and Homework, a highlight (tinted, with the primary edge, so it shows in the dark theme too), lists the prompts I haven't answered, due or
   not, with Respond / Continue and Hide; a prompt there shows nowhere else in Class until answered or hidden,
   then returns to its place (pinned until due, then the feed). A class admin's own prompts are never in their
   To do. The Diary has no homework list. A response is written in Class (`/class/write/new?homework=:id`,
   then `/class/write/:id`; D48): above the editor, the prompt itself (Homework label, title, due date,
   description, translate and its questions), open at first and folded to one line once writing starts, so
-  the student never goes back and forth. Back goes to the prompt's page. The title is prefilled from the
-  prompt, and the who-can-read choice reads Only me / Leaders and TAs / Leaders, TAs and class. Entries
-  elsewhere carry a "Homework: …" link. TAs' names read "TA …" where leaders' read "Leader …".
-- **Review (D41):** class admins see, on the prompt's page, "Who has responded" (each student: Not sent /
-  Sent / Reviewed, "Read by …", and "N of M sent") and then every sent response as a review feed, where
-  reaching one reviews it. The student sees "My response: reviewed" on the prompt and a Reviewed chip on
-  their entry, never who.
+  the student never goes back and forth; an arrow on its summary line says it opens and folds. Back goes to the
+  prompt's page, and so do Save and Publish (2026-12-10), with a note saying who can read it now ("Saved. Only
+  you can see your response."); when the editor was opened from that page it is Back, so the page isn't
+  stacked twice. Changing who can read it stays in the editor. A response has no title field
+  (2026-12-10): it carries the prompt's title, renewed on every save, and is headed elsewhere by a
+  "Homework: …" link to the prompt. The who-can-read choice reads Only me / Leaders and TAs / Leaders, TAs and
+  class. On the prompt's page my response is headed by one line: My response, the date, who can read it. TAs' names read "TA …" where leaders' read "Leader …".
+- **Review (D41):** class admins see, on the prompt's page, "Who has responded" (each student: No response /
+  Responded / Reviewed, "Read by …", and "N of M responded"; a response kept to Only me is no response) and then every sent response,
+  compact as above, where reaching one reviews it. Being read is never shown to the student (D48).
 
 The 開放日記 feed (§4.4) grows into the class page: the leaders' announcements (公告) and the entries members
 have shared, in one month feed.
@@ -348,17 +361,22 @@ have shared, in one month feed.
   get no dot.
 - **Pinned** announcements sit above the feed in every month, newest first, marked 置頂.
 - **The feed** mixes announcements (by publish time) and shared entries (by diary date), newest first, each in
-  full as it comes near the screen (so opening counts as reading, as in 批閱).
+  full as it comes near the screen (so opening counts as reading, as in 批閱). Each entry opens with its
+  author's line (2026-12-10): their avatar (profile photo, or initials without one) and name, so a mixed feed
+  says at a glance whose each entry is. Photos come from `GET /api/people/:id/photo` (signed in; never cached,
+  as profile fields are encrypted at rest; none for a deleted account), only for authors flagged `hasPhoto`.
 - **Announcement card:** a 公告 chip, title, the leader's name (greyed, followed by Former, for a deleted account, D47), the publish
   time and, once edited, "已編輯 10:42"; the body in the serif face; a play button when recorded (🔊 on the
   card's chip row, as an icon with text); translate; the reply count; then the replies. Leaders also see
   "已讀 14/20" (how many of the class have opened it, never who).
 - **Replies:** each shows the author's name, time (and 已編輯), the text and a small translate button. Replies
   from others since the reader last opened the announcement are marked 新. Below them, a plain text box
-  (1,000 characters; a counter from 800) and 回覆. Authors get 編輯 and 刪除 on their own replies; leaders get
-  刪除 on any (confirm). The thread folds to one line ("No replies yet" / "3 replies"; under homework "Ask a
-  question" / "Questions (3)") unless it holds something new, and its replies are in small text; a leader's or
-  TA's answer is set in, with the leaders' edge and "Leader …" / "TA …" (D48). An announcement's card is
+  (140 characters, the old tweet length, 2026-12-10; a counter from 112) and 回覆. Authors get 編輯 and 刪除 on
+  their own replies; leaders get 刪除 on any (confirm). The thread folds to one line with an arrow ("No replies
+  yet" / "3 replies"; under homework "Ask a question" / "Questions (3)") unless it holds something new. Lean:
+  questions and answers alike are set in from the announcement behind one thin rule, in small text with no
+  boxes; a leader's or TA's answer is marked only by its name, "Leader …" / "TA …" in the primary colour
+  (D48). Under homework the thread sits between the prompt and the responses, since questions often clarify it. An announcement's card is
   tinted with that edge, its kind (Announcement or Homework) beside the title and its description in the
   interface face, so it never looks like a diary entry.
 - **+ Write (D42, 2026-12-09)** sits at the top of Class for everyone. A student goes straight to the entry
