@@ -51,7 +51,7 @@ This is a private diary platform with a supervision workflow:
 
 ## 3. Data Concepts & Security Requirements
 
-**user profile** — username (immutable), password, email, phone, address, photo (auto-resized to 300×300 on selection), family name, given name, preferred font size.
+**user profile** — username (immutable), password, email, phone, address, photo (auto-resized to 300×300 on selection), family name, given name, preferred font size; whether the account is deleted (D47: a deleted account is kept, can't sign in, and everything it wrote stays, marked Former).
 
 **document (diary)** — title (stored in plaintext), content (**encrypted**), date (the writer's own day on which the entry was **created**: their device's local date, with each day starting at 04:00, set by the server; a user starts **one Diary entry per day, and has one entry per class per day** (D43), and can never choose or change the date), submitted flag (never submitted / submitted), current unsubmitted draft (**encrypted**), sharing level (`Private` / `Class` / `Everyone`; only `Private` and `Class` are offered while there is one class), whether a leader stopped sharing it since its last update, and up to **3 submitted history versions** (**encrypted**).
 
@@ -61,9 +61,9 @@ This is a private diary platform with a supervision workflow:
 
 **reply** — belongs to one announcement and one diary member; plain text (**encrypted** with the announcement's key); created and edited times.
 
-**count entry** — username, daily count (positive integer, 1–5000), count date (today or up to 4 days earlier, Beijing time), submit time, auto-submit flag.
+**count entry** — username, daily count (positive integer, 1–5000), count date (today or up to 4 days earlier, in the user's own day, D45), submit time, auto-submit flag.
 
-**recitation** — what is recited (picked from a list kept in the code, each named in every interface language, e.g. Great Compassion Mantra / 大悲咒 / Chú Đại Bi), the goal (a positive number, or none), whether counting starts again from 0, and the Beijing date it applies from. Kept for good, so every count date has a known recitation (§7.5).
+**recitation** — what is recited (picked from a list kept in the code, each named in every interface language, e.g. Great Compassion Mantra / 大悲咒 / Chú Đại Bi), the goal (a positive number, or none), whether counting starts again from 0, and the date it applies from. Kept for good, so every count date has a known recitation (§7.5).
 
 **Encryption requirements (non-negotiable):**
 - Diary content, drafts, history versions, comments, announcement bodies, recordings and replies are encrypted with **AES-256-GCM**, with a unique random nonce per encryption.
@@ -153,7 +153,8 @@ Any COURSE_LEADER stops sharing (with a confirm dialog)   → leaders only; the 
 - `Class` means content **and** all submitted comments readable by everyone in the author's class. There is
   only one class for now, so that is every diary member (NORMAL_USER and COURSE_LEADER).
 - After a leader stops sharing, the author sees why and the class choice stays off until they publish a
-  change to the entry.
+  change to the entry. An entry written in Class (always for the class, D43) goes back to its author as a
+  draft instead, and returns to the class when they publish a change.
 - **Later, with several classes:** authors choose between their own class and everyone. The data already
   holds an `Everyone` level; it is not offered yet.
 - The server enforces these rules.
@@ -163,9 +164,9 @@ Any COURSE_LEADER stops sharing (with a confirm dialog)   → leaders only; the 
 - A 暂存 (draft) comment → invisible to everyone but its writer.
 - A 提交 (submitted) comment → visible to the owner and to everyone who can read the entry, under the diary content, labelled with its writer's name, with translation buttons.
 - **Unpublishing:** a class admin (a leader, or a TA who can read the entry) can unpublish a comment; it returns to its writer as a draft, marked as unpublished, and can be sent again once changed.
-- Members' comments have no photos and up to 1,000 characters (proposed); leaders' and TAs' comments have the entry limits (§5.5).
+- **One set of rules for every comment**, whoever writes it: no photos, up to 1,000 characters, 30 a day (§5.5). Class admins differ from members only outside comments: they write and manage announcements, unpublish comments and stop sharing entries, and leaders read (and so comment on) the entries sent to leaders, which stay in the Diary section.
 - Owners are not told which leaders have read their diary.
-- If a leader's account is deleted, their submitted comments remain, labelled as from a former leader; their unsubmitted comment drafts are deleted. A member's comments are deleted with their account.
+- If an account is deleted, everything it wrote stays, comments included; its name shows with a greyed icon and the word Former (D47).
 
 ### 5.5 Limits
 Limits serve three purposes:
@@ -178,13 +179,13 @@ The daily caps are set high enough that an honest user, even one catching up on 
 
 | Limit | Value | Notes |
 |---|---|---|
-| New entries | **One Diary entry and one entry per class, per user per day** (D43) | The Diary entry counts whether private or shared. A class's entry is one written in that class (always for the class) or a Diary entry shared with it; a class that already has the day's entry is greyed out in the who-can-read choice. Homework responses don't count. Once the day's entry exists, + New (Diary) or + Write (Class) reads **Today's entry** and opens it, so the rule explains itself |
-| First submissions (提交) | 20 per user per day | A SYS_ADMIN deleting an entry does not give its submission back |
+| New entries | **One Diary entry and one entry per class, per user per day** (D43) | The Diary entry counts whether private or shared. A class's entry is one written in that class (always for the class) or a Diary entry shared with it; a class that already has the day's entry is greyed out in the who-can-read choice. Homework responses don't count. Once the day's entry exists, + New (Diary) or + Write (Class) reads **Today's entry** and opens it, so the rule explains itself. A Class draft not posted on its day is carried into the next Today's entry in that class, text and all, to continue or erase |
+| First submissions (提交) | 10 per user per day | A SYS_ADMIN deleting an entry does not give its submission back |
 | Updates (更新) of submitted entries | 50 per user per day | A hidden backstop: stops a hijacked account pushing every real version out of the 3-version history |
 | Photos | 2 per entry | Applies to drafts and submissions. Once the first is in, "1/2" shows beside the photo button; at 2/2 the button is disabled, and the count says why. Encourages choosing the best photos |
 | Announcements published | 10 per leader per day | Counts the first 發布 only; edits don't count |
 | Replies | 30 per user per day | Leaders read every reply |
-| Members' comments | 30 per user per day, 1,000 characters, no photos (proposed) | Leaders read every comment (D44) |
+| Comments | 30 per user per day, 1,000 characters, no photos | The same for everyone, leaders included. Leaders read every comment (D44) |
 | Reply length | 1,000 characters | Plain text. Keeps the leaders' reading load bounded |
 | Body length | 5,000 characters per entry | Visible text after sanitising, not HTML. Framed as care for the leader who reads it, e.g. "日記以精簡為佳，方便導師細讀" / "A focused entry is easier for your leader to read closely" (final wording reviewed by a native speaker). A counter appears from 80% |
 | Voice notes | 6 per entry, 2 minutes each | Course leaders' own entries only. A boundary against misuse, not a limit on leaders' teaching. Recording stops itself at 2:00. Re-recording counts toward a hidden cap of 40 uploads per day (warning at 20) |
@@ -193,16 +194,16 @@ The daily caps are set high enough that an honest user, even one catching up on 
 - **Nothing is ever lost at a limit.** A draft over 5,000 characters still saves; only 提交/更新 is blocked until it is shortened. When a daily limit is reached, the message says which limit and when it resets, and the text in the editor stays.
 - **No storage limit.** Storage is bounded by the daily limits and photo sizes. Each user sees their own usage (§4.4), and SYS_ADMINs see everyone's (§6.5).
 - The server enforces every limit; the client mirrors them so the user is warned before writing.
-- Leaders' and TAs' comments (§5.4) have the same per-entry limits as entries: 2 photos, and 5,000 characters when submitted (a comment draft may be longer). So do announcements (§6.7): 2 photos, and 5,000 characters when published (a draft may be longer).
+- Announcements (§6.7) have the entry limits: 2 photos, and 5,000 characters when published (a draft may be longer). Comments are smaller (§5.4); a comment draft may also be longer than its limit.
 - Every refusal is recorded as an activity event. Only reaching a **daily** cap flags the account for SYS_ADMINs (§6.5): honest writers meet the per-entry limits all the time.
 
 **Warning levels.** Separately from the caps, and well below them, warning levels flag an unusually busy day for a SYS_ADMIN without refusing anything. Each flags the account once a day, when it is first reached.
 
 | Activity | Warn at | Cap |
 |---|---|---|
-| First submissions (提交) | 10 per user per day | 20 |
+| First submissions (提交) | 5 per user per day | 10 |
 | Updates (更新) | 25 per user per day | 50 |
-| Comments submitted or resubmitted (drafts don't count) | 40 per leader or TA per day; 15 per member (proposed) | none for leaders and TAs; 30 for members |
+| Comments submitted or resubmitted (drafts don't count) | 15 per user per day | 30 |
 | Announcements published | 5 per leader per day | 10 |
 | Replies | 15 per user per day | 30 |
 | 報數 reports for one count date (§7.2) | 5 per user | 20 |
@@ -235,7 +236,7 @@ Both sets of values are constants, each in its own file so they're easy to find 
 - A shared document has a 取消開放 (stop sharing) button with a confirm dialog.
 
 ### 6.5 SYS_ADMIN home (sequential sections)
-1. **User management** — list users, filtered by role; fuzzy search by username with `?` / `*`; add a user (username + password + role required, others optional; a generated password is shown once); edit everything except username, including role; delete a user (confirm) — deleting a user **deletes all their documents**; batch delete of normal users. The last SYS_ADMIN cannot be deleted or demoted.
+1. **User management** — list users, filtered by role; fuzzy search by username with `?` / `*`; add a user (username + password + role required, others optional; a generated password is shown once); edit everything except username, including role; delete a user (confirm) — the account is closed and marked deleted, and **everything it wrote stays**, marked Former (D47); batch delete of normal users does the same. The last SYS_ADMIN cannot be deleted or demoted.
 2. **Document management** — search by username and/or date, delete documents; only metadata is shown (title, date, owner, state) — never content or comments. The same for announcements: a list of title, author, state, publish time and reply count, with delete (for a departed leader's or a mistaken post); never bodies, recordings or replies.
 3. **报数 admin list** — shows **all** users; per-row toggle of the user's auto-submit flag; per-row button to delete a user's count entries, all of them or those in a count-date range (confirm); status of the last auto-submit run, and a button to run it now.
 4. **Pending password resets** — the `RESET_PENDING` list with the generate/manual password flow (§4.3).
@@ -253,7 +254,7 @@ Both sets of values are constants, each in its own file so they're easy to find 
 One page, 班級 / Class, holds the class's shared life: the class admins' announcements (公告; leaders and TAs, D41) and the diaries members have shared (開放日記, §5.3).
 
 - **The feed:** one month at a time, newest first, announcements (by publish time) and shared diaries (by diary date) mixed, each read in full as it comes into view. A filter chooses 全部 (all) / 公告 (announcements) / 開放日記 (shared diaries), beside the existing day and author filters. The calendar marks announcement days and shared-diary days with dots of different colours, under every type; picking a day narrows both. **Pinned** announcements sit above the feed whatever the month or day.
-- **Announcement card:** a 公告 label (so it never reads as a diary), title, leader's name (or "former leader"), publish time (and 已編輯 with the time once edited), the body, a play button if it was recorded, translate, the reply count, then the replies.
+- **Announcement card:** a 公告 label (so it never reads as a diary), title, leader's name (greyed, with Former, for a deleted account), publish time (and 已編輯 with the time once edited), the body, a play button if it was recorded, translate, the reply count, then the replies.
 - **Writing (COURSE_LEADER):** the diary editor (same formatting and limits), with 暫存 (a draft only its author sees) and 發布 (publish to the class). Publishing needs a title. The author may edit a published announcement (it shows 已編輯) and pin or unpin it; it can't go back to a draft. Any leader may delete any announcement (confirm).
 - **Recording (COURSE_LEADER, D33):** the leader may record the announcement (in English or Chinese, up to 10 minutes) instead of typing it. The recording is kept and the class can play it. When a speech-to-text service is configured, the transcript is inserted into the draft for the leader to correct; nothing is published automatically.
 - **Replies:** plain text, up to 1,000 characters, in time order under the announcement, each with its author's name. Everyone who can read the announcement sees every reply. Authors edit or delete their own; any leader may delete any reply.
@@ -263,7 +264,7 @@ One page, 班級 / Class, holds the class's shared life: the class admins' annou
 
 ## 7. 报数 (Counting) Flow
 
-> **Global audience (D45, 2026-12-10):** where this section says Beijing time, read the user's own day (their device's local date, from 04:00). The page is switched off for now; the 02:00 auto-submit is to follow each user's own 02:00 when it returns.
+> **Global audience (D45, 2026-12-10):** count dates and "today" are the user's own day (their device's local date, from 04:00), and the auto-submit runs at each user's own 02:00. The page is switched off for now; this is built when it returns.
 
 ### 7.1 Count page layout
 ```
@@ -279,18 +280,18 @@ REPORTED_TODAY今日報告: <today> (entries紀錄: <n>)
 - 报数 is app-wide: one shared total for all users, for the current round (§7.5).
 - **A report is the user's number for its count date, not an addition.** Reporting again for the same date replaces the earlier number (e.g. to correct a typo); every figure uses each user's latest report per count date. All reports are kept, for SYS_ADMINs to see the traffic.
 - Total = the sum of every user's number for every count date in the current round. "Reported today" = the sum of today's numbers, and how many people have reported for today.
-- Progress = the current round's total ÷ the goal × 100% (§7.5). "Today" is the current date in Beijing time. Table columns: Username (family+given name if known), Today's Count, Total, First Count Date, Latest Submit Time. Adjacent rows alternate light / sky-blue; auto-submit users shown in blue; table auto-refreshes (≈ every minute / on submit).
+- Progress = the current round's total ÷ the goal × 100% (§7.5). "Today" is the viewer's own day. Table columns: Username (family+given name if known), Today's Count, Total, First Count Date, Latest Submit Time. Adjacent rows alternate light / sky-blue; auto-submit users shown in blue; table auto-refreshes (≈ every minute / on submit).
 
 ### 7.2 Input rules
 - Daily count: digits only, invalid characters trimmed with a notice, value clamped to **1–5000** with a notice (a safeguard against misuse, not a practice rule; raised from 1080 on 2026-11-16 so a name recited thousands of times a day fits). The server enforces the same rules.
 - Manual submit → the user's number for that date (replacing any earlier one) + refresh all figures and the table; the value also becomes the user's saved default for auto-submit.
-- **Count date:** defaults to today; the user may pick any of the previous 4 days (Beijing time) to report a missed day. Never a future date.
+- **Count date:** defaults to today; the user may pick any of the previous 4 days (of the user's own day) to report a missed day. Never a future date.
 - **Limit:** at most **20 manual reports per user per count date** (the auto-submitted entry does not count toward it). Since a report replaces the day's number, repeats can't inflate the total; the cap only limits traffic. It is per count date, not per submit day, so backdating cannot multiply it. Reaching it flags the account (§6.5); so does the 5th report for one date (a warning level, §5.5), without refusing anything.
 - "Today's Count" and "First Count Date" use the count date; "Latest Submit Time" uses the submit time.
 - Auto-submit checkbox persists immediately (reverts on failure). The typed value is saved continuously (debounced) so the nightly job always uses the latest number.
 
 ### 7.3 Auto-submit job
-- **Every day at 02:00 Beijing time** the server automatically submits one entry for every user whose auto-submit is on, whose saved count is positive, and who hasn't reported for today yet, using the current time as submit time and today as count date. It never replaces a number the user entered; a manual report later that day replaces the automatic one.
+- **Every day at 02:00, each user's own time,** the server automatically submits one entry for every user whose auto-submit is on, whose saved count is positive, and who hasn't reported for today yet, using the current time as submit time and today as count date. It never replaces a number the user entered; a manual report later that day replaces the automatic one.
 - An in-process scheduler fires at that time; a protected internal endpoint (Bearer secret, mounted outside normal authentication, not reachable from the public internet) can trigger the same job for an external cron. A SYS_ADMIN can also trigger it manually. Each run is recorded, and a missed or failed run is visible to SYS_ADMINs.
 
 ### 7.4 Diary ↔ count navigation
@@ -300,7 +301,7 @@ REPORTED_TODAY今日報告: <today> (entries紀錄: <n>)
 ### 7.5 What is recited, the goal, and starting again (D40, 2026-11-16)
 - A COURSE_LEADER or SYS_ADMIN picks **what is recited** from a dropdown (the leader tells the class the rest), sets the **goal** (a number, or none), and chooses whether counting **starts again from 0**. The page heading shows the name in the reader's language; with no goal the page shows the total without a goal or progress bar.
 - The list is kept in the code and changed by a developer, so every name is translated and reviewed like the rest of the interface; leaders can't type their own. It starts with: Great Compassion Mantra (大悲咒), Amitabha Buddha's name (南無阿彌陀佛), Guanyin Bodhisattva's name (南無觀世音菩薩), Medicine Buddha Mantra (藥師咒), Heart Sutra (心經). An option once used stays known, so old rounds keep their name; it can be withdrawn from the dropdown.
-- A change applies from today's count date (Beijing). A count date has one recitation: reports for today, including any made earlier today, belong to the new setting. Reports for an earlier date keep that date's recitation and round.
+- A change applies from today's count date (the day of whoever makes it). A count date has one recitation: reports for today, including any made earlier today, belong to the new setting. Reports for an earlier date keep that date's recitation and round.
 - **Starting again** begins a new round: the page's total, today's figure and the latest-20 table count only count dates from the round's first day. Nothing is deleted; earlier rounds stay in the database, and a report for a date before the restart counts in the earlier round.
 - Changing only the goal, or changing the name without starting again, keeps the round's total.
 - Changes made on the day they were set can be corrected in place (a typo, the wrong goal, starting again by mistake). On a later day, a change is a new setting from that day, so earlier dates keep what was set for them.
@@ -350,12 +351,12 @@ Build this only if testing on the users' actual phones shows the installable web
 
 - [ ] Login: captcha (+/− only) verified; failure refreshes image; RESET_PENDING user blocked; SYS_ADMIN needs an authenticator code; mode radio (default 报数) routes correctly per role; "remember this device" keeps the user logged in and can be revoked.
 - [ ] Diary: create → draft (manual + 5-min auto) → submit → button reads 更新 → update (max 3 history versions) → cannot update until changed; content never lost; large phone photos are downscaled automatically with a notice.
-- [ ] Limits: entry date is set by the server and cannot be changed; 20 creates, 20 first submissions and 50 updates per day; 2 photos and 5,000 characters per entry (drafts over the limit still save); every limit enforced by the server, with a clear message and no lost text.
+- [ ] Limits: entry date is set by the server and cannot be changed; one Diary entry and one entry per class per day (+ New / + Write read Today's entry once used; an unposted Class draft carries into the next day's), 10 first submissions and 50 updates per day; 2 photos and 5,000 characters per entry (drafts over the limit still save); every limit enforced by the server, with a clear message and no lost text.
 - [ ] Deleting: users have no delete action; only a SYS_ADMIN deletes entries. Storage used is shown on the account page.
 - [ ] Leaders: a never-submitted diary is invisible to course leaders; after submitting, leaders see the submitted version, not later drafts.
 - [ ] Sharing: the author shares after a confirm dialog; shared diary + submitted comments readable by another user; uncheck returns to Private; a leader can stop sharing, after which the author can share again only after an update; nobody but the author can share.
-- [ ] Comments: several leaders can comment on one diary; a draft is invisible to the user and other leaders; submitted comments are visible with the leader's name; no caret jump; translations render as plain text.
-- [ ] SYS_ADMIN: can search/add/edit/delete users and change roles, reset passwords, query/delete documents — but receives no plaintext content or comments from any endpoint; the last SYS_ADMIN cannot be removed.
+- [ ] Comments: everyone who can read a sent diary comments once (the author any number), with no replies; one set of limits for all (no photos, 1,000 characters, 30 a day); a draft is invisible to everyone but its writer; submitted comments are visible with the writer's name; a class admin unpublishes one back to its writer; no caret jump; translations render as plain text.
+- [ ] SYS_ADMIN: can search/add/edit/delete users and change roles, reset passwords, query/delete documents — but receives no plaintext content or comments from any endpoint; the last SYS_ADMIN cannot be removed. Deleting a user closes the account and keeps everything it wrote, marked Former.
 - [ ] 班級: a class admin (leader or TA) drafts (invisible to others), publishes, edits (shows 已編輯), pins and deletes announcements; members read them, reply, edit and delete their own replies; leaders delete any reply; the unread badge counts unopened announcements and new replies; leaders see a seen count, not names; a SYS_ADMIN sees announcement metadata only and can delete one.
 - [ ] COURSE_LEADER: sees today's submitted documents immediately after login; calendar/user navigation reaches the comment editor; can stop sharing an entry.
 - [ ] Password change and admin reset both keep the user's old documents readable by the user.

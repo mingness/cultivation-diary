@@ -4,7 +4,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, sendToLeaders, test } from './fixtures.js';
+import { expect, sendToLeaders, test, thisMonth } from './fixtures.js';
 
 /** The editor's address once its entry exists on the server (a new one starts at /diary/new/edit). */
 const SAVED = /\/diary\/[0-9a-f-]{36}\/edit$/;
@@ -264,11 +264,7 @@ test('開放日記 is just for reading, and narrows by author and by day', async
   t,
   user,
 }) => {
-  const month = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Shanghai',
-    year: 'numeric',
-    month: '2-digit',
-  }).format(new Date());
+  const month = thisMonth();
   const list = await (await page.request.get(`/api/documents/open?month=${month}`)).json();
   type Row = {
     id: string;

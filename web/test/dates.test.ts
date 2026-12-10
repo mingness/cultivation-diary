@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  beijingDate,
-  beijingMonth,
   formatDateTime,
   formatDayChip,
   formatBeijingDateTime,
@@ -10,13 +8,16 @@ import {
   formatTime,
   parseMonth,
   shiftMonth,
+  userDay,
+  userMonth,
 } from '../src/lib/dates.js';
 
-describe('Beijing dates', () => {
-  it('use Beijing’s calendar day, not UTC’s or the device’s', () => {
-    // 17:00 UTC on the 14th is already 01:00 on the 15th in Beijing.
-    expect(beijingDate(new Date('2026-10-14T17:00:00Z'))).toBe('2026-10-15');
-    expect(beijingMonth(new Date('2026-09-30T16:30:00Z'))).toBe('2026-10');
+describe('the user’s day (D45)', () => {
+  it('is the device zone’s date, starting at 04:00', () => {
+    // 21:00 UTC on 30 September is 05:00 on 1 October in Shanghai, but 03:00 on the 1st is still September.
+    expect(userDay(new Date('2026-09-30T21:00:00Z'), 'Asia/Shanghai')).toBe('2026-10-01');
+    expect(userMonth(new Date('2026-09-30T21:00:00Z'), 'Asia/Shanghai')).toBe('2026-10');
+    expect(userMonth(new Date('2026-09-30T19:00:00Z'), 'Asia/Shanghai')).toBe('2026-09');
   });
 });
 

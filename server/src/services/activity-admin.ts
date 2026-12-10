@@ -1,12 +1,10 @@
 /** What SYS_ADMINs see of the activity log (spec §6.5.5). Metadata only. */
 import { and, count, desc, eq, gte, lt, sql, type SQL } from 'drizzle-orm';
-import type { ActivityKind } from '@diary/shared';
+import { addDays, dayStart, type ActivityKind } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { activityEvents, users } from '../db/schema.js';
-import { beijingDate, beijingDayRange } from '../domain/count/schedule.js';
+import { todayOf } from './day.js';
 import { storageBytesByUser } from './storage.js';
-
-const DAY = 24 * 60 * 60 * 1000;
 
 export async function listActivity(
   ctx: AppContext,
@@ -52,12 +50,18 @@ export async function listActivity(
 }
 
 /**
- * Per-user totals for today and the last 7 Beijing days (today plus the six before), with storage used.
+ * Per-user totals for today and the last 7 days (today plus the six before), with storage used. The days are
+ * the viewing SYS_ADMIN's own (D45): users live in many zones, and the admin reads it as their own today.
  * Every user is listed, so a quiet account suddenly busy stands out when sorted.
  */
-export async function activitySummary(ctx: AppContext, sort: 'today' | 'week' | 'storage') {
-  const todayStart = beijingDayRange(beijingDate(ctx.clock())).start;
-  const weekStart = new Date(todayStart.getTime() - 6 * DAY);
+export async function activitySummary(
+  ctx: AppContext,
+  viewerId: string,
+  sort: 'today' | 'week' | 'storage',
+) {
+  const { day: today, timeZone } = await todayOf(ctx, ctx.db, viewerId);
+  const todayStart = dayStart(today, timeZone);
+  const weekStart = dayStart(addDays(today, -6), timeZone);
   const tally = (kind: ActivityKind, since: Date) =>
     sql<number>`(count(*) FILTER (WHERE ${activityEvents.kind} = ${kind} AND ${activityEvents.createdAt} >= ${since}))::int`;
 

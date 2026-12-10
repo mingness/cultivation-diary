@@ -41,7 +41,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/States.js
 import { useToast } from '../../components/Toast.js';
 import { useI18n, type MessageKey } from '../../i18n/index.js';
 import { useAnyUnsaved, useReportUnsaved } from '../../lib/unsaved.js';
-import { beijingDate, formatDiaryDate, formatTime } from '../../lib/dates.js';
+import { formatDiaryDate, formatTime, userDay } from '../../lib/dates.js';
 import { readToolbarState, Toolbar, usePhotoInsert, type EditorMessage } from './editorParts.js';
 import { HistorySheet } from './HistorySheet.js';
 import { counterTone, editorButtons } from './rules.js';
@@ -119,7 +119,7 @@ type Message = EditorMessage;
 function serverStateOf(entry: OwnerEntry | null): ServerState {
   return {
     id: entry?.id ?? null,
-    diaryDate: entry?.diaryDate ?? beijingDate(new Date()),
+    diaryDate: entry?.diaryDate ?? userDay(new Date()),
     access: entry?.access ?? 'private',
     submittedOnce: entry ? entry.submitted !== null : false,
     pendingDraft: entry ? entry.draft !== null : false,

@@ -111,6 +111,36 @@ const published = (title = '公告', body = '<p>週六共修</p>', pinned = fals
 });
 const ids = (items: { id: string }[]) => items.map((a) => a.id);
 
+describe('the month list (D45)', () => {
+  it('puts an announcement in the month of each reader’s own day, in their zone', async () => {
+    const c = await aClass();
+    const a = view(await post(c.leader, published('月底')));
+    // Published at 21:00 UTC on 31 October: 05:00 on 1 November in Shanghai, 17:00 on 31 October in New York.
+    await t.ctx.db
+      .update(announcements)
+      .set({ publishedAt: new Date('2026-10-31T21:00:00Z') })
+      .where(eq(announcements.id, a.id));
+    const listFrom = async (who: Who, month: string, timeZone: string) =>
+      ids(
+        AnnouncementList.parse(
+          (
+            await t.app.inject({
+              method: 'GET',
+              url: `/api/announcements?month=${month}`,
+              headers: as(who, timeZone),
+            })
+          ).json(),
+        ).announcements,
+      );
+    expect(await listFrom(c.student, '2026-11', 'Asia/Shanghai')).toContain(a.id);
+    expect(await listFrom(c.student, '2026-10', 'Asia/Shanghai')).not.toContain(a.id);
+    expect(await listFrom(c.classmate, '2026-10', 'America/New_York')).toContain(a.id);
+    expect(await listFrom(c.classmate, '2026-11', 'America/New_York')).not.toContain(a.id);
+    // Its late publish time would make it unread for anyone who joins later in this file.
+    expect((await remove(c.leader, a.id)).statusCode).toBe(200);
+  });
+});
+
 describe('drafts and publishing', () => {
   it('a draft is only its author’s: other leaders and students neither list nor open it', async () => {
     const c = await aClass();

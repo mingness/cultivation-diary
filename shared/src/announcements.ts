@@ -38,7 +38,7 @@ export const SaveAnnouncementRequest = z.object({
   state: AnnouncementState,
   pinned: z.boolean().default(false),
   kind: AnnouncementKind.default('notice'),
-  /** Homework only: a Beijing date; after it the prompt leaves Class's pinned section. */
+  /** Homework only: a date; once the reader's day is past it, the prompt leaves Class's pinned section. */
   dueOn: z.iso.date().nullable().default(null),
 });
 
@@ -115,7 +115,7 @@ export type AnnouncementView = z.infer<typeof AnnouncementView>;
 export const AnnouncementsQuery = z.object({ month: Month });
 
 /**
- * `GET /api/announcements?month=`: the class page's announcements for one Beijing month (by publish time),
+ * `GET /api/announcements?month=`: the class page's announcements for one month of the reader's days (by publish time, D45),
  * newest first. Pinned ones come back in `pinned` whatever the month, and are left out of `announcements`;
  * a leader's own drafts come back in `drafts` (empty for everyone else).
  */

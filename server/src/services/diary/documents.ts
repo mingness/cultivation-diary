@@ -25,7 +25,8 @@ import {
 } from '../../db/schema.js';
 import { openText, sealText } from '../../domain/crypto/aead.js';
 import { fieldAad } from '../../domain/crypto/contexts.js';
-import { beijingDate, monthDates } from '../../domain/count/schedule.js';
+import { monthDates } from '../../domain/count/schedule.js';
+import { todayOf } from '../day.js';
 import { inspectBody, type InspectedBody } from '../../domain/diary/sanitize.js';
 import { HttpError } from '../../http-errors.js';
 import { applyPendingAudio, hasPendingAudio, pendingAudioExists } from './audio-pending.js';
@@ -157,7 +158,7 @@ async function checkCanAnswer(tx: Tx, ownerId: string, homeworkId: string): Prom
   }
 }
 
-/** Creates an entry dated today (Beijing), holding the first draft. Counts toward the daily create limit. */
+/** Creates an entry dated the owner's day (D45), holding the first draft. Counts toward the daily create limit. */
 export async function createDocument(
   ctx: AppContext,
   ownerId: string,
@@ -171,6 +172,7 @@ export async function createDocument(
     if (homeworkId) await checkCanAnswer(tx, ownerId, homeworkId);
     elevated = await consumeDaily(tx, ctx, ownerId, 'create');
     const now = ctx.clock();
+    const { day } = await todayOf(ctx, tx, ownerId);
     const id = randomUUID();
     const { dek, dekWrapped, keyVersion } = newDocumentKey(ctx, id);
     const draft = seal(dek, body.html, fieldAad.documentDraft(id));
@@ -181,7 +183,7 @@ export async function createDocument(
         ownerId,
         title: input.title,
         draftTitle: input.title,
-        diaryDate: beijingDate(now),
+        diaryDate: day,
         draftCt: draft.ct,
         draftNonce: draft.nonce,
         draftSavedAt: now,

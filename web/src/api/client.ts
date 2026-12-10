@@ -2,7 +2,13 @@
  * The one place the app talks to the API. Every call is same-origin JSON; the session travels in an HttpOnly
  * cookie the browser manages, and requests that change something carry the session's CSRF token.
  */
-import { CSRF_HEADER, ErrorCode, REQUEST_ID_HEADER } from '@diary/shared';
+import {
+  CSRF_HEADER,
+  deviceTimeZone,
+  ErrorCode,
+  REQUEST_ID_HEADER,
+  TIME_ZONE_HEADER,
+} from '@diary/shared';
 
 /** A failed API call, with the server's error code and the request ID shown in error toasts. */
 export class ApiError extends Error {
@@ -82,7 +88,8 @@ export async function apiBlob(path: string): Promise<Blob> {
 }
 
 async function send(method: Method, path: string, body: unknown, accept: string) {
-  const headers: Record<string, string> = { accept };
+  // The device's zone on every call: the server dates entries and resets limits in the user's own day (D45).
+  const headers: Record<string, string> = { accept, [TIME_ZONE_HEADER]: deviceTimeZone() };
   const raw = body instanceof Blob;
   if (body !== undefined) headers['content-type'] = raw ? body.type : 'application/json';
   if (method !== 'GET' && csrfToken) headers[CSRF_HEADER] = csrfToken;

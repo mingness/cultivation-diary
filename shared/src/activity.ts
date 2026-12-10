@@ -72,7 +72,7 @@ export const ActivitySummaryQuery = z.object({
   sort: z.enum(['today', 'week', 'storage']).default('today'),
 });
 
-/** Per-user totals for today and the last 7 days (Beijing dates), so spikes stand out. */
+/** Per-user totals for today and the last 7 days (the viewing SYS_ADMIN's days, D45), so spikes stand out. */
 export const ActivitySummary = z.object({
   rows: z.array(
     z.object({

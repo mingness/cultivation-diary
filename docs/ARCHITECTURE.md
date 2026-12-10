@@ -125,6 +125,7 @@ users
   totp_last_step NULL                     -- last accepted code's time step, so a code can't be replayed
   font_size SMALLINT DEFAULT 18, theme ENUM(light, dark, system) DEFAULT system
   time_zone NULL                          -- D45; the device's IANA zone, latest seen, for jobs and email
+  deleted_at NULL                         -- D47; a deleted account is never removed: it can't sign in, its writing stays
   profile_ct, profile_nonce, profile_dek_wrapped     -- {familyName, givenName, address, photo}
   created_at, updated_at
 
@@ -145,6 +146,7 @@ documents
   access_decided_by FK users NULL, access_decided_at NULL   -- last sharing change
   unshared_by_leader_at NULL              -- a leader stopped sharing; cleared by the next 更新 with a change
   homework_id FK announcements NULL       -- D41; set at creation and never changed: an entry is a response or it isn't
+                                          -- diary_date is set at creation; only an unposted Class draft moves to a later day (D43)
   UNIQUE (owner_id, homework_id) WHERE homework_id IS NOT NULL   -- one response per person per prompt
   dek_wrapped, key_version
   created_at, updated_at
@@ -171,7 +173,7 @@ document_audio                            -- D35; voice notes on a COURSE_LEADER
   INDEX (document_id, created_at)
 
 announcements                             -- D32; the whole class (one class for now)
-  id, author_id FK users SET NULL         -- a deleted leader's announcements stay, as "former leader" (like D18)
+  id, author_id FK users                  -- a deleted leader's announcements stay, marked Former (D47)
   title (plaintext, like documents.title)
   body_ct, body_nonce                     -- sanitised like an entry; sealed with the announcement's DEK, AAD announcement:{id}:body
   state ENUM(draft, published), published_at NULL, edited_at NULL, pinned BOOL DEFAULT false
@@ -189,7 +191,7 @@ announcement_audio                        -- D33; at most one recording per anno
   duration_ms, bytes, created_at
 
 announcement_replies                      -- one visible thread per announcement (D32)
-  id, announcement_id FK CASCADE, author_id FK users CASCADE   -- deleting a user deletes their replies, like their entries
+  id, announcement_id FK CASCADE, author_id FK users   -- kept when the account is deleted (D47)
   body_ct, body_nonce                     -- plain text, sealed with the announcement's DEK, AAD announcement:{id}:reply:{replyId}
   created_at, edited_at NULL
   INDEX (announcement_id, created_at)
@@ -257,8 +259,10 @@ captchas
   id, answer_hash (HMAC under SESSION_SECRET), expires_at   -- single use, 5 minutes
 ```
 
-Deleting a user deletes their documents and their comments (spec, D44). Deleting a leader keeps their
-*submitted* comments, shown as "former leader" (D18).
+Deleting a user sets `users.deleted_at` and removes nothing (D47): their entries, comments, replies,
+announcements and count reports stay under the same ID, shown with their name greyed and marked Former. No
+row in `users` is ever deleted, so the `ON DELETE` actions above never fire. A SYS_ADMIN can still delete
+entries one by one (D24).
 
 ## 6. Encryption (Option A, agreed)
 
@@ -328,6 +332,12 @@ owner:   scope ──share(other scope)──► other scope
 owner:   scope ──unshare──► private
 leader:  scope ──unshare (confirm dialog)──► private, and unshared_by_leader_at = now
 owner:   更新 with a change ──► unshared_by_leader_at = NULL (sharing is the owner's call again)
+
+Class entries (origin = class, D43) never become private or leaders-only:
+owner:   draft ──Post to class (confirm the first time)──► sent and shared with the class
+owner:   sent ──withdraw──► unposted draft         refused once someone else sent a comment
+leader:  shared ──unshare (confirm)──► back to its author as a draft, out of the class; keeps its day's place
+owner:   unshared ──發佈修改 with a change──► shared with the class again (one update clears the flag and shares)
 ```
 
 Nobody approves sharing; leaders only unshare, which keeps their work light. With several classes, sharing
@@ -462,7 +472,7 @@ any submitted entry, their own included, and the review lists include their own 
   writing (the pending draft, else the submitted text) becomes the draft, `first_submitted_at` and the
   content are cleared, sharing goes, submitted voice notes become `pending = add` and those pending
   removal are deleted. History versions stay. Refused with 409 `has_comments` when someone other than the
-  author has a submitted comment; a leader's draft comment stays hidden with them and returns if the entry
+  author has a submitted comment; a reader's draft comment stays hidden with them and returns if the entry
   is sent again. The entry row is locked, as comment saves lock it, so a comment and a withdrawal can't
   both succeed. Sending again counts as a first submission (daily limit). The read audit keeps earlier
   reads.
@@ -477,7 +487,7 @@ any submitted entry, their own included, and the review lists include their own 
   - The server caps each image at 1 MB, each document at 8 MB and each request at 10 MB.
   - At most **2 images per entry** (D21), counted in the sanitised body of drafts and submissions alike. Once
     the first is in, the toolbar shows "Photos 1/2" beside the photo button (in every editor that takes
-    photos, comments included), so the limit is seen before it's reached. At 2/2 the button is disabled and
+    photos; comments take none, D44), so the limit is seen before it's reached. At 2/2 the button is disabled and
     the count is the explanation; there is no separate note. *(Built 2026-12-10: `Toolbar` in
     `screens/diary/editorParts.tsx`.)*
 - **Limits (D21):** the values live in `shared/src/limits.ts`, so the editor's counter and the server agree.
@@ -505,12 +515,12 @@ any submitted entry, their own included, and the review lists include their own 
   - A comment has one body and one state, so saving a submitted comment as a draft takes it back out of the
     owner's view until it is submitted again. Resubmitting changed text marks it new for the owner again;
     resubmitting identical text changes nothing.
-  - Class admins' comments have the entry's per-entry limits (D21; members' comments are smaller, §8.18): 2 photos, image and body byte caps, and 5,000 visible
-    characters on submit (a draft may be longer). Refusals are recorded as for entries, and
-    submitted comments count toward the daily comment warning level (D28). A submitted comment also needs some visible text or a photo.
+  - Every comment has the same limits, whoever writes it (D44, §8.18): no photos, and 1,000 visible
+    characters on submit (a draft may be longer); 30 submitted a day, warning at 15. Refusals are recorded as
+    for entries (D28). A submitted comment also needs some visible text.
   - The owner's `GET /api/documents/:id` returns submitted comments with `isNew` and then marks exactly those
-    seen. A leader's own comment is always `myComment`, never one of `comments`, in either view; on their own
-    entry it is never marked new.
+    seen. A reader's own comment is always `myComment`, never one of `comments`, in every view. The author's
+    own comments are listed with the others, editable by them, and never marked new.
 
 ### 8.4 Pages
 
@@ -625,8 +635,8 @@ one thread everyone in the class can see. Wherever this section says "leader", T
   list (for a departed leader's or a mistaken post). The author may pin announcements; pinned ones come first.
   Publishing needs a title (the body may be empty: "class cancelled tonight" is a whole announcement). A
   published announcement can't go back to a draft (409 `invalid_transition`); it is edited or deleted. Saving
-  exactly what is stored changes nothing, so it isn't marked 已編輯. A deleted leader's drafts are deleted
-  with the account, like their draft comments (D18).
+  exactly what is stored changes nothing, so it isn't marked 已編輯. A deleted leader's drafts stay, unseen,
+  like everything else of theirs (D47).
 - **Replies:** plain text (no formatting, no photos), up to 1,000 visible characters, in time order under the
   announcement, each labelled with its author's name. Everyone who can read the announcement sees every reply
   (D32). Authors edit or delete their own replies; any leader may delete a reply.
@@ -657,7 +667,7 @@ one thread everyone in the class can see. Wherever this section says "leader", T
   announcements only (shared entries have no unread state for readers).
   - The API stays two lists: `GET /api/announcements?month=` matches `GET /api/documents/open?month=`, and the
     screen merges the two by date (announcement `published_at`, entry `diary_date`). A combined endpoint would
-    mix two read rules in one query for no gain. The month is the Beijing month of `published_at`; pinned
+    mix two read rules in one query for no gain. The month is the reader's month of `published_at`, in their own time zone (D45); pinned
     announcements come back separately (`pinned`, every month) and are left out of the month's list, and a
     leader's own drafts come back as `drafts`.
 - **SYS_ADMIN** lists and deletes announcements through `/api/admin/announcements` (metadata only: title,
@@ -848,11 +858,12 @@ starts in Class; the Diary holds what you wrote.
   for a class admin, a choice of Announcement, Homework or Entry. The Diary editor keeps its who-can-read
   choice; with several classes it names the class (one class per entry, chosen from those the writer is in).
 
-### 8.18 One entry a day, everyone comments, a global day, several classes (D43–D46, agreed 2026-12-10)
+### 8.18 One entry a day, everyone comments, a global day, several classes, kept accounts (D43–D47, agreed 2026-12-10)
 
 The class now spans the world rather than East Asia, and dialogue matters more than the lighter
 administration that kept comments to class admins. UI labels below are English first; Chinese and Vietnamese
-are drafts for review. Items marked *proposed* are suggestions not yet confirmed.
+are drafts for review. Items marked *proposed* are suggestions not yet confirmed. The numbers are a first
+guess, to change if people find them too tight.
 
 **D43: where you write decides who reads it; one Diary entry a day, and one entry a day per class.**
 
@@ -863,6 +874,17 @@ are drafts for review. Items marked *proposed* are suggestions not yet confirmed
   time) both sends and shares it, then **Save** / **Publish changes** as for any sent entry. It can be taken
   back to an unposted draft until someone else comments (as D37), but it never becomes a private or
   leaders-only Diary entry. Homework responses keep their own choice (D41) and are outside these rules.
+- **Class drafts carry over.** A Class entry can be saved as a draft before it's posted. A draft not posted
+  on the day it was started is carried into that class's next **Today's entry**: when the writer opens it
+  and the class has no entry of theirs for the day, their newest unposted Class draft moves to the day,
+  text and all, and they continue the thought or erase the text. It moves by changing its `diary_date`,
+  which only an unposted Class draft may do: it was never sent, so nobody has seen its date. Older unposted
+  drafts (an entry taken back, say) wait their turn; if the class already has the day's entry (a shared
+  Diary entry), the draft waits. Diary drafts keep their date, as before.
+- **A class admin stopping sharing of a Class entry** sends it back to its author as a draft: the class no
+  longer sees it and the author's editor opens on what was sent. Leaders still read it as a sent entry,
+  its comments stay, and it keeps its day's place. **Publish changes** with a change shares it with the
+  class again (unchanged text is refused, as D29); there is no other way back and no other audience.
 - **The rule per day** (the writer's own day, D45; leaders and TAs alike; homework responses never count):
   - one **Diary entry**, whatever its audience (private, leaders or shared);
   - one **entry per class**: either one written in that class, or a Diary entry shared with it. Sharing a
@@ -876,8 +898,11 @@ are drafts for review. Items marked *proposed* are suggestions not yet confirmed
   - `documents.origin ENUM(diary, class)`, fixed at creation. A CHECK keeps a posted Class entry shared:
     `origin <> 'class' OR first_submitted_at IS NULL OR access = 'course' OR unshared_by_leader_at IS NOT NULL`.
   - `UNIQUE (owner_id, diary_date) WHERE origin = 'diary' AND homework_id IS NULL`: one Diary entry a day.
-  - `UNIQUE (owner_id, diary_date) WHERE origin = 'class'`: one Class entry a day, posted or not (per
-    class once there are several, below).
+  - `UNIQUE (owner_id, diary_date) WHERE origin = 'class' AND homework_id IS NULL`: one Class entry a day,
+    posted or not (per class once there are several, below). A homework response opened from Class never
+    takes the day's place.
+  - The CHECK holds through a leader's unshare (`unshared_by_leader_at` is set) and through Publish changes,
+    which clears that flag and sets `access = 'course'` in the same update.
   - `UNIQUE (owner_id, diary_date) WHERE homework_id IS NULL AND (access = 'course' OR unshared_by_leader_at
     IS NOT NULL)`: one entry a day for the class, however it got there. (With one class this index is the
     per-class rule; D46 moves it to `document_shares`.) An entry a leader stopped sharing keeps its day's place, so
@@ -892,19 +917,25 @@ are drafts for review. Items marked *proposed* are suggestions not yet confirmed
 - With several classes (D46), a Class entry belongs to the class it was written in (`class_id`), and the
   limit is per class: a student in A and B may have one entry in each per day, plus their Diary entry.
 - Daily caps: the `create` cap and warning go, since these indexes allow at most two new entries a day.
-  `submit` stays as a backstop against send/take-back cycles, *proposed* at 10 (warning 5). `update` stays
+  `submit` stays as a backstop against send/take-back cycles, lowered to 10 (warning 5). `update` stays
   at 50 (it protects the 3-version history).
 - The 5,000-character cap now bounds a whole day's writing in each place. That fits its purpose (the
   leader's reading load, lean entries) and needs no change.
 - Later, if writers want more private entries, Diary entries never sent can be exempted from the first
   index. Nothing is built for it.
 
-**D44: everyone who can read an entry may comment, once, and comments have no replies.**
+**D44: everyone who can read an entry may comment, once, by the same rules, and comments have no replies.**
 
 - Previously only class admins commented, to keep administration simple at the expense of dialogue. Now
   **anyone who may read a sent entry** may write **one comment** on it: leaders, TAs (on what they can read,
   §7.1) and, for an entry shared with the class, classmates. A comment is a response to the writer. The
   author may comment on their own entry **any number of times**.
+- **One set of rules for every comment** (2026-12-10). Whoever writes it, a comment is the same: one per
+  reader per entry (the author any number), no photos, up to 1,000 visible characters, 30 submitted a day
+  (warning at 15), and any class admin may unpublish it. Class admins differ from members only outside
+  comments: they write and manage announcements, unpublish comments and stop sharing entries, and leaders
+  read the entries sent to leaders (which stay in the Diary section, §7.1), so they are the ones who comment
+  there. This replaces the earlier per-entry limits for leaders' comments (2 photos, 5,000 characters).
 - **No reply chains.** There's no reply to a comment, no threads and no @-mentions. Each reader has one
   comment per entry, which they can edit, take back to a draft or resubmit, exactly like a leader's comment
   today (`UNIQUE (document_id, author_id) WHERE NOT by_owner`). Readers can't answer one another, and each
@@ -913,8 +944,8 @@ are drafts for review. Items marked *proposed* are suggestions not yet confirmed
   own sent entry, for an afterthought, a thank-you or an answer to the readers as a whole. Each is its own
   card in time order, with no link to any reader's comment, so the page stays one conversation around the
   entry rather than threads. The author edits, takes back or deletes each one; `comments.by_owner` marks
-  them (set at insert, so the one-per-reader index can skip them). They have no per-entry limit; the daily
-  comment cap and warning still count them, as a misuse guard. They never mark the entry as having
+  them (set at insert, so the one-per-reader index can skip them). Each has the limits above, and they count
+  toward the daily comment cap and warning like any comment. They never mark the entry as having
   someone else's comment, so they don't stop the author taking it back (D37). Class admins can unpublish
   them like any comment. (D19 already let a leader comment on their own entry; this extends it to everyone,
   without the one-comment limit.)
@@ -925,39 +956,48 @@ are drafts for review. Items marked *proposed* are suggestions not yet confirmed
   `unpublished_by`, `unpublished_at`). The writer can edit it and send it again; sending unchanged text is
   refused, as with D29's unshare. The admin action is recorded as a `comment_unpublished` activity event
   (metadata only).
-- Limits (*proposed*): class admins keep the per-entry limits (2 photos, 5,000 characters). Other members
-  write in the same comment editor without photos, up to 1,000 characters, like replies (leaders read
-  every comment). Members' submitted comments count toward a daily cap of 30 (warning 15) under the
-  `comment` kind; class admins keep the warning at 40 with no cap.
+- Limits in code: `DAILY_LIMITS.comment = 30` and `DAILY_WARNINGS.comment = 15`, and `COMMENT_LIMITS.chars
+  = 1000` in `shared/src/limits.ts`. The comment editor has no photo button and the reply box's counter
+  (from 800). The server refuses a comment holding a photo.
 - Consequences: taking an entry back to Only me (D37) is refused once *anyone* else, a classmate included,
-  has sent a comment. A deleted member's comments are deleted with the account (like replies); a deleted
-  leader's stay as "former leader" (D18). Comments remain translatable (§8.6).
-- Authorisation: the `Comment` capability, and `PUT /api/documents/:id/comments/mine`, move from class
-  admins to "can read this entry and isn't its author". Unpublishing is a new
+  has sent a comment. A deleted account's comments stay, marked Former (D47). Comments remain translatable
+  (§8.6).
+- Authorisation: the `Comment` action, and `PUT /api/documents/:id/comments/mine`, move from class
+  admins to "can read this entry and isn't its author" (the route's guard becomes `ReadOpenDiaries`). The
+  author's comments are `POST /api/documents/:id/comments` and `PUT`/`DELETE
+  /api/documents/:id/comments/:commentId`. Unpublishing is a new
   `POST /api/documents/:id/comments/:commentId/unpublish`, for class admins who can read the entry.
 
 **D45: a global audience, so the day is the writer's own.**
 
 - **The writer's device decides the day.** The app sends the device's IANA time zone (`Intl` in the
-  browser) as `X-Time-Zone` on every request. The server checks that the zone is real and keeps the latest
-  one in `users.time_zone`, for jobs and email. Trusting the device is accepted (D45 replaces the "never
+  browser) as `X-Time-Zone` on every request. The auth hook checks that the zone is real and keeps the
+  latest one, canonically named, in `users.time_zone`; services read it there (`services/day.ts`), so none
+  needs the request. A missing or unknown zone is ignored: the saved one applies, or UTC if none was ever
+  sent. Trusting the device is accepted (D45 replaces the "never
   from the client" rule of D22): at worst a writer moves their day by a few hours, and the date is still
   never picked.
 - **A day starts at 04:00 local time**, so writing after midnight still belongs to the evening before.
-  A user's day is the local date of (now − 4 hours), in one shared helper used by client and server
-  (`dayOf(instant, timeZone)` in `shared/`), unit-tested across zones and daylight-saving changes.
+  A user's day is the local date, or the day before while the local clock reads before 04:00, in one
+  shared helper used by client and server (`dayOf`, `dayStart`, `nextDayStart` in `shared/src/day.ts`),
+  unit-tested across zones and daylight-saving changes.
 - What uses the writer's day: `diary_date` (still set by the server, at creation), D43's one-a-day rule,
   every daily cap and warning (`daily_usage.day`; `resetsAt` is the next local 04:00) and 報數 count dates
   (D23; the recitation page is off for now).
-- What uses the reader's own zone: times and months shown in lists and calendars, an announcement's publish
-  day, and a homework due date, which passes at the end of that date where the reader is.
+- What uses the reader's own zone, with the same 04:00 day so the server's lists and the app's calendars
+  agree: times shown, "today" and the month a list opens on, an announcement's publish day and month (the
+  server's month list too), and a homework due date, which passes when the reader's day after it starts.
+  The SYS_ADMIN activity summary counts "today" and "this week" in the viewing admin's days.
+- **報數 follows the user's day too** (2026-12-10): a report's count date, the 4-day backdating window and
+  "today" on the page are the user's own day, and the auto-submit runs at each user's own 02:00 (an
+  hourly job picking the users for whom it is 02:00, from `users.time_zone`). A change of what is recited
+  applies from the day of whoever makes it. The page is off, so this is built when it comes back, not in
+  Phase L.
 - Wording: "It resets at 4 am", with no city named.
 - **English is the default language** (was 繁體中文): a new visitor and a new account start in English, and
   switch to 繁體中文 or Tiếng Việt in the language switch.
 - Future questions (not now): the hosting region (D9, Hong Kong; likely Australia), the alert mailbox
-  (D27: QQ/163 suited mainland China), whether web push is worth offering outside China (D27), and the
-  報數 auto-submit, which runs at 02:00 Beijing and would have to follow each user's 02:00 (an hourly job)
-  when the page comes back.
+  (D27: QQ/163 suited mainland China) and whether web push is worth offering outside China (D27).
 
 **D46: several classes (designed now, built when a second class exists).**
 
@@ -978,7 +1018,7 @@ The case to get right: a leader leads classes A and B, and a student is in both.
   - `document_shares (document_id, class_id, owner_id, diary_date, shared_by, shared_at,
     unshared_by_leader_at)` says which classes. A Class entry gets its row when posted; a shared Diary entry
     when shared. D43's per-class rule becomes `UNIQUE (class_id, owner_id, diary_date)` here (owner and date
-    copied from the entry, which never change); a row a leader unshared stays, holding its place.
+    copied from the entry when it's posted or shared; a sent entry's date never changes); a row a leader unshared stays, holding its place.
     `access = course` stays as "shared with at least one class". An entry is shared with one class through the UI at first; the table allows several
     later without a migration. A leader or TA of class A stops sharing with A only. `access` keeps
     `private | leaders` (and `everyone`, still not offered).
@@ -990,6 +1030,29 @@ The case to get right: a leader leads classes A and B, and a student is in both.
     B are seen by both classes.
 - Until then there is one class and none of these tables exist. D43's `origin` and D44's comment rules
   don't depend on them.
+
+**D47: accounts are never removed; Former marks a deleted account.**
+
+- **Deleting a user marks the account and removes nothing.** `users.deleted_at` is set. Their entries,
+  comments, replies, announcements, count reports and drafts stay under the same ID, so what others read
+  keeps its context; drafts stay unseen, as before. The account can't be used again: its sessions and
+  remembered devices are revoked, and its password, authenticator and email are cleared, so neither a
+  sign-in nor a password reset can reach it. The username stays taken. Name and photo stay, to show with
+  their writing. The last SYS_ADMIN still can't be deleted; batch delete marks each student the same way.
+- **How it shows:** wherever a deleted account's name appears (entries, comments, announcements, replies,
+  lists), its icon is greyed and "Former" follows the name. Leaders' colours give way to the grey.
+- **Role changes (agreed 2026-12-10, simpler than a second meaning of Former):** people are shown as they are
+  now. A comment or announcement shows its writer's current name, colour and badge; a leader who becomes a
+  member simply shows as a member on everything they wrote. Former then means one thing, a deleted
+  account, and nothing stores the role someone had when they wrote. Since D44 gives every comment the same
+  rules, that role no longer matters for anything. (The alternative, Former also after a lowered role,
+  needs the writer's role saved with every comment, announcement and entry.)
+- Deleted accounts are left out wherever the class is counted or offered: the author filters, the leaders
+  an entry is sent to, and seen counts such as 已讀 14/20. The SYS_ADMIN user list hides them unless a
+  filter asks for them.
+- Later, if wanted: tools for a SYS_ADMIN or class admin to remove a deleted account's writing. A SYS_ADMIN
+  can already delete entries one by one (D24). Replaces D18 and the spec's "deleting a user deletes all
+  their documents".
 
 ### 8.8 Android fallback (only if D10 says so)
 
@@ -1334,18 +1397,27 @@ Built before Phase E's recordings (slices 29–30), which are set aside for now.
     `?from=class` on the entry editor, whose Back then returns to Class; tests in `web/e2e/class.spec.ts`.
     Naming the class waits for a second class.)*
 
-### Phase L: one entry a day, everyone comments, a global day (D43–D45, agreed 2026-12-10)
+### Phase L: one entry a day, everyone comments, a global day, kept accounts (D43–D45, D47, agreed 2026-12-10)
 
 43. **The writer's day:** `X-Time-Zone`, `users.time_zone`, `dayOf` in `shared/` (04:00 local), used for
     `diary_date`, `daily_usage` and `resetsAt`; reader-local times in lists and calendars; reset wording
     without a city.
+    *(Built 2026-12-10: `shared/src/day.ts`, the auth hook's `keepTimeZone`, `services/day.ts`, migration
+    0020; the web client sends the zone and `lib/dates.ts` has `userDay`/`userMonth`. Integration tests send
+    `Asia/Shanghai` from `as()`. 報數 stays on Beijing time until its page returns.)*
 44. **One entry a day:** `documents.origin`, the CHECK and the three indexes, 409 `day_has_entry` /
     `day_has_shared_entry`, Today's entry on the Diary's + New and Class's + Write; the Class editor without
-    the who-can-read choice (Post to class); the create cap removed; English as the default language.
+    the who-can-read choice (Post to class), Class drafts carried into Today's entry, a leader's unshare
+    sending a Class entry back to draft and Publish changes sharing it again; the create cap removed and
+    `submit` at 10 (warning 5); English as the default language.
     ("Photos 1/2" was built ahead, 2026-12-10.)
-45. **Everyone comments:** the comment capability for every reader, the author's own comments (any number), members' limits, unpublish
-    for class admins, the comment editor on shared entries for classmates; withdraw refused after any
-    comment.
+45. **Everyone comments:** the comment action for every reader, one set of limits for every comment (no
+    photos, 1,000 characters, 30 a day), the author's own comments (any number), unpublish for class
+    admins, the comment editor on shared entries for classmates; withdraw refused after any comment.
+46. **Kept accounts (D47):** `users.deleted_at`; deleting marks the account instead of removing it (sessions,
+    devices, password, authenticator and email cleared); Former and a greyed icon wherever a deleted
+    account's name shows; people shown with their current role; the seed's former leader becomes a deleted
+    account (docs/DEVELOPING.md).
 
 ### Phase C: production
 
@@ -1379,7 +1451,7 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D12 | Second factor | **Agreed**: TOTP required for SYS_ADMIN, optional for others |
 | D13 | 报数 scope | **Agreed**: app-wide |
 | D14 | Show owners who read their entry | **Agreed: no**. The read audit stays internal |
-| D18 | A leader account is deleted | **Agreed**: submitted comments stay, labelled "former leader"; drafts are deleted |
+| D18 | A leader account is deleted | **Replaced by D47** (2026-12-10): no account's writing is removed; a deleted account is marked Former. Was: submitted comments stay, labelled "former leader"; drafts are deleted |
 | D19 | Can a COURSE_LEADER keep a diary? | **Agreed: yes**. Other leaders read and comment on it. Changed 2026-10-15: a leader may also comment on and approve sharing for their own entry, so the leader rules have no own-entry exception (approval itself removed by D29). D44 (2026-12-10): every author may comment on their own entry, any number of times |
 | D20 | API explorer for checking the backend by hand | **Agreed**: `@fastify/swagger` + `@fastify/swagger-ui` + `fastify-type-provider-zod` (OpenAPI from the zod schemas; assets bundled, no CDN). On by default outside production, off in production; staging sets `API_DOCS=true` |
 | D21 | Usage limits against a hijacked account | **Agreed**, revised by D43 (no create cap; one Diary and one Class entry a day) and D45 (the user's own day): per user per day 20 creates, 20 first submissions, 50 updates; per entry 2 photos and 5,000 characters (framed as care for the reading leader); 20 manual count reports per count date (a report replaces that date's number, so this only limits traffic; changed 2026-10-15). §8.3, §8.5 |
@@ -1405,8 +1477,9 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D40 | What is recited | **Agreed** (2026-11-16): a COURSE_LEADER or SYS_ADMIN picks what is recited from a list a developer keeps in the code, named in every language (free text and machine translation rejected: the names must follow the reader's language and be reviewed; the leader explains the practice in class), an optional goal, and whether counting starts again from 0. Settings apply by count date and are never deleted, so the data stays and a backdated report counts in its date's round. A change of recitation switches off everyone's auto-submit, with a notice. Daily cap raised to 5000, as a misuse guard only. The tab becomes 持誦 / "Recitation". Spec §7.5, §8.5 |
 | D41 | TAs and homework | **Agreed** (2026-12-01): a TA role does everything a leader does to run the class except read entries sent to leaders and not shared; TAs keep diaries and may do homework. Homework prompts are announcements (optional due date, a question thread); responses are entries linked to their prompt for good, one per person, read by leaders and TAs once sent. Reviewed means a class admin read it, and the student sees that (an exception to D14). Class admins see who has and hasn't responded; students see only their own status. Unanswered prompts stay in a student's notes until they respond or unpin them. Read counts unchanged. §8.16 |
 | D42 | One Class tab | **Agreed** (2026-12-09): Review merges into Class (To leaders and Unread filters for class admins; leaders-only entries only under To leaders); the first tab is Diary again (日記 / Nhật ký), with Diary entries / All my writing (entries and homework responses, never announcements or prompts); unanswered homework is a To do in Class only; writing for the class starts in Class; each sent entry belongs to one class. The recitation page is off until needed (`RECITATION_ENABLED`). §8.17 |
-| D43 | Where you write decides the audience; one entry a day | **Agreed** (2026-12-10): Diary entries are private by default (may be sent to leaders or shared); an entry written in Class is for the class, with no who-can-read choice. Per day: one Diary entry (private or shared) and one entry per class (written there, or a Diary entry shared with it; unavailable classes greyed out); homework responses don't count; leaders and TAs alike. + New / + Write become Today's entry once used. The create cap goes. §8.18 |
-| D44 | Who comments | **Agreed** (2026-12-10): everyone who can read a sent entry may write one comment, editable, and its author any number; no replies to comments (no chains, so no public back-and-forth); class admins can unpublish a comment back to its writer. Replaces leaders-only comments, chosen earlier for simpler administration. Members' comment limits proposed. §8.18 |
-| D45 | A global audience | **Agreed** (2026-12-10): the device's time zone decides the writer's day, which starts at 04:00 local; it sets entry dates, one-a-day, daily caps and 報數 dates; readers see times in their own zone. English becomes the default language. Future questions: D9 hosting, D27's mailbox and push, the 02:00 auto-submit. §8.18 |
+| D43 | Where you write decides the audience; one entry a day | **Agreed** (2026-12-10): Diary entries are private by default (may be sent to leaders or shared); an entry written in Class is for the class, with no who-can-read choice. Per day: one Diary entry (private or shared) and one entry per class (written there, or a Diary entry shared with it; unavailable classes greyed out); homework responses don't count; leaders and TAs alike. + New / + Write become Today's entry once used. A Class draft not posted on its day is carried into the next Today's entry, to continue or erase; a leader's unshare sends a Class entry back to its author as a draft, and Publish changes shares it again. The create cap goes; `submit` 10. §8.18 |
+| D44 | Who comments | **Agreed** (2026-12-10): everyone who can read a sent entry may write one comment, editable, and its author any number; no replies to comments (no chains, so no public back-and-forth); class admins can unpublish a comment back to its writer. One set of rules for every comment, leaders' included: no photos, 1,000 characters, 30 a day (warning 15). Class admins differ only in announcements, unpublishing and unsharing; leaders read entries sent to leaders. Replaces leaders-only comments, chosen earlier for simpler administration. §8.18 |
+| D45 | A global audience | **Agreed** (2026-12-10): the device's time zone decides the writer's day, which starts at 04:00 local; it sets entry dates, one-a-day, daily caps and 報數 dates; readers see times in their own zone. English becomes the default language. 報數's auto-submit runs at each user's 02:00, built when the page returns. Future questions: D9 hosting, D27's mailbox and push. §8.18 |
 | D46 | Several classes | **Agreed in principle** (2026-12-10; built with the second class): sending to leaders reaches every leader of the author's classes once and asks nothing; sharing names a class only when there's a choice; `classes`, `class_members` (role per class), `document_shares` replacing `access = course`. §8.18 |
+| D47 | Deleted accounts | **Agreed** (2026-12-10): an account is never removed. Deleting marks it (`users.deleted_at`): it can't sign in, and everything it wrote stays, under the same ID, its name greyed and marked Former. Tools to remove a deleted account's writing may come later. People are shown with their current role; Former is only for deleted accounts. §8.18 |
 | F1–F6 | Frontend decisions | **Agreed**: see FRONTEND.md §11 |

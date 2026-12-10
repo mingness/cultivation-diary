@@ -141,6 +141,13 @@
       "when": 1796171233393,
       "tag": "0019_homework_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796900790088,
+      "tag": "0020_user_time_zone",
+      "breakpoints": true
     }
   ]
 }

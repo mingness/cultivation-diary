@@ -51,7 +51,7 @@ describe('ApiError.signedOut', () => {
 });
 
 describe('api', () => {
-  it('sends the CSRF token on changes only', async () => {
+  it('sends the CSRF token on changes only, and the device’s time zone on every call', async () => {
     const fetch = vi.fn(async () => Response.json({ ok: true }));
     vi.stubGlobal('fetch', fetch);
     setCsrfToken('token-1');
@@ -66,6 +66,9 @@ describe('api', () => {
       >;
     expect(headersOf(0)['x-csrf-token']).toBeUndefined();
     expect(headersOf(1)['x-csrf-token']).toBe('token-1');
+    // The server dates entries and resets limits in this zone (D45); without it the user's day would be UTC's.
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    expect([headersOf(0)['x-time-zone'], headersOf(1)['x-time-zone']]).toEqual([zone, zone]);
   });
 
   it('turns a network failure into an ApiError the screens can show', async () => {

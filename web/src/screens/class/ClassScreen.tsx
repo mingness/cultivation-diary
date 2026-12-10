@@ -28,13 +28,7 @@ import { Pagination } from '../../components/Pagination.js';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.js';
 import { changes, UnsavedGuard } from '../../components/UnsavedGuard.js';
 import { useI18n } from '../../i18n/index.js';
-import {
-  beijingDate,
-  beijingMonth,
-  formatDiaryDate,
-  formatMonth,
-  parseMonth,
-} from '../../lib/dates.js';
+import { formatDiaryDate, formatMonth, parseMonth, userDay, userMonth } from '../../lib/dates.js';
 import { EntryFeed, FeedEntry, WhenNear } from '../diary/EntryFeed.js';
 import feedStyles from '../diary/EntryFeed.module.css';
 import { applyFilter, authorsOf, dayCounts, type Author } from '../diary/openFilter.js';
@@ -188,7 +182,7 @@ function MonthClass() {
   const admin = isClassAdmin(me.role);
   const leader = me.role === 'COURSE_LEADER';
   const [params, setParams] = useSearchParams();
-  const month = parseMonth(params.get('month')) ?? beijingMonth(new Date());
+  const month = parseMonth(params.get('month')) ?? userMonth(new Date());
   const type = parseClassType(params.get('type'), leader);
   const shows = typeShows(type);
   const date = params.get('date')?.startsWith(month) ? params.get('date') : null;
@@ -281,7 +275,7 @@ function MonthClass() {
       <Calendar
         month={month}
         onMonthChange={(m) => set({ month: m, date: null })}
-        today={beijingDate(new Date())}
+        today={userDay(new Date())}
         selected={date}
         counts={entryCounts}
         announcementCounts={announcementCounts}

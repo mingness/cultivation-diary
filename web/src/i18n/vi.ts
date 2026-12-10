@@ -290,7 +290,8 @@ export const vi: Messages = {
   'limit.audio': 'Hôm nay bạn đã tải lên {max} đoạn ghi âm, đạt giới hạn mỗi ngày.',
   'limit.audioNotes': 'Mỗi bài tối đa {max} đoạn ghi âm.',
   'limit.resets':
-    'Giới hạn được đặt lại lúc nửa đêm giờ Bắc Kinh. Nội dung của bạn vẫn còn trong trình soạn thảo.',
+    // For the reviewer (D45): the user's own day now starts at 4 am local time.
+    'Giới hạn được đặt lại lúc 4 giờ sáng. Nội dung của bạn vẫn còn trong trình soạn thảo.',
   'limit.kept': 'Nội dung của bạn vẫn còn trong trình soạn thảo.',
 
   'leave.title': 'Bạn có thay đổi chưa lưu',

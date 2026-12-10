@@ -178,12 +178,14 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 - **Voice notes (D35):** under the body, one compact player per note (play/pause, elapsed / length). The audio
   downloads only when play is first tapped. Readers hear the submitted notes only.
 - **Comments:** the `Comment:` label, then one card per submitted comment (leader name, date, text, its own
-  translate buttons), its edge and name in that leader's colour (D36; plain blue for a former leader).
+  translate buttons), its edge and name in that leader's colour (D36; plain blue for members). A deleted account's name is followed by Former and its icon greyed
+  (D47); people otherwise show as they are now.
 - **Everyone comments (D44, to design):** a reader sees a small Write a comment under the others' cards (one
   each; it becomes Edit once written). The author always sees Add a comment, and each of their comments
   has its own Edit. Comment cards have no reply button. A class admin
   sees Unpublish on each comment (confirm dialog); the writer then finds it back in their editor, marked
-  "Unpublished by a class admin". Members' cards are plain blue; leaders keep their colours.
+  "Unpublished by a class admin". Members' cards are plain blue; leaders keep their colours. The comment
+  editor is the same for everyone: no photo button, and a counter from 800 of 1,000 characters.
 - **Who wrote it (D36):** a leader's entry shows 「name導師」 with a dot, and its body's left edge, in the
   leader's colour. The reader's own entry met outside 我的日記 is tinted (`--primary-soft`) with a 我的 chip.
 - **Owner actions:** 編輯 (opens 4.3), and 誰可以閱讀 (as in 4.3; from here, sending sends what was last
@@ -207,7 +209,7 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 - **API:** `GET documents/open?month=` → `documents`, rows `id, title, diaryDate, author
   {…, leaderColour}, commentCount`;
   `GET documents/:id` → `view` (`owner` / `leader` / `reader`) + content + submitted comments
-  `{id, authorColour, authorName, submittedAt, body}` (`authorName` null for a former leader; the owner also gets `isNew`);
+  `{id, authorColour, authorName, submittedAt, body}` (with `authorDeleted` for a deleted account, D47; the owner also gets `isNew`);
   `POST translate {documentId|commentId, direction}`.
 
 ### 4.5 報數 (all)
@@ -218,7 +220,7 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
   percentage only when there is a goal; the total counts the current round, D40). Below it, a slim "reported today"
   row (sum + number of entries). There is no separate goal tile (agreed).
 - **Input card:** 今日報數 with a numeric keypad, a date choice (今天 by default, or one of the previous 4 days,
-  shown as chips with day and weekday, "13日 週二", so all five fit one row at full width; 2026-11-16), 提交, and the 自動報數 checkbox with "每天北京時間凌晨 2:00". After 20 reports for
+  shown as chips with day and weekday, "13日 週二", so all five fit one row at full width; 2026-11-16), 提交, and the 自動報數 checkbox with "每天凌晨 2:00" (the user's own time, D45). After 20 reports for
   the chosen date, 提交 is disabled with the reason. Reporting again for a date replaces that day's number
   (say so next to 提交 when the chosen date already has one).
   Trimming and clamping happen as the user types, with the notice in a live region.
@@ -287,7 +289,8 @@ and **my comment**. A shared entry shows its 已開放 chip with a small 取消�
 - **用戶:** search with `?` / `*`, a role filter, and 全部用戶 / **等待重設 (n)**: password resets are a filter
   here, answered on the row with 設定密碼, not a tab of their own (the tab's badge counts them). Table:
   checkbox (students only, never yourself), username, name, role, status chips (等待重設密碼, 已啟用驗證器),
-  storage, created, 編輯 / 刪除 (confirm). Batch delete applies to selected students.
+  storage, created, 編輯 / 刪除 (confirm). Batch delete applies to selected students. Deleting marks the
+  account (D47); deleted accounts are hidden unless a filter shows them.
 - **新增 / 編輯用戶:** role, email, names, address, photo (cropped and resized to 300 × 300 in the browser).
   A new account's password is generated (8 characters, shown once in a dialog with a copy button, before
   anything else happens) or typed. An existing account has **帳戶安全** (設定密碼, 移除驗證器, 登出所有裝置,
@@ -295,8 +298,8 @@ and **my comment**. A shared entry shows its 已開放 chip with a small 取消�
 - **日記管理:** search by username and/or date; the table shows title, date, author and state; delete with
   confirm. Metadata only. A second table, 公告, lists announcements (title, author, state, published, replies)
   with delete (confirm), for a departed leader's or a mistaken post; never bodies or replies.
-- **報數管理** (a link on 報數): a banner when the latest 02:00 run is missing or failed (its time in Beijing
-  time), the recent runs, 立即執行; all users with an auto-submit switch per row, totals, and deleting a user's
+- **報數管理** (a link on 報數): a banner when the latest 02:00 run is missing or failed (its time in the
+  viewer's zone), the recent runs, 立即執行; all users with an auto-submit switch per row, totals, and deleting a user's
   entries (all, or a count-date range; confirm).
 - **API:** as in ARCHITECTURE §7.3. User rows need `role, status, totpEnabled, storageBytes, createdAt`.
 
@@ -336,7 +339,7 @@ have shared, in one month feed.
 - **Pinned** announcements sit above the feed in every month, newest first, marked 置頂.
 - **The feed** mixes announcements (by publish time) and shared entries (by diary date), newest first, each in
   full as it comes near the screen (so opening counts as reading, as in 批閱).
-- **Announcement card:** a 公告 chip, title, the leader's name ("前導師" for a deleted account), the publish
+- **Announcement card:** a 公告 chip, title, the leader's name (greyed, followed by Former, for a deleted account, D47), the publish
   time and, once edited, "已編輯 10:42"; the body in the serif face; a play button when recorded (🔊 on the
   card's chip row, as an icon with text); translate; the reply count; then the replies. Leaders also see
   "已讀 14/20" (how many of the class have opened it, never who).
@@ -347,7 +350,10 @@ have shared, in one month feed.
 - **+ Write (D42, 2026-12-09)** sits at the top of Class for everyone. A student goes straight to the entry
   editor (`/diary/new/edit?from=class`); a class admin first picks, in a sheet, **Announcement**, **Homework**
   (the announcement editor with "This is homework" and 置頂 ticked) or **Entry**. An entry written from Class
-  is an ordinary entry: its who-can-read choice decides who reads it, and Back returns to Class even when the
+  is for the class (D43): its editor has no who-can-read choice; it can be saved as a draft, and **Post to
+  class** sends and shares it (confirm the first time). A draft not posted on its day comes back as the
+  next Today's entry, to continue or erase. If a class admin stops sharing it, it returns to its author as
+  a draft, and Publish changes posts it again. Back returns to Class even when the
   editor was opened directly (homework responses too). With one class nothing names the class; once there are
   several, the editor will say which one.
 - **Class admins write announcements** in the announcement editor: the diary editor

@@ -1,25 +1,21 @@
 /**
- * Dates as the app shows them. Diary dates and months are Beijing calendar dates (spec §5.1), so "today" and
- * "this month" are computed in Asia/Shanghai whatever the device's time zone.
+ * Dates as the app shows them. "Today" and "this month" are the user's own day (D45): the device's local date,
+ * starting at 04:00, as the server computes it from the zone the app sends. 報數's 02:00 job is still in Beijing
+ * time until that page returns.
  */
+import { dayOf, deviceTimeZone } from '@diary/shared';
 import { LOCALES as LOCALE, type Lang } from '../i18n/messages.js';
 
 const BEIJING = 'Asia/Shanghai';
 
-/** `YYYY-MM-DD` in Beijing for an instant. */
-export function beijingDate(now: Date): string {
-  // en-CA formats as YYYY-MM-DD.
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: BEIJING,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now);
+/** The user's day (`YYYY-MM-DD`) at an instant, in the device's zone. */
+export function userDay(at: Date, timeZone = deviceTimeZone()): string {
+  return dayOf(at, timeZone);
 }
 
-/** `YYYY-MM` in Beijing for an instant. */
-export function beijingMonth(now: Date): string {
-  return beijingDate(now).slice(0, 7);
+/** The month (`YYYY-MM`) of the user's day at an instant. */
+export function userMonth(at: Date, timeZone = deviceTimeZone()): string {
+  return userDay(at, timeZone).slice(0, 7);
 }
 
 /** The month `delta` months from `YYYY-MM` (negative goes back). */

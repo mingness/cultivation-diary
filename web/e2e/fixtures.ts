@@ -29,6 +29,15 @@ export interface E2eOptions {
 }
 
 export const SEED_PASSWORD = 'password123';
+
+/**
+ * The month the app opens on: the month of the device's own day, which starts at 04:00 local time (D45). The
+ * browser runs on this machine, in its zone.
+ */
+export function thisMonth(): string {
+  const day = new Date(Date.now() - 4 * 60 * 60 * 1000);
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}`;
+}
 /** With CAPTCHA_FIXED=true (the dev and CI default) every CAPTCHA asks 1 + 2. */
 export const CAPTCHA_ANSWER = '3';
 export const AUTH_DIR = new URL('./.auth/', import.meta.url);

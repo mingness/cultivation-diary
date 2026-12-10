@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router';
-import { beijingMonth, parseMonth } from '../../lib/dates.js';
+import { parseMonth, userMonth } from '../../lib/dates.js';
 
 /**
  * The month a list shows, kept in the address so going back returns to the same month. Other filters in the
@@ -7,7 +7,7 @@ import { beijingMonth, parseMonth } from '../../lib/dates.js';
  */
 export function useMonthParam(): [string, (month: string) => void] {
   const [params, setParams] = useSearchParams();
-  const month = parseMonth(params.get('month')) ?? beijingMonth(new Date());
+  const month = parseMonth(params.get('month')) ?? userMonth(new Date());
   return [
     month,
     (next) =>

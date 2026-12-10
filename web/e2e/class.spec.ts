@@ -5,7 +5,13 @@
  * project), so the three projects sharing a leader stay inside the cap of 10 a day.
  */
 import type { Page } from '@playwright/test';
-import { expect, expectNoAxeViolations, expectNoSidewaysScroll, test } from './fixtures.js';
+import {
+  expect,
+  expectNoAxeViolations,
+  expectNoSidewaysScroll,
+  test,
+  thisMonth,
+} from './fixtures.js';
 
 const uniqueTitle = (word: string) => `${word} ${Date.now().toString(36)}`;
 const editorBody = (page: Page) => page.locator('.ProseMirror[contenteditable="true"]');
@@ -234,11 +240,3 @@ test('課堂 and the announcement editor pass axe in both themes and fit the pho
     await expectNoSidewaysScroll(page);
   }
 });
-
-function thisMonth() {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Shanghai',
-    year: 'numeric',
-    month: '2-digit',
-  }).format(new Date());
-}

@@ -133,6 +133,6 @@ export function adminActivityRoutes(app: FastifyInstance, ctx: AppContext): void
         response: { 200: ActivitySummary },
       },
     },
-    async (request) => activitySummary(ctx, request.query.sort),
+    async (request) => activitySummary(ctx, authOf(request).actor.id, request.query.sort),
   );
 }

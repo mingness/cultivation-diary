@@ -264,7 +264,7 @@ export const zhHant = {
   'limit.audioNotes': '每篇筆記最多 {max} 段錄音。',
   'limit.announce': '今天發布的公告已達 {max} 則的上限。',
   'limit.reply': '今天的回覆已達 {max} 則的上限。',
-  'limit.resets': '北京時間午夜重設。你的文字仍保留在編輯器中。',
+  'limit.resets': '凌晨 4 點重設。你的文字仍保留在編輯器中。',
   'limit.kept': '你的文字仍保留在編輯器中。',
 
   'leave.title': '有未儲存的修改',

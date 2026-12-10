@@ -1,10 +1,11 @@
 /**
- * Daily caps and warning levels (spec §5.5, D21): counted per user per Beijing date in `daily_usage`, inside
+ * Daily caps and warning levels (spec §5.5, D21): counted per user per day of their own (D45) in `daily_usage`, inside
  * the same transaction as the write, so concurrent requests can't overshoot and a rolled-back write isn't
  * counted.
  */
 import { sql } from 'drizzle-orm';
 import {
+  nextDayStart,
   DAILY_LIMITS,
   DAILY_WARNINGS,
   ErrorCode,
@@ -15,8 +16,8 @@ import {
 import type { AppContext } from '../../context.js';
 import type { Db } from '../../db/client.js';
 import { dailyUsage } from '../../db/schema.js';
-import { beijingDate, beijingDayRange } from '../../domain/count/schedule.js';
 import { HttpError } from '../../http-errors.js';
+import { todayOf } from '../day.js';
 
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -52,7 +53,7 @@ export async function consumeDaily(
   userId: string,
   kind: UsageKind,
 ): Promise<Elevated | null> {
-  const today = beijingDate(ctx.clock());
+  const { day: today, timeZone } = await todayOf(ctx, tx, userId);
   const cap = kind === 'comment' ? null : DAILY_LIMITS[kind];
   const rows = await tx
     .insert(dailyUsage)
@@ -64,6 +65,7 @@ export async function consumeDaily(
     })
     .returning({ n: dailyUsage.n });
   const [row] = rows;
-  if (!row) throw new LimitReachedError(kind as DailyLimitKind, beijingDayRange(today).end);
+  if (!row)
+    throw new LimitReachedError(kind as DailyLimitKind, nextDayStart(ctx.clock(), timeZone));
   return row.n === DAILY_WARNINGS[kind] ? { usage: kind, count: row.n } : null;
 }

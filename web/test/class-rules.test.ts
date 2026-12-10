@@ -37,15 +37,18 @@ const entry = (id: string, diaryDate: string): OpenDocumentRow => ({
   commentCount: 0,
 });
 
+const SHANGHAI = 'Asia/Shanghai';
+
 describe('課堂 feed', () => {
-  it('interleaves by Beijing day, newest first, announcements first on the same day', () => {
+  it('interleaves by the reader’s day, newest first, announcements first on the same day', () => {
     const feed = classFeed(
       [
         announcement('a-12', '2026-11-12T03:00:00Z'),
-        // 23:30 UTC on the 9th is the 10th in Beijing.
+        // 23:30 UTC on the 9th is the 10th in Shanghai.
         announcement('a-10', '2026-11-09T23:30:00Z'),
       ],
       [entry('e-12', '2026-11-12'), entry('e-11', '2026-11-11'), entry('e-10', '2026-11-10')],
+      SHANGHAI,
     );
     expect(feed.map((item) => item.row.id)).toEqual(['a-12', 'e-12', 'e-11', 'a-10', 'e-10']);
   });
@@ -75,16 +78,22 @@ describe('課堂 feed', () => {
 });
 
 describe('課堂 calendar', () => {
-  it('counts and filters announcements by their Beijing publish day, drafts never', () => {
-    const late = announcement('late', '2026-11-09T23:30:00Z'); // the 10th in Beijing
+  it('counts and filters announcements by the reader’s publish day, drafts never', () => {
+    const late = announcement('late', '2026-11-09T23:30:00Z'); // 07:30 on the 10th in Shanghai
     const list = [
       announcement('a', '2026-11-10T02:00:00Z'),
       late,
       announcement('b', '2026-11-09T12:00:00Z'),
+      // 03:00 on the 11th in Shanghai, before the day starts at 04:00 (D45): still the 10th.
+      announcement('small-hours', '2026-11-10T19:00:00Z'),
       { ...announcement('draft', ''), state: 'draft' as const, publishedAt: null },
     ];
-    expect(announcementDayCounts(list)).toEqual({ '2026-11-10': 2, '2026-11-09': 1 });
-    expect(announcementsOn(list, '2026-11-10').map((a) => a.id)).toEqual(['a', 'late']);
+    expect(announcementDayCounts(list, SHANGHAI)).toEqual({ '2026-11-10': 3, '2026-11-09': 1 });
+    expect(announcementsOn(list, '2026-11-10', SHANGHAI).map((a) => a.id)).toEqual([
+      'a',
+      'late',
+      'small-hours',
+    ]);
     expect(announcementsOn(list, null)).toBe(list);
   });
 });

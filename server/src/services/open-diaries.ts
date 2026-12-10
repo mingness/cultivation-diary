@@ -12,7 +12,7 @@ import { peopleByIds } from './people.js';
 const shared = inArray(documents.access, ['course', 'everyone']);
 
 /**
- * Shared entries dated in the Beijing month, or every shared response to one homework prompt (D41), newest
+ * Shared entries dated in the month, or every shared response to one homework prompt (D41), newest
  * first, with their submitted-comment counts.
  */
 export async function listOpen(

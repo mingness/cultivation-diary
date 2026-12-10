@@ -9,7 +9,7 @@
 
 const HOUR = 60 * 60 * 1000;
 
-/** Per user, per Beijing calendar date. Each warns once, when the day's count first reaches it. */
+/** Per user, per day of their own (D45). Each warns once, when the day's count first reaches it. */
 export const DAILY_WARNINGS = {
   /** New entries created (cap: 20). */
   create: 10,
