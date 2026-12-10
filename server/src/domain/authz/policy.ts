@@ -161,8 +161,12 @@ export const DocumentAction = {
   /** Save a draft or submit. */
   Edit: 'edit',
   ReadVersions: 'read_versions',
-  /** Write or update one's own comment. */
+  /** Write or update my one comment as a reader (D44: anyone who can read a sent entry but its author). */
   Comment: 'comment',
+  /** Add, change or delete my own comments on my sent entry (D44: any number). */
+  CommentAsOwner: 'comment_as_owner',
+  /** Send a submitted comment back to its writer as a draft (D44): class admins who reach the entry. */
+  UnpublishComment: 'unpublish_comment',
   /** Share the entry, or change who it's shared with. The author's choice alone. */
   Share: 'share',
   /** Take a shared entry back to private. */
@@ -190,7 +194,14 @@ export function canOnDocument(actor: Actor, action: DocumentAction, doc: Documen
     case DocumentAction.ReadVersions:
     case DocumentAction.Unshare:
       return isOwner || asLeader;
-    case DocumentAction.Comment:
+    case DocumentAction.Comment: {
+      if (isOwner || !doc.submitted) return false;
+      const view = documentView(actor, doc);
+      return view === 'leader' || view === 'reader';
+    }
+    case DocumentAction.CommentAsOwner:
+      return isOwner && doc.submitted;
+    case DocumentAction.UnpublishComment:
       return asLeader;
     case DocumentAction.RecordAudio:
       // Students can't record (D35); a leader made a NORMAL_USER keeps their notes and may remove them (Edit).

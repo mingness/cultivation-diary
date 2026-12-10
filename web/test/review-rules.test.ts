@@ -6,7 +6,7 @@ import { commentButtons, mayAutosave } from '../src/screens/review/rules.js';
 const base = { dirty: false, busy: false, state: 'none' as const, hasContent: false, chars: 0 };
 
 describe('commentButtons (spec §5.4)', () => {
-  it('needs text or a photo before 提交批注, but lets an empty draft save', () => {
+  it('needs text before submitting, but lets an empty draft save', () => {
     expect(commentButtons({ ...base, dirty: true })).toEqual({
       draft: true,
       submit: false,
@@ -27,10 +27,28 @@ describe('commentButtons (spec §5.4)', () => {
     ).toMatchObject({ submit: false, submitLabel: 'update' });
   });
 
-  it('blocks submitting over 5,000 characters', () => {
+  it('blocks submitting over 1,000 characters, whoever writes it (D44)', () => {
     expect(
-      commentButtons({ ...base, dirty: true, hasContent: true, chars: 5001 }).submitBlockedBy,
+      commentButtons({ ...base, dirty: true, hasContent: true, chars: 1001 }).submitBlockedBy,
     ).toBe('tooLong');
+    expect(commentButtons({ ...base, dirty: true, hasContent: true, chars: 1000 }).submit).toBe(
+      true,
+    );
+  });
+
+  it('after a class admin unpublished it, submits only once it has been changed (D44)', () => {
+    const unpublished = {
+      ...base,
+      state: 'draft' as const,
+      hasContent: true,
+      chars: 3,
+      needsChange: true,
+    };
+    expect(commentButtons(unpublished)).toMatchObject({
+      submit: false,
+      submitBlockedBy: 'unchanged',
+    });
+    expect(commentButtons({ ...unpublished, dirty: true }).submit).toBe(true);
   });
 });
 

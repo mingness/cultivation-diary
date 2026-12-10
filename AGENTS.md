@@ -134,12 +134,15 @@ Keep this file up to date when commands, conventions or pitfalls change.
   the new-version banner waits while any editor reports unsaved changes.
 - **Service worker:** it caches the built app files only. Never add runtime caching of `/api/` (diary content
   must not sit in the device's cache); `web/e2e/pwa.spec.ts` checks the cache.
-- **E2E tests** read strings from the app's own tables via the `t` fixture, so one test covers every
-  language. Each project has a seeded user (`userPage`) and a course leader (`leaderPage`); two or three
-  projects share each leader, so a leader test works on an entry its own student just created through the API. All
-  projects share one SYS_ADMIN session (`adminPage`, `admin.backup`), signed in once with its authenticator code: a
-  code can't be used twice, so admin tests never sign in through the form (only `auth.spec` does, as `admin.main`). The stack's per-IP limits are real: sign in through the saved sessions (`userPage`) rather than
-  the form where the form isn't the point, and run forgot-password/admin flows in one project.
+- **E2E tests** read strings from the app's own tables via the `t` fixture. Behaviour runs once, in the
+  `phone-en` project, one test at a time; what varies with language or screen (axe, largest text, fonts) is
+  tagged `@every` and runs in all five projects. An e2e test checks a screen and its wiring, never a rule the
+  integration tests already prove. A test that writes today's entry calls `clearToday(user)` first (D43);
+  `classmatePage` is a second student. All projects share one SYS_ADMIN session (`adminPage`,
+  `admin.backup`), signed in once with its authenticator code: a code can't be used twice, so admin tests
+  never sign in through the form (only `auth.spec` does, as `admin.main`). The stack's per-IP limits are
+  real: sign in through the saved sessions (`userPage`) rather than the form where the form isn't the point.
+  A dev or e2e database from before a one-a-day migration needs wiping (`npm run e2e:down` for the e2e one).
 - **Comments** explain why, not what. Public functions get a doc comment.
 - **Commits:** Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`).
 

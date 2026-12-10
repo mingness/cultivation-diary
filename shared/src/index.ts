@@ -66,6 +66,11 @@ export const ErrorCode = {
    * (D43); `details.documentId` names it.
    */
   DayHasSharedEntry: 'day_has_shared_entry',
+  /**
+   * A class admin unpublished this comment (D44); it can be sent again only once it has changed, so the
+   * same words don't simply go back up.
+   */
+  CommentUnpublished: 'comment_unpublished',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 

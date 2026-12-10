@@ -428,9 +428,23 @@ export const vi: Messages = {
   'comment.submittedAt': 'Đã gửi {time}: ai đọc được bài này đều thấy.',
   'comment.retract':
     'Lưu một lời phê đã gửi thành bản nháp sẽ ẩn nó khỏi mọi người cho đến khi bạn gửi lại.',
-  'comment.needsContent': 'Lời phê cần có chữ hoặc ảnh mới gửi được.',
+  'comment.needsContent': 'Lời phê cần có chữ mới gửi được.', // D44, for the reviewer
   'comment.saved': 'Đã lưu lời phê thành bản nháp.',
   'comment.sent': 'Đã gửi lời phê. Tác giả sẽ thấy nó được đánh dấu là mới.',
+  // Everyone comments (D44, 2026-12-10): drafted, for the reviewer.
+  'comment.byAuthor': 'Tác giả',
+  'comment.add': 'Thêm lời phê',
+  'comment.delete': 'Xóa',
+  'comment.deleteTitle': 'Xóa lời phê này?',
+  'comment.deleteBody': 'Không thể khôi phục.',
+  'comment.deleted': 'Đã xóa lời phê.',
+  'comment.unpublish': 'Gỡ',
+  'comment.unpublishTitle': 'Gỡ lời phê này?',
+  'comment.unpublishBody': 'Lời phê sẽ trở về người viết dưới dạng nháp. Họ có thể sửa và gửi lại.',
+  'comment.unpublishDone': 'Đã gỡ lời phê.',
+  'comment.unpublished': 'Đã bị người quản lý lớp gỡ. Hãy sửa trước khi gửi lại.',
+  'limit.comment': 'Hôm nay bạn đã gửi {max} lời phê, đạt giới hạn mỗi ngày.',
+  'limit.commentChars': 'Lời phê tối đa {max} ký tự.',
 
   'unshare.button': 'Ngừng chia sẻ',
   'unshare.title': 'Ngừng chia sẻ?',
@@ -723,6 +737,7 @@ export const vi: Messages = {
   // For review (added 2026-11-14 with announcements).
   'activity.kind.announcement_published': 'Đăng thông báo',
   'activity.kind.announcement_reply': 'Trả lời thông báo',
+  'activity.kind.comment_unpublished': 'Gỡ lời phê', // D44, for the reviewer
   'activity.what.announce': 'thông báo',
   'activity.what.reply': 'lần trả lời',
   'activity.reason.password': 'sai mật khẩu',
@@ -818,6 +833,7 @@ export const vi: Messages = {
   'error.homework_answered': 'Bạn đã trả lời bài tập này rồi, nên bài đã được mở.',
   'error.day_has_entry': 'Bạn đã có bài hôm nay, nên bài đã được mở.', // D43, for the reviewer
   'error.day_has_shared_entry': 'Lớp đã có một bài của bạn cho ngày đó.', // D43, for the reviewer
+  'error.comment_unpublished': 'Người quản lý lớp đã gỡ lời phê này. Hãy sửa trước khi gửi lại.', // D44, for the reviewer
   'error.invalid_credentials':
     'Sai tên đăng nhập hoặc mật khẩu, hoặc tài khoản đang chờ đặt lại mật khẩu.',
   'error.captcha_failed': 'Câu trả lời xác minh sai hoặc đã hết hạn. Đây là hình mới.',

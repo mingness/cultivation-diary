@@ -13,6 +13,8 @@ export const ActivityKind = z.enum([
   'announcement_published',
   /** A diary member replied to an announcement. */
   'announcement_reply',
+  /** A class admin unpublished a comment, back to its writer as a draft (D44). */
+  'comment_unpublished',
   'limit_reached',
   /** A daily warning level was reached; detail {usage, count}. */
   'elevated_activity',

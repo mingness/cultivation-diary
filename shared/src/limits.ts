@@ -4,7 +4,7 @@
  * in `warning-levels.ts`.
  *
  * Why there are limits at all: to stop a hijacked account flooding the app, to keep the leaders' reading load
- * manageable, and to keep entries focused. The per-entry limits apply to leaders' comments too.
+ * manageable, and to keep entries focused. Comments have limits of their own (`COMMENT_LIMITS`, D44).
  */
 
 /** Per user, per day of their own (D45); they reset at 04:00 in the zone their device last sent. */
@@ -25,6 +25,11 @@ export const DAILY_LIMITS = {
   announce: 10,
   /** Replies to announcements. Leaders read every one. */
   reply: 30,
+  /**
+   * Comments submitted or resubmitted (drafts don't count), the same for everyone, leaders included (D44).
+   * Leaders read every comment; the entry's author's own comments count too, as a misuse guard.
+   */
+  comment: 30,
 } as const;
 export type DailyLimitKind = keyof typeof DAILY_LIMITS;
 
@@ -85,6 +90,17 @@ export const ANNOUNCEMENT_LIMITS = {
   replyCounterFrom: 800,
 } as const;
 
+/**
+ * Comments (spec §5.4, D44): one set of rules whoever writes them. Plain words, no photos, and short enough
+ * that leaders, who read every comment, can keep up.
+ */
+export const COMMENT_LIMITS = {
+  /** Visible characters per comment (whitespace not counted, as for entries). A draft may be longer. */
+  chars: 1_000,
+  /** The comment editor's counter appears from this many characters (80%). */
+  counterFrom: 800,
+} as const;
+
 /** History versions kept per entry (spec §5.2). */
 export const MAX_VERSIONS = 3;
 
@@ -108,5 +124,5 @@ export const FLAGGING_LIMITS: ReadonlySet<LimitName> = new Set([
   'count',
 ]);
 
-/** The daily counters kept per user (`daily_usage`): the capped kinds, plus comments, which only warn. */
-export type UsageKind = DailyLimitKind | 'comment';
+/** The daily counters kept per user (`daily_usage`): the capped kinds. */
+export type UsageKind = DailyLimitKind;

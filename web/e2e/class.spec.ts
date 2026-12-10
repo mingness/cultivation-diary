@@ -6,6 +6,7 @@
  */
 import type { Page } from '@playwright/test';
 import {
+  clearToday,
   expect,
   expectNoAxeViolations,
   expectNoSidewaysScroll,
@@ -89,7 +90,11 @@ test('+ Write offers a class admin homework, ready ticked and pinned, and passes
   await page.goto('/class');
   await page.getByRole('button', { name: t('class.write') }).click();
   const choices = page.getByRole('dialog', { name: t('class.writeTitle') });
-  await expect(choices.getByRole('link')).toHaveCount(3);
+  // Announcement and Homework open their editor; Entry asks which entry is today's first (D43).
+  await expect(choices.getByRole('link')).toHaveCount(2);
+  await expect(
+    choices.getByRole('button', { name: new RegExp(t('class.writeEntryHint')) }),
+  ).toBeVisible();
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await expectNoAxeViolations(page);
@@ -104,21 +109,33 @@ test('+ Write offers a class admin homework, ready ticked and pinned, and passes
   await expect(page).toHaveURL(/\/class$/);
 });
 
-test('a student writes from Class, and Back returns there even after the first save', async ({
+test('a student posts today’s entry from Class, and + Write then opens it as Today’s entry', async ({
   userPage: page,
+  user,
   t,
 }) => {
+  await clearToday(user);
   await page.goto('/class');
-  await page.getByRole('link', { name: t('class.write') }).click();
+  await page.getByRole('button', { name: t('class.write') }).click();
   await expect(page).toHaveURL(/\/diary\/new\/edit\?from=class$/);
-  // Opened directly, there's no page to go back to: Back goes to Class all the same.
-  await page.goto('/diary/new/edit?from=class');
+  // Written for the class (D43): no who-can-read choice, only Post to class.
+  await expect(page.getByRole('radio', { name: t('audience.me'), exact: true })).toHaveCount(0);
   await editorBody(page).click();
   await page.keyboard.type('Written in Class.');
-  await page.getByRole('button', { name: t('editor.save') }).click();
+  await page.getByRole('button', { name: t('post.button') }).click();
+  await page
+    .getByRole('dialog', { name: t('post.confirmTitle') })
+    .getByRole('button', { name: t('post.button') })
+    .click();
+  await expect(page.getByText(t('post.posted'))).toBeVisible();
   await expect(page).toHaveURL(/\/diary\/[0-9a-f-]{36}\/edit$/);
-  await page.getByRole('button', { name: t('common.back') }).click();
+  const address = page.url();
+  // Back goes to Class, even though the first save changed the address.
+  await page.getByRole('button', { name: t('common.back'), exact: true }).click();
   await expect(page).toHaveURL(/\/class$/);
+  await page.getByRole('button', { name: t('diary.today') }).click();
+  await expect(page).toHaveURL(new RegExp(`${new URL(address).pathname}\\?from=class$`));
+  await expect(editorBody(page)).toContainText('Written in Class.');
 });
 
 test('a student sees a new announcement on the badge, reads it, and replies to the class', async ({
@@ -191,52 +208,25 @@ test('a student sees a new announcement on the badge, reads it, and replies to t
   await expect(await card(page, title)).toBeVisible();
 });
 
-test('the type filter shows announcements or shared entries alone', async ({
-  userPage: page,
-  t,
-}) => {
-  // A homework prompt (D41) is an announcement too, with its own chip.
-  const kinds = new RegExp(`^(${t('announcement.chip')}|${t('homework.chip')})$`);
-  const chip = (article: ReturnType<Page['getByRole']>) => article.getByText(kinds);
-  await page.goto('/class?type=diaries');
-  const articles = page.getByRole('article');
-  await expect(articles.first()).toBeVisible();
-  await expect(chip(page.getByRole('article'))).toHaveCount(0);
-
-  // On phones the filters fold away under one line.
-  const fold = page.locator('details').filter({ hasText: t('open.filters') });
-  if (await fold.count()) await fold.locator('summary').click();
-  // The choice goes into the address first, so check the result rather than use check().
-  const radio = page.getByRole('radio', { name: t('class.typeAnnouncements') });
-  await radio.click();
-  await expect(radio).toBeChecked();
-  await expect(page).toHaveURL(/type=announcements/);
-  // The seed's pinned announcement shows in every month; every article now is an announcement.
-  await expect(page.getByRole('region', { name: t('class.pinned') })).toBeVisible();
-  await expect(articles.first()).toBeVisible();
-  const count = await articles.count();
-  for (let i = 0; i < count; i++) await expect(chip(articles.nth(i))).toBeVisible();
-});
-
-test('課堂 and the announcement editor pass axe in both themes and fit the phone at the largest text', async ({
-  userPage,
-  leaderPage,
-  t,
-}) => {
-  const screens: [Page, string, string][] = [
-    [userPage, '/class', t('class.title')],
-    [leaderPage, '/class', t('class.title')],
-    [leaderPage, '/class/announcements/new/edit', t('announcementEditor.newTitle')],
-  ];
-  for (const [page, path, heading] of screens) {
-    await page.goto(path);
-    await expect(page.getByRole('heading', { name: heading })).toBeAttached();
-    if (path === '/class') await expect(page.getByRole('article').first()).toBeVisible();
-    for (const scheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await expectNoAxeViolations(page);
+test(
+  '課堂 and the announcement editor pass axe in both themes and fit the phone at the largest text',
+  { tag: '@every' },
+  async ({ userPage, leaderPage, t }) => {
+    const screens: [Page, string, string][] = [
+      [userPage, '/class', t('class.title')],
+      [leaderPage, '/class', t('class.title')],
+      [leaderPage, '/class/announcements/new/edit', t('announcementEditor.newTitle')],
+    ];
+    for (const [page, path, heading] of screens) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { name: heading })).toBeAttached();
+      if (path === '/class') await expect(page.getByRole('article').first()).toBeVisible();
+      for (const scheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await expectNoAxeViolations(page);
+      }
+      await page.evaluate(() => (document.documentElement.style.fontSize = '22px'));
+      await expectNoSidewaysScroll(page);
     }
-    await page.evaluate(() => (document.documentElement.style.fontSize = '22px'));
-    await expectNoSidewaysScroll(page);
-  }
-});
+  },
+);

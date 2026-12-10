@@ -15,8 +15,8 @@ export const DAILY_WARNINGS = {
   submit: 5,
   /** Updates of submitted entries, 更新 (cap: 50). */
   update: 25,
-  /** Comments submitted or resubmitted by a leader (no cap; drafts don't count). */
-  comment: 40,
+  /** Comments submitted or resubmitted, by anyone (cap: 30; drafts don't count). D44. */
+  comment: 15,
   /** Voice notes uploaded by a leader (cap: 40). */
   audio: 20,
   /** Announcements published by a leader (cap: 10). */

@@ -408,9 +408,23 @@ export const en: Messages = {
   'comment.submittedAt': 'Submitted {time}: everyone who can read this entry can see it.',
   'comment.retract':
     'Saving a submitted comment as a draft hides it from everyone else until you submit it again.',
-  'comment.needsContent': 'A comment needs some text or a photo before it can be submitted.',
+  'comment.needsContent': 'A comment needs some text before it can be submitted.',
   'comment.saved': 'Comment saved as a draft.',
   'comment.sent': 'Comment submitted. The author will see it marked as new.',
+  'comment.byAuthor': 'Author',
+  'comment.add': 'Add a comment',
+  'comment.delete': 'Delete',
+  'comment.deleteTitle': 'Delete this comment?',
+  'comment.deleteBody': 'It can’t be brought back.',
+  'comment.deleted': 'Comment deleted.',
+  'comment.unpublish': 'Unpublish',
+  'comment.unpublishTitle': 'Unpublish this comment?',
+  'comment.unpublishBody':
+    'It goes back to its writer as a draft. They can change it and send it again.',
+  'comment.unpublishDone': 'Comment unpublished.',
+  'comment.unpublished': 'Unpublished by a class admin. Change it before sending it again.',
+  'limit.comment': 'You’ve sent {max} comments today, the daily limit.',
+  'limit.commentChars': 'A comment can have up to {max} characters.',
 
   'unshare.button': 'Stop sharing',
   'unshare.title': 'Stop sharing?',
@@ -699,6 +713,7 @@ export const en: Messages = {
   'activity.what.comment': 'comments',
   'activity.kind.announcement_published': 'Announcement published',
   'activity.kind.announcement_reply': 'Replied to an announcement',
+  'activity.kind.comment_unpublished': 'Unpublished a comment',
   'activity.what.announce': 'announcements',
   'activity.what.reply': 'replies',
   'activity.reason.password': 'wrong password',
@@ -788,6 +803,8 @@ export const en: Messages = {
   'error.homework_answered': 'You already have a response to this homework, so it has been opened.',
   'error.day_has_entry': 'You already have today’s entry, so it has been opened.',
   'error.day_has_shared_entry': 'Your class already has an entry from you for that day.',
+  'error.comment_unpublished':
+    'A class admin unpublished this comment. Change it before sending it again.',
   'error.invalid_credentials':
     'Wrong username or password, or the account is waiting for a password reset.',
   'error.captcha_failed': 'The verification answer was wrong or expired. Here’s a new one.',

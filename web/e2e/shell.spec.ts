@@ -30,22 +30,24 @@ test('the language switch shows the language in use, switches every string and i
 
 // One page load per screen: the server allows 60 CAPTCHAs a minute per address, and every public screen
 // fetches one. The theme and text size can both change without a reload.
-test('public screens pass axe in both themes and need no sideways scrolling at the largest size', async ({
-  page,
-}) => {
-  for (const path of ['/login', '/forgot-password']) {
-    await page.emulateMedia({ colorScheme: 'light' });
-    await page.goto(path);
-    await expect(page.getByRole('img').first()).toBeVisible();
-    await expectNoAxeViolations(page);
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await expectNoAxeViolations(page);
-    await page.evaluate(() => (document.documentElement.style.fontSize = '22px'));
-    await expectNoSidewaysScroll(page);
-  }
-});
+test(
+  'public screens pass axe in both themes and need no sideways scrolling at the largest size',
+  { tag: '@every' },
+  async ({ page }) => {
+    for (const path of ['/login', '/forgot-password']) {
+      await page.emulateMedia({ colorScheme: 'light' });
+      await page.goto(path);
+      await expect(page.getByRole('img').first()).toBeVisible();
+      await expectNoAxeViolations(page);
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await expectNoAxeViolations(page);
+      await page.evaluate(() => (document.documentElement.style.fontSize = '22px'));
+      await expectNoSidewaysScroll(page);
+    }
+  },
+);
 
-test('the account screen passes axe in both themes', async ({ userPage, t }) => {
+test('the account screen passes axe in both themes', { tag: '@every' }, async ({ userPage, t }) => {
   await userPage.goto('/me');
   await expect(userPage.getByRole('heading', { name: t('account.appearance') })).toBeVisible();
   for (const scheme of ['light', 'dark'] as const) {
@@ -86,25 +88,26 @@ test('unknown addresses show "not found" inside the app', async ({ userPage, t }
   await expect(userPage.getByRole('navigation', { name: t('nav.label') })).toBeVisible();
 });
 
-test('English and Vietnamese text use Latin fonts first, so punctuation isn’t full-width', async ({
-  page,
-  lang,
-}) => {
-  test.skip(lang === 'zh-Hant', 'Chinese keeps its full-width punctuation');
-  await page.goto('/login');
-  // The apostrophe's width relative to the text size, in the interface font and the diary font.
-  const widths = await page.evaluate(() =>
-    ['--font-ui', '--font-serif'].map((token) => {
-      const span = document.createElement('span');
-      span.style.fontFamily = `var(${token})`;
-      span.style.fontSize = '100px';
-      span.style.whiteSpace = 'pre';
-      span.textContent = '’';
-      document.body.append(span);
-      const width = span.getBoundingClientRect().width / 100;
-      span.remove();
-      return width;
-    }),
-  );
-  for (const width of widths) expect(width).toBeLessThan(0.5);
-});
+test(
+  'English and Vietnamese text use Latin fonts first, so punctuation isn’t full-width',
+  { tag: '@every' },
+  async ({ page, lang }) => {
+    test.skip(lang === 'zh-Hant', 'Chinese keeps its full-width punctuation');
+    await page.goto('/login');
+    // The apostrophe's width relative to the text size, in the interface font and the diary font.
+    const widths = await page.evaluate(() =>
+      ['--font-ui', '--font-serif'].map((token) => {
+        const span = document.createElement('span');
+        span.style.fontFamily = `var(${token})`;
+        span.style.fontSize = '100px';
+        span.style.whiteSpace = 'pre';
+        span.textContent = '’';
+        document.body.append(span);
+        const width = span.getBoundingClientRect().width / 100;
+        span.remove();
+        return width;
+      }),
+    );
+    for (const width of widths) expect(width).toBeLessThan(0.5);
+  },
+);

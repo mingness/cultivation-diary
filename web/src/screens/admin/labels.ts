@@ -34,6 +34,7 @@ const KIND: Record<ActivityKind, MessageKey> = {
   totp_changed: 'activity.kind.totp_changed',
   announcement_published: 'activity.kind.announcement_published',
   announcement_reply: 'activity.kind.announcement_reply',
+  comment_unpublished: 'activity.kind.comment_unpublished',
 };
 
 /** What a limit or warning level counts: the limits (shared/src/limits.ts) and the usage kinds. */

@@ -13,15 +13,8 @@
  * as some of these (web/playwright.config.ts); docs/DEVELOPING.md lists them all.
  */
 import { readFile } from 'node:fs/promises';
-import { eq, ne, sql } from 'drizzle-orm';
-import {
-  dayOf,
-  FALLBACK_TIME_ZONE,
-  isClassAdmin,
-  type Access,
-  type Profile,
-  type Role,
-} from '@diary/shared';
+import { and, eq, ne, sql } from 'drizzle-orm';
+import { dayOf, FALLBACK_TIME_ZONE, type Access, type Profile, type Role } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { announcements, comments, countRecitations, users } from '../db/schema.js';
 import { generateTotpSecret } from '../domain/auth/totp.js';
@@ -32,7 +25,7 @@ import { adminDeleteUser, adminUpdateUser } from './admin-users.js';
 import { addAudio, removeAudio } from './diary/audio.js';
 import { createAnnouncement, saveAnnouncement } from './diary/announcements/announcements.js';
 import { createReply } from './diary/announcements/replies.js';
-import { saveMyComment } from './diary/comments.js';
+import { addOwnComment, saveMyComment, unpublishComment } from './diary/comments.js';
 import { createDocument, saveDraft, submitDocument } from './diary/documents.js';
 import { readEntry } from './diary/entries.js';
 import { changeAccess } from './sharing.js';
@@ -200,6 +193,8 @@ interface SeedEntry {
   readonly comments?: readonly SeedComment[];
   /** The owner has already opened the submitted comments (no 有新批注). */
   readonly commentsSeen?: boolean;
+  /** The author's own comments (D44), submitted after the others. */
+  readonly ownComments?: readonly string[];
   /** Voice notes (D35; the owner must be a leader when the seed writes them). */
   readonly audio?: {
     /** How many are recorded before the submissions, so they are part of the submitted entry. */
@@ -212,9 +207,12 @@ interface SeedEntry {
 }
 
 interface SeedComment {
+  /** Who writes it: a class admin, or a classmate on a shared entry (D44). */
   readonly leader: string;
   readonly state: 'draft' | 'submitted';
   readonly body: string;
+  /** Submitted, then unpublished by `leader.reviewer` (D44): back with its writer as a draft. */
+  readonly unpublished?: boolean;
 }
 
 export const SEED_ENTRIES: readonly SeedEntry[] = [
@@ -371,6 +369,21 @@ export const SEED_ENTRIES: readonly SeedEntry[] = [
     title: '照顧母親的一天',
     submissions: [p('母親住院第三天。整天在病房，只能在走廊默念佛號。')],
     access: 'course',
+    // Everyone comments (D44): a classmate, one a leader unpublished, and the author's own thanks.
+    comments: [
+      {
+        leader: 'student.daily',
+        state: 'submitted',
+        body: p('I will recite for your mother tonight. Take care of yourself too.'),
+      },
+      {
+        leader: 'student.commented',
+        state: 'submitted',
+        body: p('Hospitals are where practice matters most, you should stay longer.'),
+        unpublished: true,
+      },
+    ],
+    ownComments: [p('Thank you all. She is a little better this evening.')],
   },
   {
     owner: 'student.shared',
@@ -896,12 +909,21 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
       await changeAccess(dayCtx, userNamed('leader.reviewer'), document.id, { kind: 'unshare' });
     }
     for (const comment of entry.comments ?? []) {
-      const leader = userNamed(comment.leader);
-      if (!isClassAdmin(leader.role)) throw new Error(`seed: ${comment.leader} is no class admin`);
-      await saveMyComment(dayCtx, leader, document.id, {
+      const writer = userNamed(comment.leader);
+      await saveMyComment(dayCtx, writer, document.id, {
         body: comment.body,
         state: comment.state,
       });
+      if (comment.unpublished) {
+        const [row] = await ctx.db
+          .select({ id: comments.id })
+          .from(comments)
+          .where(and(eq(comments.documentId, document.id), eq(comments.authorId, writer.id)));
+        if (row) await unpublishComment(dayCtx, userNamed('leader.reviewer'), document.id, row.id);
+      }
+    }
+    for (const body of entry.ownComments ?? []) {
+      await addOwnComment(dayCtx, owner, document.id, { body, state: 'submitted' });
     }
     if (entry.commentsSeen) {
       await ctx.db

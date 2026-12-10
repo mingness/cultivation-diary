@@ -11,6 +11,7 @@ import type {
   EntryView,
   MyDocumentList,
   OpenDocumentList,
+  OwnComment,
   OwnDocument,
   TodayClassEntry,
   TodayEntries,
@@ -119,7 +120,7 @@ export function storeOwnDocument(queryClient: QueryClient, document: OwnDocument
         ...document,
         view: 'owner',
         comments: [],
-        myComment: null,
+        ownComments: [],
         audio: [],
         homework: null,
         reviewed: false,
@@ -204,6 +205,55 @@ export function useWithdraw(id: string) {
     },
   });
 }
+/** A write to one of the author's own comments (D44): a new one when `commentId` is absent. */
+export interface OwnCommentWrite {
+  commentId?: string;
+  body: string;
+  state: 'draft' | 'submitted';
+}
+
+/** The author's own comments on their entry (D44): add, change or take back, delete. */
+export function useOwnComments(documentId: string) {
+  const queryClient = useQueryClient();
+  const update = (change: (old: OwnComment[]) => OwnComment[]) => {
+    queryClient.setQueryData<EntryView>(diaryKeys.entry(documentId), (old) =>
+      old?.view === 'owner' ? { ...old, ownComments: change(old.ownComments) } : old,
+    );
+    void queryClient.invalidateQueries({ queryKey: ['documents', 'mine'] });
+  };
+  const save = useMutation({
+    mutationFn: ({ commentId, ...body }: OwnCommentWrite) =>
+      commentId
+        ? api<OwnComment>('PUT', `/api/documents/${documentId}/comments/${commentId}`, body)
+        : api<OwnComment>('POST', `/api/documents/${documentId}/comments`, body),
+    onSuccess: (saved) =>
+      update((old) =>
+        old.some((c) => c.id === saved.id)
+          ? old.map((c) => (c.id === saved.id ? saved : c))
+          : [...old, saved],
+      ),
+  });
+  const remove = useMutation({
+    mutationFn: (commentId: string) =>
+      api<{ ok: true }>('DELETE', `/api/documents/${documentId}/comments/${commentId}`),
+    onSuccess: (_ok, commentId) => update((old) => old.filter((c) => c.id !== commentId)),
+  });
+  return { save, remove };
+}
+
+/** A class admin sends a submitted comment back to its writer as a draft (D44). */
+export function useUnpublishComment(documentId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (commentId: string) =>
+      api<{ ok: true }>('POST', `/api/documents/${documentId}/comments/${commentId}/unpublish`),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: diaryKeys.all });
+      void queryClient.invalidateQueries({ queryKey: ['leader'] });
+    },
+  });
+}
+
 /** What can be translated: an entry, a comment, an announcement or a reply (spec §8). */
 export type TranslateSource =
   { documentId: string } | { commentId: string } | { announcementId: string } | { replyId: string };

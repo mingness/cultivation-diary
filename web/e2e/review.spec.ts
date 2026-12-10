@@ -1,20 +1,30 @@
 /**
- * Class admins review in Class (D42, FRONTEND.md §4.9, spec §6.3–6.4, §5.3–5.4): whole entries with the comment
- * editor and Stop sharing, under To leaders (a COURSE_LEADER's month of entries sent to leaders only), the
- * shared entries, or Unread. Each test's student writes a fresh entry through the API, so tests never depend
+ * Reviewing and commenting in Class (D42, D44, FRONTEND.md §4.9, spec §6.3–6.4, §5.3–5.4): whole entries with
+ * the comment editor and Stop sharing, under To leaders (a COURSE_LEADER's month of entries sent to leaders
+ * only) or the shared entries; classmates and the author comment too. Which lists hold what, and the comment
+ * rules, are proven in the integration tests. Each test's student writes a fresh entry through the API, so tests never depend
  * on each other or on the other project sharing the same leader.
  */
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, test, thisMonth } from './fixtures.js';
+import { clearToday, expect, test, thisMonth } from './fixtures.js';
 
 interface Created {
   id: string;
   title: string;
 }
 
-/** The student creates and submits an entry (and optionally shares it with their class), through the API. */
-async function submittedEntry(page: Page, word: string, share = false): Promise<Created> {
+/**
+ * The student creates and submits today's entry (and optionally shares it with their class), through the API.
+ * Their earlier entries for today move out of the way first (D43: one Diary entry a day).
+ */
+async function submittedEntry(
+  page: Page,
+  user: string,
+  word: string,
+  share = false,
+): Promise<Created> {
+  await clearToday(user);
   const title = `${word} ${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
   const me = await (await page.request.get('/api/me')).json();
   const headers = { 'x-csrf-token': me.csrfToken as string };
@@ -44,17 +54,6 @@ async function ownerView(page: Page, id: string) {
   return (await page.request.get(`/api/documents/${id}`)).json();
 }
 
-/** A call as the signed-in user of `page`, with its CSRF token. */
-async function apiAs(page: Page, method: 'POST' | 'PUT', path: string, data: object) {
-  const me = await (await page.request.get('/api/me')).json();
-  const response = await page.request.fetch(path, {
-    method,
-    headers: { 'x-csrf-token': me.csrfToken as string },
-    data,
-  });
-  expect(response.ok(), `${method} ${path}`).toBe(true);
-}
-
 /** Opens the filters, which fold under a summary line on phones. */
 async function openFilters(page: Page) {
   // The screen loads lazily: wait for its filters, folded (phones) or beside the feed.
@@ -81,10 +80,11 @@ const toLeaders = () => `/class?type=leaders&month=${thisMonth()}`;
 
 test('an entry sent to leaders is under To leaders; a draft comment stays hidden until it is submitted', async ({
   userPage,
+  user,
   leaderPage: page,
   t,
 }) => {
-  const entry = await submittedEntry(userPage, 'Review');
+  const entry = await submittedEntry(userPage, user, 'Review');
   await page.goto(toLeaders());
   const item = await inFeed(page, entry.title);
 
@@ -112,10 +112,11 @@ test('an entry sent to leaders is under To leaders; a draft comment stays hidden
 
 test('a posted comment reads like the others until 編輯 opens it again', async ({
   userPage,
+  user,
   leaderPage: page,
   t,
 }) => {
-  const entry = await submittedEntry(userPage, 'Posted');
+  const entry = await submittedEntry(userPage, user, 'Posted');
   await page.goto(toLeaders());
   const item = await inFeed(page, entry.title);
   await item.getByRole('button', { name: t('comment.write') }).click();
@@ -134,10 +135,11 @@ test('a posted comment reads like the others until 編輯 opens it again', async
 
 test('a shared entry is in Class with its chip and a small Stop sharing, never under To leaders', async ({
   userPage,
+  user,
   leaderPage: page,
   t,
 }) => {
-  const entry = await submittedEntry(userPage, 'Shared', true);
+  const entry = await submittedEntry(userPage, user, 'Shared', true);
   await page.goto(toLeaders());
   await expect(page.getByRole('heading', { name: t('class.title') }).first()).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: entry.title })).toHaveCount(0);
@@ -160,10 +162,11 @@ test('a shared entry is in Class with its chip and a small Stop sharing, never u
 
 test('changing the filter with an unsaved comment asks first', async ({
   userPage,
+  user,
   leaderPage: page,
   t,
 }) => {
-  const entry = await submittedEntry(userPage, 'Unsaved');
+  const entry = await submittedEntry(userPage, user, 'Unsaved');
   await page.goto(toLeaders());
   const item = await inFeed(page, entry.title);
   await item.getByRole('button', { name: t('comment.write') }).click();
@@ -179,124 +182,82 @@ test('changing the filter with an unsaved comment asks first', async ({
   );
 });
 
-test.describe('one project only (the projects sharing a leader read each other’s unread entries)', () => {
-  test.skip(({ lang, viewport }) => lang !== 'en' || (viewport?.width ?? 0) < 1024);
-
-  test('the Unread list pages, with an adjustable page size', async ({
-    userPage,
-    leaderPage: page,
-    t,
-  }) => {
-    // Enough unread entries of this test's own that page 2 still exists after page 1's is read.
-    for (const word of ['Page a', 'Page b', 'Page c']) await submittedEntry(userPage, word);
-    await page.goto('/class?unread=true&size=1');
-    const pages = page.getByRole('navigation', { name: t('review.pages') });
-    await pages.getByRole('button', { name: t('review.page', { n: 2 }), exact: true }).click();
-    await expect(page).toHaveURL(/page=2/);
-    await expect(
-      pages.getByRole('button', { name: t('review.page', { n: 2 }), exact: true }),
-    ).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('ol > li')).toHaveCount(1);
-  });
-});
-
-test('choosing a student under To leaders shows their entries', async ({
+test('everyone comments on a shared entry: a classmate once, the author their own, and a leader unpublishes', async ({
   userPage,
-  leaderPage: page,
-}) => {
-  const entry = await submittedEntry(userPage, 'Month');
-  const me = await (await userPage.request.get('/api/me')).json();
-  // Names show as 陳明德 or Michael Chen, depending on the script: the given name is in both.
-  const name = me.user.profile.givenName as string;
-  await page.goto(toLeaders());
-  await openFilters(page);
-  await page.getByRole('button', { name: new RegExp(name) }).click();
-  await expect(page).toHaveURL(/user=/);
-  await inFeed(page, entry.title);
-});
-
-test('a class admin comments on a shared entry in Class; classmates read it there without an editor', async ({
-  userPage,
+  user,
+  classmatePage: classmate,
   leaderPage: page,
   t,
 }) => {
-  const entry = await submittedEntry(userPage, 'Shared', true);
-  await page.goto(`/class?type=diaries&month=${thisMonth()}`);
-  const item = await inFeed(page, entry.title);
-  await item.getByRole('button', { name: t('comment.write') }).click();
-  await item.getByRole('textbox', { name: t('comment.body') }).click();
-  await page.keyboard.type('Well done.');
-  await item.getByRole('button', { name: t('comment.submit') }).click();
-  await expect(item.getByRole('button', { name: t('comment.edit') })).toBeVisible();
+  const entry = await submittedEntry(userPage, user, 'Everyone', true);
+  const shared = `/class?type=diaries&month=${thisMonth()}`;
 
-  // The student (here, the author) reads it in Class: comments are listed, with nothing to write in.
-  await userPage.goto(`/class?type=diaries&month=${thisMonth()}`);
-  const theirs = await inFeed(userPage, entry.title);
-  await expect(theirs.getByText('Well done.')).toBeVisible();
-  await expect(theirs.getByRole('button', { name: t('comment.write') })).toHaveCount(0);
-});
+  // A classmate reads it in Class and writes their one comment (D44).
+  await classmate.goto(shared);
+  const theirs = await inFeed(classmate, entry.title);
+  await theirs.getByRole('button', { name: t('comment.write') }).click();
+  await theirs.getByRole('textbox', { name: t('comment.body') }).click();
+  await classmate.keyboard.type('That sounds hard.');
+  await theirs.getByRole('button', { name: t('comment.submit') }).click();
+  await expect(theirs.getByRole('button', { name: t('comment.edit') })).toBeVisible();
 
-test('未讀 lists what the leader hasn’t read, until they read it, and again after an update', async ({
-  userPage,
-  leaderPage: page,
-  t,
-}) => {
-  const entry = await submittedEntry(userPage, 'Unread');
-  // Old 批閱 links land in Class (D42).
-  await page.goto('/review?unread=true');
-  await expect(page).toHaveURL(/\/class\?unread=true$/);
-  await expect(
-    page.getByRole('heading', { name: t('review.unreadHeading') }).first(),
-  ).toBeVisible();
-  // Reading it in the feed is what the server records.
-  await inFeed(page, entry.title);
+  // The author sees it under their entry, and adds a comment of their own, marked as the author's.
+  await userPage.goto('/diary');
+  const own = await inFeed(userPage, entry.title);
+  await expect(own.getByText('That sounds hard.')).toBeVisible();
+  await own.getByRole('button', { name: t('comment.add') }).click();
+  await own.getByRole('textbox', { name: t('comment.body') }).click();
+  await userPage.keyboard.type('Thank you, it is better now.');
+  await own.getByRole('button', { name: t('comment.submit') }).click();
+  const mine = own.getByRole('listitem').filter({ hasText: 'Thank you, it is better now.' });
+  await expect(mine.getByText(t('comment.byAuthor'), { exact: true })).toBeVisible();
+  // Comment cards have no reply: only my own has Edit.
+  await expect(own.getByRole('button', { name: t('comment.edit') })).toHaveCount(1);
 
-  // Pressing 未讀 again refreshes the list, which held still while reading.
-  await openFilters(page);
-  // "未讀 3 篇" / "3 unread": the word, whatever the count.
-  const unread = page.getByRole('button', { name: new RegExp(t('review.unread'), 'i') });
-  await unread.click();
-  await expect(page.getByRole('listitem').filter({ hasText: entry.title })).toHaveCount(0);
-
-  await apiAs(userPage, 'POST', `/api/documents/${entry.id}/submit`, {
-    title: entry.title,
-    body: '<p>今天念佛，又加了一句。</p>',
-  });
-  await unread.click();
-  await expect(page.getByRole('listitem').filter({ hasText: entry.title })).toHaveCount(1);
-});
-
-test('a TA isn’t offered To leaders, and asking for it shows everything', async ({ taPage, t }) => {
-  await taPage.goto(toLeaders());
-  await openFilters(taPage);
-  await expect(taPage.getByRole('radio', { name: t('class.typeAll') })).toBeChecked();
-  await expect(taPage.getByRole('radio', { name: t('class.typeLeaders') })).toHaveCount(0);
-});
-
-test('reviewing in Class passes axe in both themes and fits at the largest text size', async ({
-  leaderPage: page,
-  t,
-}) => {
-  await page.goto(toLeaders());
-  const first = page
+  // A leader unpublishes the classmate's comment; it goes back to them as a draft, marked.
+  await page.goto(shared);
+  const reviewed = await inFeed(page, entry.title);
+  await reviewed
     .getByRole('listitem')
-    .filter({ has: page.getByRole('article') })
-    .first();
-  await expect(first).toBeVisible();
-  // With a comment editor open as well.
-  await page
-    .getByRole('button', { name: t('comment.write') })
-    .first()
+    .filter({ hasText: 'That sounds hard.' })
+    .getByRole('button', { name: t('comment.unpublish') })
     .click();
-  await openFilters(page);
-  for (const scheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    const results = await new AxeBuilder({ page }).analyze();
-    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target)}`)).toEqual([]);
-  }
-  await page.evaluate(() => (document.documentElement.style.fontSize = '22px'));
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
+  await page
+    .getByRole('dialog', { name: t('comment.unpublishTitle') })
+    .getByRole('button', { name: t('comment.unpublish') })
+    .click();
+  await expect(page.getByText(t('comment.unpublishDone'))).toBeVisible();
+  await classmate.reload();
+  const again = await inFeed(classmate, entry.title);
+  await expect(again.getByText(t('comment.unpublished'))).toBeVisible();
+  await expect(again.getByRole('button', { name: t('comment.submit') })).toBeDisabled();
 });
+
+test(
+  'reviewing in Class passes axe in both themes and fits at the largest text size',
+  { tag: '@every' },
+  async ({ leaderPage: page, t }) => {
+    await page.goto(toLeaders());
+    const first = page
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('article') })
+      .first();
+    await expect(first).toBeVisible();
+    // With a comment editor open as well.
+    await page
+      .getByRole('button', { name: t('comment.write') })
+      .first()
+      .click();
+    await openFilters(page);
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      const results = await new AxeBuilder({ page }).analyze();
+      expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target)}`)).toEqual([]);
+    }
+    await page.evaluate(() => (document.documentElement.style.fontSize = '22px'));
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  },
+);

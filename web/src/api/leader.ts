@@ -74,8 +74,9 @@ export function useSaveMyComment(documentId: string) {
     mutationFn: (body: { body: string; state: 'draft' | 'submitted' }) =>
       api<z.infer<typeof MyComment>>('PUT', `/api/documents/${documentId}/comments/mine`, body),
     onSuccess: (myComment) => {
+      // Every reader's own comment (D44): a leader's, a TA's or a classmate's.
       queryClient.setQueryData<EntryView>(diaryKeys.entry(documentId), (old) =>
-        old && old.view !== 'reader' ? { ...old, myComment } : old,
+        old && old.view !== 'owner' ? { ...old, myComment } : old,
       );
       // The lists' "my comment" chips follow.
       void queryClient.invalidateQueries({ queryKey: ['leader', 'documents'] });

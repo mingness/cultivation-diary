@@ -98,32 +98,34 @@ test('a student finds homework in To do, hides it, then answers it from Class fo
   await expect(page.getByRole('heading', { name: title })).toBeAttached();
 });
 
-test('the homework screens pass axe in both themes and fit the phone at the largest text', async ({
-  userPage: page,
-  taPage,
-  t,
-}) => {
-  // The seeded TA's prompt, whatever this project's student has done with it.
-  const month = thisMonth();
-  const list = await (await page.request.get(`/api/announcements?month=${month}`)).json();
-  const seeded = (list.pinned as { id: string; kind: string }[]).find((a) => a.kind === 'homework');
-  expect(seeded).toBeTruthy();
+test(
+  'the homework screens pass axe in both themes and fit the phone at the largest text',
+  { tag: '@every' },
+  async ({ userPage: page, taPage, t }) => {
+    // The seeded TA's prompt, whatever this project's student has done with it.
+    const month = thisMonth();
+    const list = await (await page.request.get(`/api/announcements?month=${month}`)).json();
+    const seeded = (list.pinned as { id: string; kind: string }[]).find(
+      (a) => a.kind === 'homework',
+    );
+    expect(seeded).toBeTruthy();
 
-  const screens: [Page, string, string][] = [
-    [page, '/diary', t('diary.title')],
-    [page, `/class/homework/${seeded!.id}`, t('homework.sharedTitle')],
-    [page, `/diary/new/edit?homework=${seeded!.id}`, t('editor.newTitle')],
-    // What class admins see of a prompt: who has responded, and the responses.
-    [taPage, `/class/homework/${seeded!.id}`, t('homework.whoTitle')],
-  ];
-  for (const [page, path, heading] of screens) {
-    await page.goto(path);
-    await expect(page.getByRole('heading', { name: heading })).toBeAttached();
-    for (const scheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await expectNoAxeViolations(page);
+    const screens: [Page, string, string][] = [
+      [page, '/diary', t('diary.title')],
+      [page, `/class/homework/${seeded!.id}`, t('homework.sharedTitle')],
+      [page, `/diary/new/edit?homework=${seeded!.id}`, t('editor.newTitle')],
+      // What class admins see of a prompt: who has responded, and the responses.
+      [taPage, `/class/homework/${seeded!.id}`, t('homework.whoTitle')],
+    ];
+    for (const [page, path, heading] of screens) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { name: heading })).toBeAttached();
+      for (const scheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await expectNoAxeViolations(page);
+      }
+      await page.evaluate(() => (document.documentElement.style.fontSize = '22px'));
+      await expectNoSidewaysScroll(page);
     }
-    await page.evaluate(() => (document.documentElement.style.fontSize = '22px'));
-    await expectNoSidewaysScroll(page);
-  }
-});
+  },
+);

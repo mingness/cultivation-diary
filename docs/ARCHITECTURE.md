@@ -518,9 +518,10 @@ any submitted entry, their own included, and the review lists include their own 
   - Every comment has the same limits, whoever writes it (D44, §8.18): no photos, and 1,000 visible
     characters on submit (a draft may be longer); 30 submitted a day, warning at 15. Refusals are recorded as
     for entries (D28). A submitted comment also needs some visible text.
-  - The owner's `GET /api/documents/:id` returns submitted comments with `isNew` and then marks exactly those
-    seen. A reader's own comment is always `myComment`, never one of `comments`, in every view. The author's
-    own comments are listed with the others, editable by them, and never marked new.
+  - The owner's `GET /api/documents/:id` returns everyone else's submitted comments with `isNew` and then
+    marks exactly those seen, and the author's own as `ownComments` (every state, never marked new). A
+    reader's own comment is `myComment` in the leader and reader views, never one of `comments`; there the
+    author's submitted comments are among `comments`, marked `byOwner`.
 
 ### 8.4 Pages
 
@@ -1424,6 +1425,12 @@ Built before Phase E's recordings (slices 29–30), which are set aside for now.
 45. **Everyone comments:** the comment action for every reader, one set of limits for every comment (no
     photos, 1,000 characters, 30 a day), the author's own comments (any number), unpublish for class
     admins, the comment editor on shared entries for classmates; withdraw refused after any comment.
+    *(Built 2026-12-10: migration 0022 (`by_owner`, `unpublished_by`/`unpublished_at`, the one-per-reader
+    index, `comment_unpublished`); `services/diary/comments.ts` (`saveMyComment`, `addOwnComment`,
+    `updateOwnComment`, `deleteOwnComment`, `unpublishComment`); the owner's view has `ownComments` and
+    readers' have `myComment`; `unpublished_by` clears at the writer's first edit, which is what lets an
+    unpublished comment go up again; web `CommentBox` (no photo button) in every view, `OwnerComments`,
+    `UnpublishButton`; tests in `comments.test.ts` and the policy table.)*
 46. **Kept accounts (D47):** `users.deleted_at`; deleting marks the account instead of removing it (sessions,
     devices, password, authenticator and email cleared); Former and a greyed icon wherever a deleted
     account's name shows; people shown with their current role; the seed's former leader becomes a deleted

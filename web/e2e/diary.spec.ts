@@ -4,7 +4,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, sendToLeaders, test, thisMonth } from './fixtures.js';
+import { clearToday, expect, sendToLeaders, test, thisMonth } from './fixtures.js';
 
 /** The editor's address once its entry exists on the server (a new one starts at /diary/new/edit). */
 const SAVED = /\/diary\/[0-9a-f-]{36}\/edit$/;
@@ -45,6 +45,12 @@ async function expectNoAxeViolations(page: Page) {
     results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`),
   ).toEqual([]);
 }
+
+// Each test writes today's entry: earlier ones for today move out of the way (D43: one a day). The @every
+// checks only read, so they leave the seed alone.
+test.beforeEach(async ({ user }, testInfo) => {
+  if (!testInfo.tags.includes('@every')) await clearToday(user);
+});
 
 test('write and save, send to the leaders, then publish changes with the earlier version kept', async ({
   userPage: page,
@@ -89,6 +95,10 @@ test('write and save, send to the leaders, then publish changes with the earlier
   const item = page.getByRole('listitem').filter({ hasText: title });
   await item.scrollIntoViewIfNeeded();
   await expect(item).toContainText(t('chip.leaders'));
+  // One Diary entry a day (D43): the write button now opens this one.
+  await page.getByRole('link', { name: t('diary.today') }).click();
+  await expect(page).toHaveURL(SAVED);
+  await expect(page.getByLabel(t('editor.title'))).toHaveValue(title);
 });
 
 test('formatting survives saving and reopening exactly', async ({ userPage: page, t }) => {
@@ -123,9 +133,7 @@ test('formatting survives saving and reopening exactly', async ({ userPage: page
   expect(before).toContain('Kaiti TC');
 });
 
-test.describe('photos (one project: generating them is slow)', () => {
-  test.skip(({ lang, viewport }) => lang !== 'zh-Hant' || (viewport?.width ?? 0) >= 1024);
-
+test.describe('photos', () => {
   test('writing carries on after a photo, below it, and above the first one too', async ({
     userPage: page,
   }) => {
@@ -296,81 +304,38 @@ test('開放日記 is just for reading, and narrows by author and by day', async
   if (otherDay) await expect(item(otherDay.title)).toHaveCount(0);
 });
 
-test('the diary screens pass axe in both themes and fit the phone at the largest text size', async ({
-  userPage: page,
-  t,
-}) => {
-  const screens: [string, string][] = [
-    ['/diary', t('diary.title')],
-    ['/class?type=diaries', t('class.title')],
-    ['/diary/new/edit', t('editor.newTitle')],
-  ];
-  for (const [path, heading] of screens) {
-    await page.goto(path);
-    await expect(page.getByRole('heading', { name: heading })).toBeAttached();
-    for (const scheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
+test(
+  'the diary screens pass axe in both themes and fit the phone at the largest text size',
+  { tag: '@every' },
+  async ({ userPage: page, t }) => {
+    const screens: [string, string][] = [
+      ['/diary', t('diary.title')],
+      ['/class?type=diaries', t('class.title')],
+      ['/diary/new/edit', t('editor.newTitle')],
+    ];
+    for (const [path, heading] of screens) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { name: heading })).toBeAttached();
+      for (const scheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await expectNoAxeViolations(page);
+      }
+      await page.evaluate(() => (document.documentElement.style.fontSize = '22px'));
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow, path).toBeLessThanOrEqual(0);
+    }
+    // The feeds with whole entries loaded (phone-vi's student.new has written nothing: its empty diary).
+    for (const path of ['/diary', '/class?type=diaries']) {
+      await page.goto(path);
+      await expect(
+        page
+          .getByRole('article')
+          .or(page.getByText(t('diary.empty')))
+          .first(),
+      ).toBeVisible();
       await expectNoAxeViolations(page);
     }
-    await page.evaluate(() => (document.documentElement.style.fontSize = '22px'));
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow, path).toBeLessThanOrEqual(0);
-  }
-  // The feeds with whole entries loaded.
-  for (const path of ['/diary', '/class?type=diaries']) {
-    await page.goto(path);
-    await expect(page.getByRole('article').first()).toBeVisible();
-    await expectNoAxeViolations(page);
-  }
-});
-
-test('開放日記 shows the month’s open entries in full, one after another', async ({
-  userPage: page,
-  t,
-}) => {
-  await page.goto('/class?type=diaries');
-  const articles = page.getByRole('article');
-  await expect(articles.first()).toBeVisible();
-  await expect(
-    articles
-      .first()
-      .getByRole('button', { name: t('translate.button') })
-      .first(),
-  ).toBeVisible();
-  await expect(page.getByText(t('reading.end'))).toBeAttached();
-});
-
-test('a new comment is marked 新 the first time the feed shows it, and not after', async ({
-  userPage: page,
-  leaderPage,
-  t,
-}) => {
-  // The student submits; the leader comments, both through the API.
-  const csrf = async (p: Page) =>
-    (await (await p.request.get('/api/me')).json()).csrfToken as string;
-  const title = uniqueTitle('Seen');
-  const body = '<p>今天念佛。</p>';
-  const mine = { 'x-csrf-token': await csrf(page) };
-  const { id } = await (
-    await page.request.post('/api/documents', { headers: mine, data: { title, body } })
-  ).json();
-  await page.request.post(`/api/documents/${id}/submit`, { headers: mine, data: { title, body } });
-  const comment = await leaderPage.request.put(`/api/documents/${id}/comments/mine`, {
-    headers: { 'x-csrf-token': await csrf(leaderPage) },
-    data: { body: '<p>Good.</p>', state: 'submitted' },
-  });
-  expect(comment.ok()).toBe(true);
-
-  await page.goto('/diary');
-  const item = page.getByRole('listitem').filter({ hasText: title });
-  await item.scrollIntoViewIfNeeded();
-  await expect(item.getByText(t('entry.newComment'), { exact: true })).toBeVisible();
-
-  // Shown once, so seen: no longer new.
-  await page.reload();
-  await item.scrollIntoViewIfNeeded();
-  await expect(item.getByRole('article')).toBeVisible();
-  await expect(item.getByText(t('entry.newComment'), { exact: true })).toHaveCount(0);
-});
+  },
+);

@@ -79,7 +79,7 @@ show (the seed command prints the same list; `server/src/services/seed.ts` has t
 | `ta.helper` | TA | Reviews shared entries only (D41): entries sent to leaders only never appear in their lists (no To leaders filter). Keeps a diary (one entry sent to leaders, one shared), comments, set the homework due soon, answered one, has a homework draft |
 | `leader.english` | COURSE_LEADER | A shared entry, comments (one on a Vietnamese entry), a homework prompt with no due date and not pinned |
 | `student.full` | NORMAL_USER | Every entry state: draft, shared, unshared by a leader, 4 updates (history keeps the newest 3), 2 photos, a long entry (length counter), a draft too long to submit, new, seen and draft comments, a former leader's comment, an entry last month; a Class draft never posted, from two days ago, which Class's + Write carries into today (D43). Homework: reviewed with a comment; another changed after review (sent again) |
-| `student.shared` | NORMAL_USER | Shares entries with the class (one last month) and both homework responses |
+| `student.shared` | NORMAL_USER | Shares entries with the class (one last month) and both homework responses; today's shared entry has a classmate's comment, one `leader.reviewer` unpublished (`student.commented`'s, back with them as a draft) and the author's own thanks (D44) |
 | `student.commented` | NORMAL_USER | A private entry with a submitted and a draft comment |
 | `student.daily` | NORMAL_USER | Reports 1080 every day; one shared entry with a TA's and an English comment; today's Class entry, posted (D43); hasn't answered either homework (one overdue) |
 | `student.new` | NORMAL_USER | No entries yet (empty diary); one count; hid the overdue homework |
