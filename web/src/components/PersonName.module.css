@@ -1,0 +1,9 @@
+/* Greyed: the writing stays readable, its writer is no longer in the class (D47). */
+.former {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  color: var(--muted);
+  font-weight: 400;
+}

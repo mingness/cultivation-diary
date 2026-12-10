@@ -265,7 +265,7 @@ describe('comments (spec §5.4)', () => {
     ]);
   });
 
-  it('a deleted leader’s submitted comment stays, from a former leader, for owner and other leaders', async () => {
+  it('a deleted leader’s submitted comment stays under their name, marked Former and uncoloured (D47)', async () => {
     const owner = await person();
     const [gone, stays] = [await person('COURSE_LEADER'), await person('COURSE_LEADER')];
     const id = await entry(owner, 'f', '<p>x</p>');
@@ -279,7 +279,7 @@ describe('comments (spec §5.4)', () => {
     });
     for (const who of [owner, stays]) {
       expect((await view(who, id)).comments).toMatchObject([
-        { authorName: null, body: '<p>parting words</p>' },
+        { authorFormer: true, authorColour: null, body: '<p>parting words</p>' },
       ]);
     }
   });

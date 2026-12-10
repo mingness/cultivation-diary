@@ -101,6 +101,8 @@ export async function submittedComments(
       byOwner: r.byOwner,
       authorColour: author?.leaderColour ?? null,
       authorName: author?.name ?? null,
+      // A comment kept from before D47 may have no author left: also a former member.
+      authorFormer: author ? author.former : true,
       authorTa: author?.ta ?? false,
       submittedAt: submittedAt.toISOString(),
       submittedAtDate: submittedAt,

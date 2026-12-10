@@ -80,6 +80,11 @@ export const users = pgTable(
     /** The user's profile DEK, wrapped by PROFILE_KEYRING. */
     profileDekWrapped: bytea('profile_dek_wrapped').notNull(),
     lastLoginAt: timestamptz('last_login_at'),
+    /**
+     * The account was deleted (D47): it is kept, so everything it wrote stays under its name (shown as
+     * Former), but it can never sign in again and leaves every list of the class.
+     */
+    deletedAt: timestamptz('deleted_at'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
   },

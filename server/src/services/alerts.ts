@@ -55,7 +55,14 @@ async function adminRecipients(ctx: AppContext): Promise<string[]> {
   const rows = await ctx.db
     .select({ email: users.email })
     .from(users)
-    .where(and(eq(users.role, 'SYS_ADMIN'), eq(users.resetPending, false), isNotNull(users.email)));
+    .where(
+      and(
+        eq(users.role, 'SYS_ADMIN'),
+        eq(users.resetPending, false),
+        isNotNull(users.email),
+        isNull(users.deletedAt),
+      ),
+    );
   return rows.map((r) => r.email).filter((e): e is string => !!e);
 }
 

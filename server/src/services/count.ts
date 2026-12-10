@@ -6,7 +6,7 @@
  * encrypted; names for the latest-20 table come from profiles.
  */
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, gte, lte, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNull, lte, sql, type SQL } from 'drizzle-orm';
 import {
   COUNT_LIMITS,
   COUNT_WARNING,
@@ -372,6 +372,8 @@ export async function adminCountUsers(ctx: AppContext) {
     })
     .from(users)
     .leftJoin(countSettings, eq(countSettings.userId, users.id))
+    // Deleted accounts (D47) leave the list; their reports still count in every total.
+    .where(isNull(users.deletedAt))
     .orderBy(asc(users.username));
   const people = await peopleByIds(
     ctx,

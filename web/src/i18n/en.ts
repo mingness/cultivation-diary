@@ -139,7 +139,7 @@ export const en: Messages = {
   'entry.commentLabel': 'Comment:',
   'entry.newComment': 'New',
   'entry.leader': 'Leader {name}',
-  'entry.formerLeader': 'Former leader',
+  'person.former': 'Former',
   'entry.mine': 'Mine',
 
   'translate.button': 'Translate into English',
@@ -440,6 +440,7 @@ export const en: Messages = {
   'nav.documentsWide': 'Entries',
 
   'admin.resetPending': 'Waiting for a new password',
+  'users.statusDeleted': 'Deleted',
   'admin.totpOn': 'Authenticator on',
   'admin.actions': 'Actions',
 
@@ -511,7 +512,7 @@ export const en: Messages = {
   'users.deleteSelected': 'Delete selected students',
   'users.deleteSelectedTitle': 'Delete {n} students?',
   'users.deleteBody':
-    'Their entries, comments and counts are deleted with them, for good. This can’t be undone.',
+    'Their accounts are closed for good. Everything they wrote stays, under their names marked Former.',
   'users.deleted': '{n} users deleted.',
   'users.skipped': '{n} skipped: not students, or can’t be deleted.',
   'users.setPassword': 'Set password',
@@ -545,7 +546,7 @@ export const en: Messages = {
   'userForm.totpRemoved': 'Authenticator removed.',
   'userForm.danger': 'Delete account',
   'userForm.deleteBody':
-    'The account’s entries, comments and counts are deleted with it, for good. This can’t be undone.',
+    'The account is closed for good and can’t sign in again. Everything it wrote stays, under its name marked Former.',
   'userForm.deletedOne': 'User deleted.',
   'userForm.lastLogin': 'Last signed in {time}',
   'userForm.neverLoggedIn': 'Never signed in',

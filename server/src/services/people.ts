@@ -2,7 +2,7 @@
  * Display names for lists that show other people (leader screens, comment authors). Names live in the
  * encrypted profile, so each one is decrypted here; the app is small enough that doing so per request is fine.
  */
-import { asc, inArray } from 'drizzle-orm';
+import { and, asc, inArray, isNull } from 'drizzle-orm';
 import type { AppContext } from '../context.js';
 import { users } from '../db/schema.js';
 import { displayName, openProfile } from './profiles.js';
@@ -20,6 +20,11 @@ export interface Person {
   readonly leaderColour: number | null;
   /** A TA (D41), so the app says "TA" rather than "Leader" beside their colour. */
   readonly ta: boolean;
+  /**
+   * A deleted account (D47): shown greyed, with Former. People are shown as they are now, so a deleted account
+   * has no leader's colour or badge, whatever it was when it wrote.
+   */
+  readonly former: boolean;
 }
 
 const columns = {
@@ -28,12 +33,13 @@ const columns = {
   profileCt: users.profileCt,
   profileNonce: users.profileNonce,
   profileDekWrapped: users.profileDekWrapped,
+  deletedAt: users.deletedAt,
 };
 
 function toPerson(
   ctx: AppContext,
   leaders: ReadonlyMap<string, ClassAdmin>,
-  row: { id: string; username: string } & Parameters<typeof openProfile>[2],
+  row: { id: string; username: string; deletedAt: Date | null } & Parameters<typeof openProfile>[2],
 ): Person {
   return {
     id: row.id,
@@ -41,6 +47,7 @@ function toPerson(
     leaderColour: leaders.get(row.id)?.colour ?? null,
     ta: leaders.get(row.id)?.ta ?? false,
     name: displayName(openProfile(ctx.config.profileKeyring, row.id, row), row.username),
+    former: row.deletedAt !== null,
   };
 }
 
@@ -49,12 +56,15 @@ interface ClassAdmin {
   readonly ta: boolean;
 }
 
-/** Every current class admin's colour number and whether they're a TA, by user ID (see `Person`). */
+/**
+ * Every current class admin's colour number and whether they're a TA, by user ID (see `Person`). A deleted
+ * account (D47) is no class admin any more.
+ */
 async function leaderColours(ctx: AppContext): Promise<Map<string, ClassAdmin>> {
   const rows = await ctx.db
     .select({ id: users.id, role: users.role })
     .from(users)
-    .where(inArray(users.role, ['TA', 'COURSE_LEADER']))
+    .where(and(inArray(users.role, ['TA', 'COURSE_LEADER']), isNull(users.deletedAt)))
     .orderBy(asc(users.createdAt), asc(users.id));
   return new Map(rows.map((r, i) => [r.id, { colour: i, ta: r.role === 'TA' }]));
 }
@@ -64,7 +74,7 @@ export async function leaderColourOf(ctx: AppContext, userId: string): Promise<n
   return (await leaderColours(ctx)).get(userId)?.colour ?? null;
 }
 
-/** The people with these IDs, keyed by ID. Unknown IDs (e.g. deleted accounts) are simply absent. */
+/** The people with these IDs, keyed by ID, deleted accounts included (marked `former`, D47). */
 export async function peopleByIds(
   ctx: AppContext,
   ids: Iterable<string>,

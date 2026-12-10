@@ -10,6 +10,7 @@ import { ApiError } from '../../api/client.js';
 import { useMe } from '../../api/session.js';
 import { buttonClass } from '../../components/Button.js';
 import { Chip } from '../../components/Chip.js';
+import { PersonName } from '../../components/PersonName.js';
 import { ConfirmButton } from '../../components/ConfirmButton.js';
 import { Icon } from '../../components/Icon.js';
 import { Notice } from '../../components/Notice.js';
@@ -98,11 +99,11 @@ function AnnouncementArticle({
             {t('entry.newComment')}
           </Chip>
         )}
-        <span>
-          {a.authorName
+        <PersonName former={a.authorFormer}>
+          {a.authorName && !a.authorFormer
             ? t(a.authorTa ? 'entry.ta' : 'entry.leader', { name: a.authorName })
-            : t('entry.formerLeader')}
-        </span>
+            : (a.authorName ?? '')}
+        </PersonName>
         {a.publishedAt && <span>{formatDateTime(a.publishedAt, lang)}</span>}
         {a.editedAt && (
           <span>{t('announcement.edited', { time: formatTime(a.editedAt, lang) })}</span>

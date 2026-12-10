@@ -29,6 +29,7 @@ import { refreshAfterRead } from '../../api/leader.js';
 import { useSession } from '../../api/session.js';
 import { buttonClass } from '../../components/Button.js';
 import { Chip } from '../../components/Chip.js';
+import { PersonName } from '../../components/PersonName.js';
 import { Icon } from '../../components/Icon.js';
 import { useToast } from '../../components/Toast.js';
 import { useI18n } from '../../i18n/index.js';
@@ -183,7 +184,9 @@ export function EntryArticle({
               {adminName(entry.author.name || entry.author.username, entry.author.ta)}
             </span>
           ) : (
-            <span>{entry.author.name || entry.author.username}</span>
+            <PersonName former={entry.author.former}>
+              {entry.author.name || entry.author.username}
+            </PersonName>
           )
         ) : (
           context === 'read' &&

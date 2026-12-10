@@ -1,5 +1,5 @@
 /** What SYS_ADMINs see of the activity log (spec §6.5.5). Metadata only. */
-import { and, count, desc, eq, gte, lt, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, gte, isNull, lt, sql, type SQL } from 'drizzle-orm';
 import { addDays, dayStart, type ActivityKind } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { activityEvents, users } from '../db/schema.js';
@@ -84,6 +84,8 @@ export async function activitySummary(
       activityEvents,
       and(eq(activityEvents.userId, users.id), gte(activityEvents.createdAt, weekStart)),
     )
+    // Deleted accounts (D47) can't do anything any more.
+    .where(isNull(users.deletedAt))
     .groupBy(users.id);
 
   const storage = await storageBytesByUser(

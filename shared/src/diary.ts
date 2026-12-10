@@ -101,8 +101,10 @@ export const SubmittedComment = z.object({
   byOwner: z.boolean(),
   /** The writing leader's colour number (see `EntryAuthor`); null once they are no longer a leader. */
   authorColour: z.number().int().nullable(),
-  /** "family given", or the username without a name; null when the writer's account has been deleted. */
+  /** "family given", or the username without a name; null only for a comment from before D47 kept no author. */
   authorName: z.string().nullable(),
+  /** The writer's account was deleted (D47): shown greyed, with Former. */
+  authorFormer: z.boolean(),
   /** Written by a TA rather than a leader (D41). */
   authorTa: z.boolean(),
   submittedAt: z.iso.datetime(),
@@ -182,6 +184,8 @@ export const EntryAuthor = z.object({
   leaderColour: z.number().int().nullable(),
   /** A TA rather than a leader (D41); false for students. */
   ta: z.boolean(),
+  /** A deleted account (D47): shown greyed, with Former, and without a leader's colour. */
+  former: z.boolean(),
 });
 
 /**

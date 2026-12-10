@@ -30,7 +30,7 @@ import { roleKey } from './labels.js';
 import { SetPasswordButton } from './NewPassword.js';
 import styles from './admin.module.css';
 
-type StatusFilter = 'all' | 'reset_pending';
+type StatusFilter = 'all' | 'reset_pending' | 'deleted';
 
 export function UsersScreen() {
   const { t } = useI18n();
@@ -40,14 +40,16 @@ export function UsersScreen() {
   const q = params.get('q') ?? '';
   const roleParam = params.get('role');
   const role = Role.safeParse(roleParam).success ? (roleParam as AdminUser['role']) : undefined;
-  const status: StatusFilter = params.get('status') === 'reset_pending' ? 'reset_pending' : 'all';
+  const statusParam = params.get('status');
+  const status: StatusFilter =
+    statusParam === 'reset_pending' || statusParam === 'deleted' ? statusParam : 'all';
   const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1);
   const size = Math.min(100, Math.max(1, Math.trunc(Number(params.get('size'))) || 20));
 
   const users = useAdminUsers({
     ...(q ? { q } : {}),
     ...(role ? { role } : {}),
-    ...(status === 'reset_pending' ? { status } : {}),
+    ...(status !== 'all' ? { status } : {}),
     page,
     size,
   });
@@ -80,7 +82,8 @@ export function UsersScreen() {
   });
 
   // The server's batch delete takes these two roles only (spec §6.5).
-  const deletable = (user: AdminUser) => user.role === 'NORMAL_USER' && user.id !== me.id;
+  const deletable = (user: AdminUser) =>
+    user.role === 'NORMAL_USER' && user.id !== me.id && user.status !== 'deleted';
   const toggle = (id: string) =>
     setSelected((current) => {
       const next = new Set(current);
@@ -132,6 +135,8 @@ export function UsersScreen() {
         options={[
           { value: 'all', label: t('users.everyone') },
           { value: 'reset_pending', label: t('users.waiting', { n: waiting ?? '…' }) },
+          // Deleted accounts are kept (D47), and listed only here.
+          { value: 'deleted', label: t('users.statusDeleted') },
         ]}
       />
 
@@ -251,6 +256,7 @@ function UserRow({
       <td>
         <span className={styles.actions}>
           {user.status === 'reset_pending' && <Chip tone="amber">{t('admin.resetPending')}</Chip>}
+          {user.status === 'deleted' && <Chip>{t('users.statusDeleted')}</Chip>}
           {user.totpEnabled && <Chip tone="green">{t('admin.totpOn')}</Chip>}
           {/* How to pass the new password on (spec §4.3). */}
           {user.status === 'reset_pending' && (
@@ -261,7 +267,8 @@ function UserRow({
       <td className={tableStyles.num}>{formatBytes(user.storageBytes)}</td>
       <td>{formatDiaryDate(user.createdAt.slice(0, 10), lang)}</td>
       <td>
-        <span className={styles.actions}>
+        {/* A deleted account is closed for good (D47): nothing left to do to it. */}
+        <span className={styles.actions} hidden={user.status === 'deleted'}>
           {user.status === 'reset_pending' && (
             <SetPasswordButton small userId={user.id} name={user.username} />
           )}

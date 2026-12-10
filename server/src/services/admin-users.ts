@@ -4,12 +4,15 @@
  * The last SYS_ADMIN can never be deleted or demoted. Every change that could reduce the number of admins
  * locks all admin rows first (SELECT … FOR UPDATE) and counts inside the same transaction, so two admins
  * demoting each other at the same moment can't both succeed and leave none.
+ *
+ * Deleting an account keeps it (D47): it is closed for good and leaves every list, but everything it wrote
+ * stays under its name. A deleted account counts for nothing here, the last-admin rule included.
  */
-import { and, asc, count, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNotNull, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { ErrorCode, type AdminUser, type Profile, type Role } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import type { Db } from '../db/client.js';
-import { announcements, comments, users } from '../db/schema.js';
+import { countSettings, users } from '../db/schema.js';
 import { usernamePatternToLike } from '../domain/admin/search.js';
 import { generatePassword, hashPassword } from '../domain/auth/passwords.js';
 import { HttpError } from '../http-errors.js';
@@ -39,7 +42,7 @@ export function toAdminUser(ctx: AppContext, row: UserRow, storageBytes: number)
     id: row.id,
     username: row.username,
     role: row.role,
-    status: row.resetPending ? 'reset_pending' : 'active',
+    status: row.deletedAt ? 'deleted' : row.resetPending ? 'reset_pending' : 'active',
     totpEnabled: row.totpEnabledAt !== null,
     email: row.email,
     displayName: displayName(profile, row.username),
@@ -55,8 +58,13 @@ export async function adminView(ctx: AppContext, row: UserRow): Promise<AdminUse
   return toAdminUser(ctx, row, await storageBytesFor(ctx, row.id));
 }
 
+/** A live account; a deleted one (D47) is gone as far as every admin action is concerned. */
 export async function getUser(ctx: AppContext, id: string): Promise<UserRow> {
-  const [row] = await ctx.db.select().from(users).where(eq(users.id, id)).limit(1);
+  const [row] = await ctx.db
+    .select()
+    .from(users)
+    .where(and(eq(users.id, id), isNull(users.deletedAt)))
+    .limit(1);
   if (!row) throw notFound();
   return row;
 }
@@ -64,7 +72,7 @@ export async function getUser(ctx: AppContext, id: string): Promise<UserRow> {
 export interface UserSearch {
   q?: string | undefined;
   role?: Role | undefined;
-  status?: 'active' | 'reset_pending' | undefined;
+  status?: 'active' | 'reset_pending' | 'deleted' | undefined;
   page: number;
   size: number;
 }
@@ -75,7 +83,12 @@ export async function searchUsers(ctx: AppContext, search: UserSearch) {
     conditions.push(sql`${users.username} ILIKE ${usernamePatternToLike(search.q)} ESCAPE '\\'`);
   }
   if (search.role) conditions.push(eq(users.role, search.role));
-  if (search.status) conditions.push(eq(users.resetPending, search.status === 'reset_pending'));
+  // Deleted accounts (D47) only when the filter asks for them.
+  if (search.status === 'deleted') conditions.push(isNotNull(users.deletedAt));
+  else {
+    conditions.push(isNull(users.deletedAt));
+    if (search.status) conditions.push(eq(users.resetPending, search.status === 'reset_pending'));
+  }
   const where = conditions.length ? and(...conditions) : undefined;
 
   const [{ total } = { total: 0 }] = await ctx.db
@@ -135,12 +148,12 @@ export async function adminCreateUser(
   }
 }
 
-/** Locks every SYS_ADMIN row for the rest of the transaction and returns how many there are. */
+/** Locks every live SYS_ADMIN row for the rest of the transaction and returns how many there are. */
 async function lockAdmins(tx: Tx): Promise<number> {
   const rows = await tx
     .select({ id: users.id })
     .from(users)
-    .where(eq(users.role, 'SYS_ADMIN'))
+    .where(and(eq(users.role, 'SYS_ADMIN'), isNull(users.deletedAt)))
     .for('update');
   return rows.length;
 }
@@ -159,7 +172,11 @@ export async function adminUpdateUser(
   try {
     updated = await ctx.db.transaction(async (tx) => {
       const adminCount = await lockAdmins(tx);
-      const [current] = await tx.select().from(users).where(eq(users.id, id)).for('update');
+      const [current] = await tx
+        .select()
+        .from(users)
+        .where(and(eq(users.id, id), isNull(users.deletedAt)))
+        .for('update');
       if (!current) throw notFound();
       if (
         current.role === 'SYS_ADMIN' &&
@@ -234,7 +251,41 @@ export async function adminResetTotp(ctx: AppContext, actorId: string, id: strin
   await revokeUserSessions(ctx, id);
 }
 
-/** Deletes a user and, through foreign keys, everything they own (spec §6.5). */
+/**
+ * Closes the accounts for good (D47) and keeps them: nothing they wrote is removed, and the username stays
+ * taken. What could reach them goes: the password (replaced by a value no password matches), the
+ * authenticator, the email (so no reset can find it) and automatic counting; the caller revokes sessions.
+ */
+async function markDeleted(tx: Tx, ids: readonly string[], now: Date): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const rows = await tx
+    .update(users)
+    .set({
+      deletedAt: now,
+      passwordHash: '!deleted',
+      email: null,
+      resetPending: false,
+      totpSecretCt: null,
+      totpSecretNonce: null,
+      totpEnabledAt: null,
+      totpLastStep: null,
+      totpPendingCt: null,
+      totpPendingNonce: null,
+      updatedAt: now,
+    })
+    .where(and(inArray(users.id, [...ids]), isNull(users.deletedAt)))
+    .returning({ id: users.id });
+  const marked = rows.map((r) => r.id);
+  if (marked.length > 0) {
+    await tx
+      .update(countSettings)
+      .set({ autoSubmit: false, updatedAt: now })
+      .where(inArray(countSettings.userId, marked));
+  }
+  return marked;
+}
+
+/** Deletes a user (spec §6.5, D47): the account is closed and kept, with everything it wrote. */
 export async function adminDeleteUser(ctx: AppContext, actorId: string, id: string): Promise<void> {
   if (actorId === id) throw selfAction('delete');
   await ctx.db.transaction(async (tx) => {
@@ -242,18 +293,13 @@ export async function adminDeleteUser(ctx: AppContext, actorId: string, id: stri
     const [target] = await tx
       .select({ role: users.role })
       .from(users)
-      .where(eq(users.id, id))
+      .where(and(eq(users.id, id), isNull(users.deletedAt)))
       .for('update');
     if (!target) throw notFound();
     if (target.role === 'SYS_ADMIN' && adminCount <= 1) throw lastAdmin();
-    // A deleted leader's submitted comments stay, shown as from a former leader; their drafts go (spec §5.4).
-    await tx.delete(comments).where(and(eq(comments.authorId, id), eq(comments.state, 'draft')));
-    // Likewise their published announcements stay, as a former leader's, and their drafts go (D32).
-    await tx
-      .delete(announcements)
-      .where(and(eq(announcements.authorId, id), eq(announcements.state, 'draft')));
-    await tx.delete(users).where(eq(users.id, id));
+    await markDeleted(tx, [id], ctx.clock());
   });
+  await revokeUserSessions(ctx, id);
 }
 
 /** Batch delete is for NORMAL_USER accounts only (spec §6.5); anything else is reported as skipped. */
@@ -263,11 +309,20 @@ export async function adminBatchDelete(
   ids: readonly string[],
 ): Promise<{ deleted: string[]; skipped: string[] }> {
   const unique = [...new Set(ids)];
-  const deleted = await ctx.db
-    .delete(users)
-    .where(and(inArray(users.id, unique), eq(users.role, 'NORMAL_USER'), ne(users.id, actorId)))
-    .returning({ id: users.id });
-  const deletedIds = new Set(deleted.map((r) => r.id));
+  const deleted = await ctx.db.transaction(async (tx) => {
+    const students = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(and(inArray(users.id, unique), eq(users.role, 'NORMAL_USER'), ne(users.id, actorId)))
+      .for('update');
+    return markDeleted(
+      tx,
+      students.map((s) => s.id),
+      ctx.clock(),
+    );
+  });
+  for (const id of deleted) await revokeUserSessions(ctx, id);
+  const deletedIds = new Set(deleted);
   return {
     deleted: unique.filter((id) => deletedIds.has(id)),
     skipped: unique.filter((id) => !deletedIds.has(id)),
@@ -288,13 +343,19 @@ export async function adminLock(ctx: AppContext, actorId: string, id: string): P
   if (actorId === id) throw selfAction('lock');
   await ctx.db.transaction(async (tx) => {
     await lockAdmins(tx);
-    const [target] = await tx.select().from(users).where(eq(users.id, id)).for('update');
+    const [target] = await tx
+      .select()
+      .from(users)
+      .where(and(eq(users.id, id), isNull(users.deletedAt)))
+      .for('update');
     if (!target) throw notFound();
     if (target.role === 'SYS_ADMIN') {
       const [{ usable } = { usable: 0 }] = await tx
         .select({ usable: count() })
         .from(users)
-        .where(and(eq(users.role, 'SYS_ADMIN'), eq(users.resetPending, false)));
+        .where(
+          and(eq(users.role, 'SYS_ADMIN'), eq(users.resetPending, false), isNull(users.deletedAt)),
+        );
       if (usable <= 1 && !target.resetPending) throw lastAdmin();
     }
     await tx

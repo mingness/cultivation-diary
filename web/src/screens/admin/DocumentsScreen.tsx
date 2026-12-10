@@ -183,7 +183,7 @@ function AnnouncementRow({ announcement: a }: { announcement: AdminAnnouncement 
   return (
     <tr>
       <td>{title}</td>
-      <td>{a.authorUsername ?? t('entry.formerLeader')}</td>
+      <td>{a.authorUsername ?? t('person.former')}</td>
       <td>
         <span className={styles.actions}>
           {a.state === 'published' ? (

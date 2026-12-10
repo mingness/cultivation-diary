@@ -11,6 +11,7 @@ import type { SubmittedComment } from '@diary/shared';
 import { useUnpublishComment } from '../../api/diary.js';
 import { Button } from '../../components/Button.js';
 import { Chip } from '../../components/Chip.js';
+import { PersonName } from '../../components/PersonName.js';
 import { ConfirmDialog } from '../../components/Dialog.js';
 import { useToast } from '../../components/Toast.js';
 import { useI18n, useT } from '../../i18n/index.js';
@@ -31,9 +32,9 @@ export function CommentList({
 }) {
   const { t, lang } = useI18n();
   if (comments.length === 0) return null;
-  /** A leader as "Leader …", a TA as "TA …" (D41), anyone else by name. */
+  /** A leader as "Leader …", a TA as "TA …" (D41), anyone else, and a deleted account, by name. */
   const writer = (comment: ListedComment) => {
-    if (!comment.authorName) return t('entry.formerLeader');
+    if (!comment.authorName || comment.authorFormer) return comment.authorName ?? '';
     if (comment.authorColour !== null) return t('entry.leader', { name: comment.authorName });
     if (comment.authorTa) return t('entry.ta', { name: comment.authorName });
     return comment.authorName;
@@ -46,7 +47,9 @@ export function CommentList({
         {comments.map((comment) => (
           <li key={comment.id} className={styles.card} style={leaderStyle(comment.authorColour)}>
             <div className={styles.meta}>
-              <span className={styles.author}>{writer(comment)}</span>
+              <PersonName former={comment.authorFormer} className={styles.author}>
+                {writer(comment)}
+              </PersonName>
               {comment.byOwner && <Chip tone="primary">{t('comment.byAuthor')}</Chip>}
               <span>{formatDateTime(comment.submittedAt, lang)}</span>
               {comment.isNew && (

@@ -1,6 +1,6 @@
 /** Creating and finding user accounts. */
 import { randomUUID } from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Profile, Role } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { users } from '../db/schema.js';
@@ -64,7 +64,10 @@ export async function createUser(ctx: AppContext, input: NewUser): Promise<UserR
   }
 }
 
-/** Case-insensitive, matching the unique index. */
+/**
+ * Case-insensitive, matching the unique index. A deleted account (D47) is never found: it can't sign in or ask
+ * for a reset, though its username stays taken.
+ */
 export async function findUserByUsername(
   ctx: AppContext,
   username: string,
@@ -72,12 +75,17 @@ export async function findUserByUsername(
   const [row] = await ctx.db
     .select()
     .from(users)
-    .where(sql`lower(${users.username}) = lower(${username.trim()})`)
+    .where(and(sql`lower(${users.username}) = lower(${username.trim()})`, isNull(users.deletedAt)))
     .limit(1);
   return row ?? null;
 }
 
+/** A live account by ID; a deleted one (D47) is never found, so its sessions can't load. */
 export async function findUserById(ctx: AppContext, id: string): Promise<UserRow | null> {
-  const [row] = await ctx.db.select().from(users).where(eq(users.id, id)).limit(1);
+  const [row] = await ctx.db
+    .select()
+    .from(users)
+    .where(and(eq(users.id, id), isNull(users.deletedAt)))
+    .limit(1);
   return row ?? null;
 }
