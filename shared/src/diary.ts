@@ -7,9 +7,22 @@ export const DocumentTitle = z.string().trim().max(ENTRY_LIMITS.titleChars);
 /** Rich text from the editor. The server sanitises it; anything outside the editor's allowlist is dropped. */
 export const DocumentBody = z.string().max(ENTRY_LIMITS.bodyBytes);
 
+/**
+ * Where an entry was written (D43): in the Diary (private until its author sends or shares it), in Class
+ * (always for the class), or in answer to a homework prompt (D41; outside the one-a-day rules, even once the
+ * prompt is deleted). Fixed when the entry is created.
+ */
+export const Origin = z.enum(['diary', 'class', 'homework']);
+export type Origin = z.infer<typeof Origin>;
+/** Where a new entry is written; a homework response says so with `homeworkId` instead. */
+export const WriteOrigin = z.enum(['diary', 'class']);
+export type WriteOrigin = z.infer<typeof WriteOrigin>;
+
 export const CreateDocumentRequest = z.object({
   title: DocumentTitle.default(''),
   body: DocumentBody.default(''),
+  /** Written in the Diary or in Class (D43); ignored for a homework response, whose origin is `homework`. */
+  origin: WriteOrigin.default('diary'),
   /** Answer this homework prompt (D41). Set only here: an entry never becomes a response later. */
   homeworkId: z.uuid().optional(),
 });
@@ -62,6 +75,8 @@ export const OwnDocument = z.object({
   /** The writer's day the entry was created (D45; spec §5.1: no backdating). */
   diaryDate: z.iso.date(),
   state: DocumentState,
+  /** Written in the Diary, in Class or for homework (D43). A Class entry is always for the class once posted. */
+  origin: Origin,
   access: Access,
   /**
    * A leader stopped sharing this entry and it hasn't been updated since; sharing it again waits for the
@@ -118,7 +133,30 @@ export const OwnerEntryView = OwnDocument.extend({
   homework: EntryHomework,
   /** A homework response a class admin has opened since it was last sent (D41); never who. */
   reviewed: z.boolean(),
+  /**
+   * Another of my entries already has this entry's day in the class (D43: written there, or a Diary entry
+   * shared with it), so this one can't be shared; null when the class is free that day.
+   */
+  classDayTakenBy: z.uuid().nullable(),
 });
+
+/**
+ * `GET /api/documents/today`: my entries for my day so far (D43), so + New and + Write can open them.
+ * `class` is the entry the class has from me today: one written there, or a Diary entry shared with it.
+ */
+export const TodayEntries = z.object({
+  date: z.iso.date(),
+  diary: z.uuid().nullable(),
+  class: z.uuid().nullable(),
+});
+export type TodayEntries = z.infer<typeof TodayEntries>;
+
+/**
+ * `POST /api/documents/today/class`: the entry to open for today in Class. Today's if there is one;
+ * otherwise my newest Class draft never posted, moved to today so I can carry on (D43); otherwise null, and
+ * the app starts a new one.
+ */
+export const TodayClassEntry = z.object({ id: z.uuid().nullable() });
 
 /**
  * Whose entry it is, as leaders and readers see it. `leaderColour`: for a COURSE_LEADER, their number in the

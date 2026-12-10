@@ -30,6 +30,7 @@ import {
   TEST_PASSWORD,
   type Signin,
   type TestApp,
+  shiftEntriesBack,
 } from '../helpers/app.js';
 
 let t: TestApp;
@@ -65,7 +66,14 @@ const SHARE = { action: 'share', scope: 'course' };
 const UNSHARE = { action: 'unshare' };
 
 /** An entry by `owner`, submitted with `body` unless `submitted` is false. */
-async function entry(owner: Who, title: string, body: string, submitted = true): Promise<string> {
+async function entry(
+  owner: Who & { id: string },
+  title: string,
+  body: string,
+  submitted = true,
+): Promise<string> {
+  // One entry a day (D43): earlier ones move to earlier days, keeping today for this one.
+  await shiftEntriesBack(t, owner.id);
   const { id } = (await call(owner, 'POST', '/api/documents', { title, body })).json();
   if (submitted) await call(owner, 'POST', `/api/documents/${id}/submit`, { title, body });
   return id;

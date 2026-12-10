@@ -350,10 +350,14 @@ have shared, in one month feed.
 - **+ Write (D42, 2026-12-09)** sits at the top of Class for everyone. A student goes straight to the entry
   editor (`/diary/new/edit?from=class`); a class admin first picks, in a sheet, **Announcement**, **Homework**
   (the announcement editor with "This is homework" and 置頂 ticked) or **Entry**. An entry written from Class
-  is for the class (D43): its editor has no who-can-read choice; it can be saved as a draft, and **Post to
-  class** sends and shares it (confirm the first time). A draft not posted on its day comes back as the
-  next Today's entry, to continue or erase. If a class admin stops sharing it, it returns to its author as
-  a draft, and Publish changes posts it again. Back returns to Class even when the
+  is for the class (D43): in place of the who-can-read choice, a "Who can read this" section says it is
+  written for the class and offers **Post to class** (confirm each time it is posted), and once posted
+  **Take back** (confirm; disabled with the reason once someone else has commented). It can be saved as a
+  draft first. A draft never posted comes back as the next Today's entry, to continue or erase. If a class
+  admin stops sharing it, the section says so, and Publish changes posts it again. Once the class has the
+  day's entry from me, the student's + Write and the admins' **Entry** read **Today's entry**; tapping either
+  asks the server which entry to open. The same section sits under a Class entry in My Diary. Back returns
+  to Class even when the
   editor was opened directly (homework responses too). With one class nothing names the class; once there are
   several, the editor will say which one.
 - **Class admins write announcements** in the announcement editor: the diary editor

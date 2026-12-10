@@ -227,6 +227,9 @@ export const jobRuns = pgTable(
 /** Who an entry is shared with (shared/src/roles.ts `Access`); `everyone` isn't offered yet. */
 export const accessEnum = pgEnum('access', ['private', 'course', 'everyone']);
 
+/** Where an entry was written (shared/src/diary.ts `Origin`, D43). */
+export const originEnum = pgEnum('origin', ['diary', 'class', 'homework']);
+
 export const documents = pgTable(
   'documents',
   {
@@ -265,6 +268,12 @@ export const documents = pgTable(
     homeworkId: uuid('homework_id').references((): AnyPgColumn => announcements.id, {
       onDelete: 'set null',
     }),
+    /**
+     * Written in the Diary, in Class, or in answer to a homework prompt (D43, D41), fixed at creation, so a
+     * response stays outside the one-a-day rules even after its prompt is deleted. A posted Class entry is
+     * always shared, unless a leader stopped sharing it (then it waits for its author's next change).
+     */
+    origin: originEnum('origin').notNull().default('diary'),
     dekWrapped: bytea('dek_wrapped').notNull(),
     /** Copy of the wrapped key's version, so key rotation can find old ones with an index. */
     keyVersion: integer('key_version').notNull(),
@@ -278,6 +287,20 @@ export const documents = pgTable(
       .where(sql`${t.firstSubmittedAt} IS NOT NULL`),
     index('documents_access_idx').on(t.access),
     index('documents_key_version_idx').on(t.keyVersion),
+    // One entry a day (D43, docs/ARCHITECTURE.md §8.18), per writer and their day: one Diary entry, one Class
+    // entry (posted or not), and one entry for the class however it got there. An entry a leader stopped sharing
+    // keeps its place, so writing another can't get round the leader. Homework responses never count.
+    uniqueIndex('documents_owner_day_diary_key')
+      .on(t.ownerId, t.diaryDate)
+      .where(sql`${t.origin} = 'diary'`),
+    uniqueIndex('documents_owner_day_class_key')
+      .on(t.ownerId, t.diaryDate)
+      .where(sql`${t.origin} = 'class'`),
+    uniqueIndex('documents_owner_day_shared_key')
+      .on(t.ownerId, t.diaryDate)
+      .where(
+        sql`${t.origin} <> 'homework' AND (${t.access} = 'course' OR ${t.unsharedByLeaderAt} IS NOT NULL)`,
+      ),
     // One response per person per prompt (D41).
     uniqueIndex('documents_owner_homework_key')
       .on(t.ownerId, t.homeworkId)
@@ -287,6 +310,10 @@ export const documents = pgTable(
     check(
       'documents_submitted_has_content',
       sql`(${t.firstSubmittedAt} IS NULL) = (${t.contentCt} IS NULL)`,
+    ),
+    check(
+      'documents_class_entry_shared',
+      sql`${t.origin} <> 'class' OR ${t.firstSubmittedAt} IS NULL OR ${t.access} = 'course' OR ${t.unsharedByLeaderAt} IS NOT NULL`,
     ),
     check(
       'documents_only_submitted_shared',
@@ -371,6 +398,7 @@ export const documentAudio = pgTable(
 );
 
 export const usageKindEnum = pgEnum('usage_kind', [
+  // No longer counted (D43 bounds new entries); kept, since Postgres can't drop an enum value in place.
   'create',
   'submit',
   'update',

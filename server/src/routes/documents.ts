@@ -26,6 +26,8 @@ import {
   OpenDocumentsQuery,
   OwnDocument,
   SaveDocumentRequest,
+  TodayClassEntry,
+  TodayEntries,
 } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { Capability } from '../domain/authz/policy.js';
@@ -35,6 +37,8 @@ import { saveMyComment } from '../services/diary/comments.js';
 import {
   createDocument,
   listOwnMonth,
+  openTodayInClass,
+  todayEntries,
   saveDraft,
   submitDocument,
   withdrawDocument,
@@ -100,7 +104,11 @@ export function documentRoutes(app: FastifyInstance, ctx: AppContext): void {
       schema: {
         tags: TAG,
         summary:
-          "Create an entry dated the writer's day (their device's zone, from 04:00; it can never be changed). Daily limit: 20 (spec §5.5).",
+          "Create an entry dated the writer's day (their device's zone, from 04:00; it can never be changed). " +
+          '`origin` says where it was written (D43): one Diary entry and one Class entry a day, so a second is ' +
+          '409 day_has_entry, and a Class entry is 409 day_has_shared_entry when a Diary entry shared that day ' +
+          'holds the class’s place; both name the other entry in details.documentId. Homework responses ' +
+          '(homeworkId) are always Diary entries and never count.',
         body: CreateDocumentRequest,
         response: { 201: OwnDocument },
       },
@@ -112,6 +120,36 @@ export function documentRoutes(app: FastifyInstance, ctx: AppContext): void {
       );
       return reply.code(201).send(document);
     },
+  );
+
+  routes.get(
+    '/api/documents/today',
+    {
+      onRequest: writer,
+      schema: {
+        tags: TAG,
+        summary:
+          'My entries for my day so far (D43): today’s Diary entry, and the entry the class has from me today ' +
+          '(written in Class, or a Diary entry shared with it). Null where there is none yet.',
+        response: { 200: TodayEntries },
+      },
+    },
+    async (request) => todayEntries(ctx, authOf(request).user.id),
+  );
+
+  routes.post(
+    '/api/documents/today/class',
+    {
+      onRequest: writer,
+      schema: {
+        tags: TAG,
+        summary:
+          'The entry to open as today’s in Class (D43): today’s, or else my newest Class draft never posted, ' +
+          'which moves to today so I can carry on with it; null when there is neither, so the app starts one.',
+        response: { 200: TodayClassEntry },
+      },
+    },
+    async (request) => ({ id: await openTodayInClass(ctx, authOf(request).user.id) }),
   );
 
   routes.get(
@@ -161,7 +199,9 @@ export function documentRoutes(app: FastifyInstance, ctx: AppContext): void {
         tags: TAG,
         summary:
           '提交 (first time) or 更新 (afterwards; the previous version goes to history, newest 3 kept). ' +
-          'Limits: 5,000 characters, 2 photos; 20 first submissions and 50 updates per day.',
+          'Limits: 5,000 characters, 2 photos; 10 first submissions and 50 updates per day. A Class entry (D43) ' +
+          'is posted to the class by its first 提交 (409 day_has_shared_entry when the class already has my ' +
+          'entry for its day), and shared again by the next change after a leader stopped sharing it.',
         params: DocumentIdParams,
         body: SaveDocumentRequest,
         response: { 200: OwnDocument },
@@ -313,8 +353,10 @@ export function documentRoutes(app: FastifyInstance, ctx: AppContext): void {
         tags: TAG,
         summary:
           'Sharing. The author shares (scope `course`) or unshares; a leader can only unshare. Only ' +
-          'submitted entries; 409 invalid_transition when the current state does not allow it, ' +
-          'unshared_by_leader when a leader unshared it and the author has not updated it since.',
+          'submitted entries; 409 invalid_transition when the current state does not allow it (an entry ' +
+          'written in Class is for the class: its author changes nothing here), unshared_by_leader when a ' +
+          'leader unshared it and the author has not updated it since, day_has_shared_entry when the class ' +
+          'already has another of my entries for its day (D43).',
         params: DocumentIdParams,
         body: AccessChangeRequest,
         response: { 200: AccessChangeResponse },

@@ -6,6 +6,10 @@
  *   owner:   scope ──share(other scope)──► other scope
  *   either:  scope ──unshare──► private              (a leader's unshare stands until the next 更新)
  *
+ * An entry written in Class (D43) is for the class: its author can't share it elsewhere or unshare it (taking it
+ * back is withdrawing, not a sharing change); a leader may still unshare it, and its author's next 更新 with a
+ * change shares it again (submitDocument).
+ *
  * Only submitted entries can be shared. Who counts as owner or leader for a given entry is decided by the
  * authorisation policy (canOnDocument); this module only decides which changes each party may make from
  * which state.
@@ -22,6 +26,8 @@ export interface SharingFacts {
   readonly submitted: boolean;
   /** A leader unshared the entry and it hasn't been updated since. */
   readonly unsharedByLeader: boolean;
+  /** Written in Class (D43): its audience is the class, not the author's choice. */
+  readonly classEntry: boolean;
 }
 
 export type TransitionResult =
@@ -37,6 +43,7 @@ export function transitionAccess(
   party: Party,
 ): TransitionResult {
   if (!facts.submitted) return { ok: false, reason: 'not_submitted' };
+  if (facts.classEntry && party === 'owner') return { ok: false, reason: 'invalid_transition' };
   if (event.kind === 'share') {
     // Leaders don't publish other people's writing; that is the author's choice alone.
     if (party !== 'owner' || facts.access === event.scope) {

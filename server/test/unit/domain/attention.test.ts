@@ -7,12 +7,9 @@ import {
 } from '../../../src/domain/limits/attention.js';
 
 describe('attention rules', () => {
-  it.each(['create', 'submit', 'update', 'count'])(
-    'reaching the %s cap flags the account',
-    (limit) => {
-      expect(triggeredRule('limit_reached', 1, limit)).toBe('limit_reached');
-    },
-  );
+  it.each(['submit', 'update', 'count'])('reaching the %s cap flags the account', (limit) => {
+    expect(triggeredRule('limit_reached', 1, limit)).toBe('limit_reached');
+  });
 
   it.each(['chars', 'images', undefined])(
     'a per-entry refusal (%s) is not a warning sign: honest writers meet it',

@@ -226,7 +226,7 @@ describe('admin views', () => {
 
   it('the Attention list shows open flags and the badge count', async () => {
     const u = await newUser();
-    await recordActivity(t.ctx, u, 'limit_reached', { limit: 'create' });
+    await recordActivity(t.ctx, u, 'limit_reached', { limit: 'submit' });
     const list = AlertList.parse((await get('/api/admin/attention')).json());
     expect(list.alerts.find((a) => a.userId === u.id)).toMatchObject({
       rule: 'limit_reached',
@@ -341,7 +341,7 @@ describe('alert emails', () => {
 
   it('retries a failing mailbox, shows the error, and gives up after the limit', async () => {
     const u = await newUser();
-    await recordActivity(t.ctx, u, 'limit_reached', { limit: 'create' });
+    await recordActivity(t.ctx, u, 'limit_reached', { limit: 'submit' });
     mailer.failWith = Object.assign(new Error('Invalid login: 535 auth failed'), { code: 'EAUTH' });
     try {
       for (let i = 0; i < MAX_EMAIL_ATTEMPTS + 2; i++) await sendPendingAlertEmails(t.ctx);
@@ -363,7 +363,7 @@ describe('alert emails', () => {
     t.clock.advance(2 * DAY);
     expect(await sendDailySummary(t.ctx)).toEqual({ sent: 0 });
     const u = await newUser();
-    await recordActivity(t.ctx, u, 'limit_reached', { limit: 'create' });
+    await recordActivity(t.ctx, u, 'limit_reached', { limit: 'submit' });
     expect(await sendDailySummary(t.ctx)).toEqual({ sent: 1 });
     expect(mailer.sent.at(-1)!.subject).toContain('Daily summary: 1 open item');
   });

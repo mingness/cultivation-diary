@@ -28,7 +28,7 @@ const TABLES: Record<Lang, Messages> = { 'zh-Hant': zhHant, en, vi };
 
 /**
  * `?lang=` in the address (remembered from then on, so a reviewer can preview a language that isn't offered
- * yet), else the device's saved choice, else 繁體中文.
+ * yet), else the device's saved choice, else English (the default since D45: users are worldwide).
  */
 export function initialLang(): Lang {
   const fromAddress = parseLang(new URLSearchParams(window.location.search).get('lang'));
@@ -37,7 +37,7 @@ export function initialLang(): Lang {
     writePref('langPreview', fromAddress);
     return fromAddress;
   }
-  return parseLang(readPref('lang')) ?? 'zh-Hant';
+  return parseLang(readPref('lang')) ?? 'en';
 }
 
 interface I18n {

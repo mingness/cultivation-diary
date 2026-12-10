@@ -40,6 +40,7 @@ import { VoiceNoteList } from './AudioPlayer.js';
 import { AudienceChips, CommentChip } from './chips.js';
 import { homeworkPath } from '../class/paths.js';
 import { AudienceControl } from './AudienceControl.js';
+import { ClassPostControl } from './ClassPostControl.js';
 import { CommentList } from './CommentList.js';
 import { RichContent } from './RichContent.js';
 import { TranslateBlock } from './TranslateBlock.js';
@@ -230,16 +231,32 @@ export function EntryArticle({
       </div>
       <VoiceNoteList documentId={entry.id} notes={notes} />
       <TranslateBlock source={{ documentId: entry.id }} />
-      {ownView && (
-        <AudienceControl
+      {ownView?.origin === 'class' ? (
+        <ClassPostControl
           documentId={ownView.id}
           sent={submitted}
-          access={ownView.access}
           unsharedByLeader={ownView.unsharedByLeader}
           hasComments={ownView.comments.length > 0}
           canSend
-          send={sendDraft}
+          send={async () => {
+            const id = await sendDraft({ quiet: true });
+            if (id) toast.show(t('post.done'));
+            return id;
+          }}
         />
+      ) : (
+        ownView && (
+          <AudienceControl
+            documentId={ownView.id}
+            sent={submitted}
+            access={ownView.access}
+            unsharedByLeader={ownView.unsharedByLeader}
+            hasComments={ownView.comments.length > 0}
+            classTaken={ownView.classDayTakenBy !== null}
+            canSend
+            send={sendDraft}
+          />
+        )
       )}
       <CommentList comments={comments} />
       {commenting && withMine && (

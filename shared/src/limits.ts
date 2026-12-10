@@ -9,10 +9,11 @@
 
 /** Per user, per day of their own (D45); they reset at 04:00 in the zone their device last sent. */
 export const DAILY_LIMITS = {
-  /** New entries created. */
-  create: 20,
-  /** First submissions (提交). A SYS_ADMIN deleting an entry does not give one back. */
-  submit: 20,
+  /**
+   * First submissions (提交). A backstop against send/take-back cycles: new entries are bounded by D43 (one
+   * Diary entry and one Class entry a day), not by a cap. A SYS_ADMIN deleting an entry gives none back.
+   */
+  submit: 10,
   /** Updates (更新) of submitted entries; a backstop that protects the 3-version history. */
   update: 50,
   /**

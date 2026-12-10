@@ -27,6 +27,7 @@ import {
   TEST_PASSWORD,
   type Signin,
   type TestApp,
+  shiftEntriesBack,
 } from '../helpers/app.js';
 
 let t: TestApp;
@@ -316,6 +317,8 @@ describe('what is accepted (§8.14)', () => {
     const leader = await person('COURSE_LEADER');
     const actor = { id: leader.id, role: leader.role };
     for (let round = 0; round < 5; round++) {
+      // One entry a day (D43): each round's entry gets today to itself.
+      await shiftEntriesBack(t, leader.id);
       const { id } = await create(leader, `race ${round}`);
       for (let i = 0; i < ENTRY_LIMITS.audioNotes - 2; i++)
         await addAudio(t.ctx, actor, id, mp3(), 1000);
