@@ -1154,10 +1154,11 @@ cover just those files.
 ## 10. CI/CD and deploy (§12.8)
 
 - **`ci.yml`** runs on every push and PR: format → lint → typecheck → unit → integration (Postgres service) →
-  build the server and web images and smoke-test the stack → Playwright e2e → gitleaks → `npm audit`.
-- **Playwright e2e** runs in CI (changed 2026-11-14; it was local only from 2026-10-15) and locally: against
+  build the server and web images and smoke-test the stack → gitleaks → `npm audit`.
+- **Playwright e2e** runs locally in the pre-push hook, and on GitHub only when started by hand (`e2e.yml`;
+  changed 2026-12-26, it was in `ci.yml` from 2026-11-14 but too slow for every push): against
   its own `docker compose` stack, in every language, at 360 px and 1280 px, including PWA install and an
-  offline shell check. Real user flows in a browser are worth the CI time.
+  offline shell check. Run it before merging to `main` or deploying.
 - **`release.yml`** runs on `v*` tags. It pushes an immutably tagged server image (with the web build inside or
   alongside) to a registry.
 - **Deploy is written fresh.** It runs compose on the server with a TLS-terminating reverse proxy, and the

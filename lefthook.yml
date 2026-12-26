@@ -17,3 +17,21 @@ pre-commit:
     secrets:
       # Requires the gitleaks binary (https://github.com/gitleaks/gitleaks). CI runs it regardless.
       run: if command -v gitleaks >/dev/null; then gitleaks git --staged --redact --no-banner; else echo "gitleaks not installed; skipping local secret scan (CI will run it)"; fi
+
+# The browser tests take about 5 minutes, so they run once per push rather than per commit, and only when the
+# push changes the app. They test the working tree as it is, uncommitted changes included. Needs Docker.
+# Skip them once with `LEFTHOOK_EXCLUDE=e2e git push`.
+pre-push:
+  commands:
+    e2e:
+      glob:
+        - 'web/**'
+        - 'server/**'
+        - 'shared/**'
+        - 'db/**'
+        - 'compose.yaml'
+        - 'package-lock.json'
+      exclude:
+        - '**/*.md'
+      run: npm run test:e2e
+      fail_text: 'End-to-end tests failed, so nothing was pushed. To push anyway: LEFTHOOK_EXCLUDE=e2e git push'

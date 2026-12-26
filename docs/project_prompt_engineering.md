@@ -147,8 +147,8 @@ README.md          what it is, quick start, how to run tests
 
 - **CI runs on every push and pull request** and must pass before merging to `main`:
   format check → lint → type check → unit tests → integration tests (with a DB service container) → build web →
-  build server image → (build debug APK, if §9.2 is built) → e2e tests against the built stack → secret scan →
-  dependency audit.
+  build server image → (build debug APK, if §9.2 is built) → secret scan → dependency audit.
+  The e2e tests run against the built stack before each push (git hook), and on demand in CI.
 - The build is reproducible: the same commit gives the same artifacts. Build artifacts are not committed.
 - **Releases come from tags.** A tag builds the versioned server image (including the web build). If §9.2 is
   built, the tag also builds the signed release APK: signing keys come from CI secrets and are never on disk in the
@@ -176,7 +176,7 @@ README.md          what it is, quick start, how to run tests
 A feature is done only when **all** of these are true:
 
 1. It meets its section of this spec and its §11 checklist items.
-2. Unit, integration and (where it has UI) e2e tests are written and pass in CI.
+2. Unit, integration and (where it has UI) e2e tests are written and pass (e2e locally, the rest in CI).
 3. Permission tests cover each role, both allowed and denied.
 4. All new strings are in both languages.
 5. No secrets, no plaintext in logs, and no new lint warnings.
