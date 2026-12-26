@@ -292,8 +292,11 @@ export const MyDocumentList = z.object({
       diaryDate: z.iso.date(),
       state: DocumentState,
       access: Access,
-      /** A response to a homework prompt (D41): the Diary shows these only under All my writing (D42). */
-      homework: z.boolean(),
+      /**
+       * Where it was written (D43). The Diary shows `diary` entries by default; Class entries and homework
+       * responses only under All my writing (D42). A response keeps `homework` after its prompt is deleted.
+       */
+      origin: Origin,
       commentCount: z.number().int(),
       hasUnseenComment: z.boolean(),
     }),

@@ -114,8 +114,8 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 
 - **Top:** the 撰寫日記 button, full width, then the **Show** filter, then month navigation (« ‹ 2026 年 10 月 › »,
   year jumps at the ends).
-- **Show (D42, 2026-12-09):** **Diary entries** (default) or **All my writing**, which adds my homework
-  responses (`?show=all`). Announcements and prompts are class upkeep and never appear here; homework still to
+- **Show (D42, 2026-12-09):** **Diary entries** (default) or **All my writing**, which adds my Class entries
+  and homework responses (`?show=all`). Announcements and prompts are class upkeep and never appear here; homework still to
   do is in Class's To do (§4.9).
 - **The month as a continuous feed (2026-10-15, "fewest clicks"):** every entry in full, newest first, each
   with its state chip (草稿・未提交 / 已提交 / 已提交・有未提交的修改), access chip (私人 / 已開放),

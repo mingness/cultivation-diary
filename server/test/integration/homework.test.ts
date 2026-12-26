@@ -217,6 +217,12 @@ describe('responding', () => {
     expect((await call(leader, 'GET', `/api/documents/${response}`)).json()).toMatchObject({
       homework: null,
     });
+    // It is still a response, so the Diary keeps it out of Diary entries.
+    const month = dayOf(t.clock.now(), 'Asia/Shanghai').slice(0, 7);
+    const mine = MyDocumentList.parse(
+      (await call(student, 'GET', `/api/documents/mine?month=${month}`)).json(),
+    );
+    expect(mine.documents.find((d) => d.id === response)?.origin).toBe('homework');
   });
 });
 
@@ -278,7 +284,7 @@ describe('To do in Class (D42)', () => {
     const mine = MyDocumentList.parse(
       (await call(student, 'GET', '/api/documents/mine?month=2026-10')).json(),
     );
-    expect(mine.documents.find((d) => d.id === draft)?.homework).toBe(true);
+    expect(mine.documents.find((d) => d.id === draft)?.origin).toBe('homework');
 
     expect((await call(student, 'PUT', `/api/homework/${dueToday}/unpin`)).statusCode).toBe(200);
     expect(await ids()).not.toContain(dueToday);

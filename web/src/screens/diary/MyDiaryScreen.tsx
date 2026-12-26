@@ -3,7 +3,8 @@
  * (each with 編輯 and its sharing request), so reading back takes no clicks. While it's on screen it checks
  * every 30 s for new comments and entries (from another device) and says so with a toast.
  *
- * It holds what I wrote (D42): diary entries by default, and with All my writing my homework responses too.
+ * It holds what I wrote (D42): entries written in the Diary by default, and with All my writing my Class
+ * entries and homework responses too.
  * Announcements and prompts are class upkeep and never show here; homework still to do is in Class.
  */
 import { useEffect, useRef } from 'react';
@@ -42,7 +43,7 @@ export function MyDiaryScreen() {
   const show: Show = params.get('show') === 'all' ? 'all' : 'entries';
   const query = useMyDocuments(month);
   const todays = useToday().data?.diary ?? null;
-  const rows = query.data?.documents.filter((row) => show === 'all' || !row.homework);
+  const rows = query.data?.documents.filter((row) => show === 'all' || row.origin === 'diary');
 
   // The previous poll of the month on screen; the first load of a month never raises a toast.
   const last = useRef<{ month: string; rows: readonly MyDocumentRow[] } | null>(null);
