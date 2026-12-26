@@ -30,7 +30,7 @@
     "test:coverage": "vitest run --coverage --project unit --project integration",
     "test:functional": "vitest run --project functional",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
-    "test:e2e": "playwright test -c web/playwright.config.ts",
+    "test:e2e": "tsc -b shared && playwright test -c web/playwright.config.ts",
     "e2e:down": "docker compose --project-name cultivation-diary-e2e --env-file .env --env-file web/e2e/stack.env down --volumes"
   },
   "devDependencies": {
