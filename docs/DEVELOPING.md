@@ -164,9 +164,10 @@ account page (如何加到手機主畫面) shows these steps for the phone it's 
 
 ## Tests
 
-There are four kinds. CI runs unit, integration and end-to-end tests (plus format, lint, typecheck, the image
+There are four kinds. CI runs unit and integration tests (plus format, lint, typecheck, the image
 build, the secret scan and the dependency audit). Functional tests are for you to run before merging a change
-they cover; run end-to-end tests locally too before pushing a UI change.
+they cover. End-to-end tests run by themselves before a `git push` that changes the app (about 5 minutes; the
+hook is in `lefthook.yml`); `LEFTHOOK_EXCLUDE=e2e git push` skips them once.
 
 | Kind | What it checks | Needs | Command |
 | --- | --- | --- | --- |

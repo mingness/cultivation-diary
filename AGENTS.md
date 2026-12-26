@@ -25,7 +25,7 @@ Keep this file up to date when commands, conventions or pitfalls change.
 | All tests / unit tests on save                         | `npm test`, `npm run test:watch`                                                                                       |
 | Coverage report (all tests; HTML in `coverage/`)       | `npm run test:coverage`                                                                                                |
 | Functional tests (live stack, real config; local only) | `npm run test:functional` after `docker compose restart server`; see `server/test/functional/README.md`                |
-| End-to-end tests (browser; also in CI)                 | `npm run test:e2e` (starts and reseeds its own stack on :8081; `npm run e2e:down` removes it); see `web/e2e/README.md` |
+| End-to-end tests (browser; pre-push)                   | `npm run test:e2e` (starts and reseeds its own stack on :8081; `npm run e2e:down` removes it); see `web/e2e/README.md` |
 | Sample users and entries (dev; wipes)                  | `npm run seed -- --reset` (every password is `password123`; admins' authenticator keys are printed)                    |
 | Current code for a seeded admin's authenticator key    | `npm run cli -w server -- totp-code <key>` (only needed with `SKIP_TOTP=false`; dev skips the code)                    |
 | First admin / recovery (production, in the container)  | `node server/dist/cli.js create-sysadmin <name>` · `set-password <name>` · `reset-totp <name>`                         |
@@ -58,9 +58,10 @@ Keep this file up to date when commands, conventions or pitfalls change.
   rate limits that only means something end to end), and e2e (the web app in a browser against the running
   stack).
 - **What CI runs:** format, lint, typecheck, unit and integration tests, an image build with a start-up check,
-  e2e tests, the secret scan and the dependency audit. A behaviour worth protecting gets a unit, integration or
+  the secret scan and the dependency audit. A behaviour worth protecting gets a unit, integration or
   e2e test. The e2e run takes several minutes, so it isn't run per slice: run it locally every few slices as a
-  check (and CI runs it on every push). Functional tests are for the developer: run
+  check. The pre-push hook also runs it when a push changes the app (`LEFTHOOK_EXCLUDE=e2e git push` skips it
+  once), and `.github/workflows/e2e.yml` runs it on GitHub when started by hand. Functional tests are for the developer: run
   them locally before merging a change they cover; they are never in CI.
 - **Tests ship with the code.** A bug fix starts with a failing test. Integration tests cover every role,
   allowed and denied.

@@ -1,8 +1,11 @@
 # End-to-end tests
 
-**Part of CI** (the `e2e` job in `.github/workflows/ci.yml`, since 2026-11-14). Run them locally too before
-pushing a change with UI, since CI takes longer to tell you. On failure, CI keeps the Playwright report and
-traces as the `playwright-report` artifact.
+**Run before each push** by the pre-push hook in `lefthook.yml`, when the push changes the app (since
+2026-12-26; they were part of CI before). A failure stops the push. To skip them once:
+`LEFTHOOK_EXCLUDE=e2e git push`; run them before merging to `main` or deploying in that case.
+
+To run them on a clean machine, start the "End-to-end tests" workflow (`.github/workflows/e2e.yml`) from
+GitHub's Actions tab. On failure it keeps the Playwright report and traces as the `playwright-report` artifact.
 
 Playwright drives the built web app in a browser at 360 px and 1280 px, in each language (five projects; Vietnamese at 360 px only; see
 `../playwright.config.ts`). Each project signs in as its own seeded user.
@@ -34,7 +37,7 @@ The stack keeps running afterwards so the next run starts faster.
 
 ```sh
 npx playwright install chromium   # once
-npm run test:e2e                  # about 3 min, including the stack
+npm run test:e2e                  # about 5 min, including the stack
 npm run e2e:down                  # remove the test stack and its data when you're done
 ```
 
