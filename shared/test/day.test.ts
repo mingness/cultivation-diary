@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, canonicalTimeZone, dayOf, dayStart, nextDayStart } from '../src/day.js';
+import {
+  addDays,
+  canonicalTimeZone,
+  localDate,
+  localDateStart,
+  dayOf,
+  dayStart,
+  nextDayStart,
+} from '../src/day.js';
 
 const at = (iso: string) => new Date(iso);
 
@@ -76,5 +84,20 @@ describe('addDays', () => {
   it('crosses month and year ends', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+  });
+});
+
+describe('localDate and localDateStart: the calendar day a post is listed under, from midnight', () => {
+  it.each([
+    ['Asia/Shanghai', '2026-11-01', '2026-10-31T16:00:00.000Z'],
+    ['America/New_York', '2026-11-01', '2026-11-01T04:00:00.000Z'],
+    // The clocks change at midnight: 00:00 doesn't exist in Santiago, comes twice in Havana.
+    ['America/Santiago', '2026-09-06', '2026-09-06T04:00:00.000Z'],
+    ['America/Havana', '2026-11-01', '2026-11-01T04:00:00.000Z'],
+  ])('%s: %s starts at %s', (zone, date, start) => {
+    const at = localDateStart(date, zone);
+    expect(at.toISOString()).toBe(start);
+    expect(localDate(at, zone)).toBe(date);
+    expect(localDate(new Date(at.getTime() - 1), zone)).toBe(addDays(date, -1));
   });
 });

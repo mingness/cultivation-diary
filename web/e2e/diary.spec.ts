@@ -4,6 +4,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { deviceTimeZone, localDate } from '@diary/shared';
 import { clearToday, expect, sendToLeaders, test, thisMonth } from './fixtures.js';
 
 /** The editor's address once its entry exists on the server (a new one starts at /diary/new/edit). */
@@ -277,7 +278,7 @@ test('開放日記 is just for reading, and narrows by author and by day', async
   type Row = {
     id: string;
     title: string;
-    diaryDate: string;
+    postedAt: string;
     author: { id: string; username: string };
   };
   const rows = list.documents as Row[];
@@ -298,9 +299,10 @@ test('開放日記 is just for reading, and narrows by author and by day', async
   await expect(page.getByRole('group', { name: t('audience.label') })).toHaveCount(0);
 
   // A day on the calendar narrows further; choosing it again lets go.
-  await page.goto(`/open?date=${other!.diaryDate}`);
+  const day = (row: Row) => localDate(new Date(row.postedAt), deviceTimeZone());
+  await page.goto(`/open?date=${day(other!)}`);
   await expect(item(other!.title)).toHaveCount(1);
-  const otherDay = rows.find((d) => d.diaryDate !== other!.diaryDate);
+  const otherDay = rows.find((d) => day(d) !== day(other!));
   if (otherDay) await expect(item(otherDay.title)).toHaveCount(0);
 });
 

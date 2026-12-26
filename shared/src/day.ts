@@ -1,6 +1,7 @@
 /**
  * The user's own day (D45, docs/ARCHITECTURE.md §8.18). Users are worldwide, so "today" is their device's local
  * date, and a day starts at 04:00 local time so writing after midnight still belongs to the evening before.
+ * Lists and calendars go by the plain local date instead (`localDate`, from midnight).
  * One set of functions for the server (entry dates, daily limits) and the web app ("today", this month), so
  * both always agree. Time zones are IANA names (`Asia/Shanghai`); the instant is always passed in.
  */
@@ -79,9 +80,17 @@ export function addDays(date: string, n: number): string {
 
 /** The user's day (`YYYY-MM-DD`) at the instant `at`: the local date, or the one before until 04:00. */
 export function dayOf(at: Date, timeZone: string): string {
+  const date = localDate(at, timeZone);
+  return wallClock(at, timeZone).hour < DAY_START_HOUR ? addDays(date, -1) : date;
+}
+
+/**
+ * The plain local date (`YYYY-MM-DD`, from midnight) at `at`: the day something is listed under, so it matches
+ * the date and time shown on it. `dayOf` is for what belongs to an evening: which entry is today's, and limits.
+ */
+export function localDate(at: Date, timeZone: string): string {
   const w = wallClock(at, timeZone);
-  const date = `${pad(w.year, 4)}-${pad(w.month)}-${pad(w.day)}`;
-  return w.hour < DAY_START_HOUR ? addDays(date, -1) : date;
+  return `${pad(w.year, 4)}-${pad(w.month)}-${pad(w.day)}`;
 }
 
 /** How far the zone's clock is ahead of UTC at `at`, in milliseconds. */
@@ -100,6 +109,20 @@ export function dayStart(date: string, timeZone: string): Date {
   const target = Date.UTC(y, m - 1, d, DAY_START_HOUR);
   const first = target - offsetAt(target, timeZone);
   return new Date(target - offsetAt(first, timeZone));
+}
+
+/**
+ * The first instant of the plain local date `date`. Some zones change their clocks at midnight, so 00:00 may not
+ * exist or may come twice: of midnight by the offsets a day either side, it's the earliest already on the date.
+ */
+export function localDateStart(date: string, timeZone: string): Date {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  const target = Date.UTC(y, m - 1, d);
+  const DAY = 86_400_000;
+  const before = target - offsetAt(target - DAY, timeZone);
+  const after = target - offsetAt(target + DAY, timeZone);
+  const [early, late] = [new Date(Math.min(before, after)), new Date(Math.max(before, after))];
+  return localDate(early, timeZone) >= date ? early : late;
 }
 
 /** When the user's day containing `at` ends and the next starts: when daily limits reset. */

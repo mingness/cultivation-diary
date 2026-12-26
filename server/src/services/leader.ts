@@ -24,7 +24,7 @@ import type { AppContext } from '../context.js';
 import { documents } from '../db/schema.js';
 import type { Actor } from '../domain/authz/policy.js';
 import { ACTIVITY_RETENTION_MS } from '../jobs.js';
-import { monthDates } from '../domain/count/schedule.js';
+import { monthSpan } from './day.js';
 import { peopleByIds } from './people.js';
 
 type Row = z.infer<typeof LeaderDocumentRow>;
@@ -55,11 +55,6 @@ const unreadBy = (leaderId: string): SQL => sql`(
      WHERE r.document_id = ${documents.id} AND r.leader_id = ${leaderId}
        AND r.read_at >= ${documents.lastSubmittedAt}))`;
 
-const inMonth = (month: string): SQL[] => {
-  const { first, next } = monthDates(month);
-  return [gte(documents.diaryDate, first), lt(documents.diaryDate, next)];
-};
-
 /** Rows with the per-leader comment facts, computed in the query (docs/FRONTEND.md §6.2). */
 async function rows(
   ctx: AppContext,
@@ -75,6 +70,7 @@ async function rows(
       diaryDate: documents.diaryDate,
       ownerId: documents.ownerId,
       access: documents.access,
+      firstSubmittedAt: documents.firstSubmittedAt,
       lastSubmittedAt: documents.lastSubmittedAt,
       myState: sql<'draft' | 'submitted' | null>`(
         SELECT c.state::text FROM comments c
@@ -95,7 +91,7 @@ async function rows(
   );
   return found.flatMap((r) => {
     const author = people.get(r.ownerId);
-    if (!author || !r.lastSubmittedAt) return [];
+    if (!author || !r.firstSubmittedAt || !r.lastSubmittedAt) return [];
     return [
       {
         id: r.id,
@@ -106,6 +102,7 @@ async function rows(
         myCommentState: r.myState ?? 'none',
         otherLeaderCommented: r.othersCommented,
         unread: r.unread,
+        postedAt: r.firstSubmittedAt.toISOString(),
         submittedAt: r.lastSubmittedAt.toISOString(),
       },
     ];
@@ -138,10 +135,11 @@ export async function unreadDocuments(ctx: AppContext, actor: Actor, page: numbe
 }
 
 /**
- * To leaders: a month's entries sent to leaders and nobody else (not shared, not homework), newest first; a whole
- * month is one page. A TA reaches none but their own (§7.1), and the app doesn't offer them the filter.
+ * To leaders: the entries posted in a month of the reader's days (D45), sent to leaders and nobody else (not shared, not homework), last posted first; a
+ * whole month is one page. A TA reaches none but their own (§7.1), and the app doesn't offer them the filter.
  */
 export async function leadersOnlyInMonth(ctx: AppContext, actor: Actor, month: string) {
+  const { from, to } = await monthSpan(ctx.db, actor.id, month);
   const found = await rows(
     ctx,
     actor.id,
@@ -149,9 +147,10 @@ export async function leadersOnlyInMonth(ctx: AppContext, actor: Actor, month: s
       ...reviewableBy(actor),
       eq(documents.access, 'private'),
       isNull(documents.homeworkId),
-      ...inMonth(month),
+      gte(documents.firstSubmittedAt, from),
+      lt(documents.firstSubmittedAt, to),
     ],
-    [desc(documents.diaryDate), desc(documents.lastSubmittedAt)],
+    [desc(documents.firstSubmittedAt), asc(documents.id)],
   );
   return { documents: found, total: found.length, page: 1, size: found.length };
 }

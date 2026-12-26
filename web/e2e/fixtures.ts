@@ -2,6 +2,7 @@
  * Shared test setup: each project's language and seeded user, the app's own string table (so tests read
  * the words a user sees in any language), and sign-in helpers.
  */
+import { deviceTimeZone, localDate } from '@diary/shared';
 import AxeBuilder from '@axe-core/playwright';
 import { existsSync, readFileSync } from 'node:fs';
 import { test as base, expect, type Browser, type Page } from '@playwright/test';
@@ -32,13 +33,9 @@ export interface E2eOptions {
 
 export const SEED_PASSWORD = 'password123';
 
-/**
- * The month the app opens on: the month of the device's own day, which starts at 04:00 local time (D45). The
- * browser runs on this machine, in its zone.
- */
+/** The month the app opens on: the device's local month. The browser runs on this machine, in its zone. */
 export function thisMonth(): string {
-  const day = new Date(Date.now() - 4 * 60 * 60 * 1000);
-  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}`;
+  return localDate(new Date(), deviceTimeZone()).slice(0, 7);
 }
 /**
  * Makes room for today's entries (D43: one Diary entry and one Class entry a day), so a test can write one
@@ -58,7 +55,12 @@ export async function clearToday(username: string): Promise<void> {
             oldest AS (
               SELECT coalesce(min(diary_date), date '2001-12-31') AS day FROM documents, me
                WHERE owner_id = me.id AND diary_date < date '2002-01-01')
-       UPDATE documents SET diary_date = (SELECT day FROM oldest) - todays.n::int
+       UPDATE documents SET diary_date = (SELECT day FROM oldest) - todays.n::int,
+              -- Lists go by when an entry was posted or started, so those move back too.
+              created_at = created_at
+                - (diary_date - ((SELECT day FROM oldest) - todays.n::int)) * interval '1 day',
+              first_submitted_at = first_submitted_at
+                - (diary_date - ((SELECT day FROM oldest) - todays.n::int)) * interval '1 day'
          FROM todays WHERE documents.id = todays.id`,
       [username],
     );

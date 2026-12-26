@@ -218,7 +218,7 @@ export const vi: Messages = {
   'editor.editTitle': 'Sửa bài',
   'editor.title': 'Tiêu đề',
   'editor.date': 'Ngày',
-  'editor.dateHelp': 'Bài mang ngày bạn bắt đầu viết. Không thể đổi ngày.',
+  'editor.dateHelp': 'Tự động ghi: lúc bạn bắt đầu viết, rồi lúc bạn gửi lần đầu.', // 2026-12-26, for the reviewer
   'editor.body': 'Nội dung',
   'editor.placeholder': 'Viết về việc tu tập hôm nay…',
   'editor.toolbar': 'Định dạng',

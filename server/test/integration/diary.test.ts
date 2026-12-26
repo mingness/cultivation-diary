@@ -339,7 +339,8 @@ describe('my month list (spec §6.1)', () => {
     const old = doc(await create(w, { title: 'September' }));
     await t.ctx.db
       .update(documents)
-      .set({ diaryDate: '2026-09-30' })
+      // Listed by when it was written, whatever day it holds for the one-a-day rule (D43).
+      .set({ diaryDate: '2026-10-02', createdAt: new Date('2026-09-30T02:00:00Z') })
       .where(eq(documents.id, old.id));
     const first = doc(await create(w, { title: 'first' }));
     await submit(w, first.id, 'first', '<p>a</p>');

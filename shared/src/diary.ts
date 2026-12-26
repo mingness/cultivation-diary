@@ -72,7 +72,7 @@ export const AudioIdParams = z.object({ id: z.uuid(), audioId: z.uuid() });
 /** The owner's view of one entry. */
 export const OwnDocument = z.object({
   id: z.uuid(),
-  /** The writer's day the entry was created (D45; spec §5.1: no backdating). */
+  /** The writer's day the entry was created (D45), for the one-a-day rule; the app shows `postedAt` or `createdAt`. */
   diaryDate: z.iso.date(),
   state: DocumentState,
   /** Written in the Diary, in Class or for homework (D43). A Class entry is always for the class once posted. */
@@ -87,6 +87,8 @@ export const OwnDocument = z.object({
   homeworkId: z.uuid().nullable(),
   /** What leaders currently see; null until the first 提交. */
   submitted: z.object({ title: z.string(), body: z.string(), at: z.iso.datetime() }).nullable(),
+  /** When it was first submitted, for its date in Class; null until then. */
+  postedAt: z.iso.datetime().nullable(),
   /** The owner's working copy, if it differs from what was submitted; null when there's nothing pending. */
   draft: z.object({ title: z.string(), body: z.string(), savedAt: z.iso.datetime() }).nullable(),
   createdAt: z.iso.datetime(),
@@ -202,6 +204,8 @@ export const LeaderEntryView = z.object({
   author: EntryAuthor,
   title: z.string(),
   body: z.string(),
+  /** When it was first submitted; the app dates the entry by it, in the reader's own zone. */
+  postedAt: z.iso.datetime(),
   submittedAt: z.iso.datetime(),
   comments: z.array(SubmittedComment),
   myComment: MyComment.nullable(),
@@ -221,6 +225,8 @@ export const ReaderEntryView = z.object({
   author: EntryAuthor,
   title: z.string(),
   body: z.string(),
+  /** When it was first submitted; the app dates the entry by it, in the reader's own zone. */
+  postedAt: z.iso.datetime(),
   submittedAt: z.iso.datetime(),
   comments: z.array(SubmittedComment),
   /** My own comment (D44: every reader may write one); never among `comments`. */
@@ -259,7 +265,7 @@ export const Month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 export const MyDocumentsQuery = z.object({ month: Month });
 
 /**
- * `GET /api/documents/open`: the 開放日記 list for one month (by diary date), or every shared response to one homework
+ * `GET /api/documents/open`: the 開放日記 list for one month (of the reader's days, by posting time), or every shared response to one homework
  * prompt (D41), whatever its month.
  */
 export const OpenDocumentsQuery = z
@@ -272,13 +278,16 @@ export const OpenDocumentsQuery = z
 export const OpenDocumentRow = z.object({
   id: z.uuid(),
   title: z.string(),
+  /** The writer's own day (D45). Only for the one-a-day rule: the app shows `postedAt`. */
   diaryDate: z.iso.date(),
+  /** When it was first submitted: its order, and its date in the reader's zone; an update doesn't change it. */
+  postedAt: z.iso.datetime(),
   author: EntryAuthor,
   /** Submitted comments (spec §6.1's comment mark). */
   commentCount: z.number().int(),
 });
 
-/** Entries shared with the reader in one month, newest first. */
+/** Entries shared with the reader in one month, last posted first. */
 export const OpenDocumentList = z.object({
   documents: z.array(OpenDocumentRow),
 });

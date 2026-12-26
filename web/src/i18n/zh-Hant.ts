@@ -195,7 +195,7 @@ export const zhHant = {
   'editor.editTitle': '編輯筆記',
   'editor.title': '標題',
   'editor.date': '日期',
-  'editor.dateHelp': '筆記的日期是開始撰寫的那一天，不能更改。',
+  'editor.dateHelp': '自動記錄：先是開始撰寫的時間，首次送出後是送出的時間。',
   'editor.body': '筆記內容',
   'editor.placeholder': '寫下今天的修行…',
   'editor.toolbar': '格式',

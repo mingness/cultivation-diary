@@ -82,7 +82,8 @@ export function documentRoutes(app: FastifyInstance, ctx: AppContext): void {
       onRequest: writer,
       schema: {
         tags: TAG,
-        summary: 'My entries in a calendar month (by diary date), newest first',
+        summary:
+          'My entries from a month of my days (by when posted, or started until then), newest first',
         querystring: MyDocumentsQuery,
         response: { 200: MyDocumentList },
       },
@@ -97,13 +98,13 @@ export function documentRoutes(app: FastifyInstance, ctx: AppContext): void {
       schema: {
         tags: TAG,
         summary:
-          '開放日記: open entries in a calendar month (?month=, by diary date), or every shared response to one ' +
+          '開放日記: open entries posted in a month of the reader’s days (?month=), or every shared response to one ' +
           'homework prompt (?homework=, D41), newest first (read each with GET /api/documents/:id)',
         querystring: OpenDocumentsQuery,
         response: { 200: OpenDocumentList },
       },
     },
-    async (request) => listOpen(ctx, request.query),
+    async (request) => listOpen(ctx, authOf(request).user.id, request.query),
   );
 
   routes.post(

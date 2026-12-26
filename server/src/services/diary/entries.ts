@@ -124,7 +124,8 @@ export async function readEntry(ctx: AppContext, reader: Reader, id: string): Pr
   }
 
   // Leaders and readers see the same submitted version; `view` was non-null, so the entry is submitted.
-  if (!row.contentCt || !row.contentNonce || !row.lastSubmittedAt) throw notFound();
+  if (!row.contentCt || !row.contentNonce || !row.firstSubmittedAt || !row.lastSubmittedAt)
+    throw notFound();
   const author = (await peopleByIds(ctx, [row.ownerId])).get(row.ownerId);
   if (!author) throw notFound();
   const submitted = {
@@ -137,6 +138,7 @@ export async function readEntry(ctx: AppContext, reader: Reader, id: string): Pr
       { ciphertext: row.contentCt, nonce: row.contentNonce },
       fieldAad.documentContent(id),
     ),
+    postedAt: row.firstSubmittedAt.toISOString(),
     submittedAt: row.lastSubmittedAt.toISOString(),
     audio: await submittedAudioNotes(ctx, id),
     homework: await homeworkOf(ctx, row),

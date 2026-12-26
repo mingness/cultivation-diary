@@ -203,7 +203,7 @@ export const en: Messages = {
   'editor.editTitle': 'Edit entry',
   'editor.title': 'Title',
   'editor.date': 'Date',
-  'editor.dateHelp': 'An entry is dated the day you start it. The date can’t be changed.',
+  'editor.dateHelp': 'Set automatically: when you started the entry, then when you first sent it.',
   'editor.body': 'Entry text',
   'editor.placeholder': 'Write about today’s practice…',
   'editor.toolbar': 'Formatting',

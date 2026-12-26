@@ -1,19 +1,19 @@
 /**
- * Dates as the app shows them. "Today" and "this month" are the user's own day (D45): the device's local date,
- * starting at 04:00, as the server computes it from the zone the app sends. 報數's 02:00 job is still in Beijing
+ * Dates as the app shows them. "Today" and "this month" are the device's local date,
+ * from midnight, as the server's month lists go; the 04:00 day (D45) only decides which entry is today's. 報數's 02:00 job is still in Beijing
  * time until that page returns.
  */
-import { dayOf, deviceTimeZone } from '@diary/shared';
+import { deviceTimeZone, localDate } from '@diary/shared';
 import { LOCALES as LOCALE, type Lang } from '../i18n/messages.js';
 
 const BEIJING = 'Asia/Shanghai';
 
-/** The user's day (`YYYY-MM-DD`) at an instant, in the device's zone. */
+/** The local date (`YYYY-MM-DD`) at an instant, in the device's zone. */
 export function userDay(at: Date, timeZone = deviceTimeZone()): string {
-  return dayOf(at, timeZone);
+  return localDate(at, timeZone);
 }
 
-/** The month (`YYYY-MM`) of the user's day at an instant. */
+/** The local month (`YYYY-MM`) at an instant. */
 export function userMonth(at: Date, timeZone = deviceTimeZone()): string {
   return userDay(at, timeZone).slice(0, 7);
 }
