@@ -596,7 +596,7 @@ export async function listOwnMonth(ctx: AppContext, ownerId: string, month: stri
       firstSubmittedAt: documents.firstSubmittedAt,
       hasDraft: sql<boolean>`${documents.draftCt} IS NOT NULL OR ${pendingAudioExists}`,
       access: documents.access,
-      homeworkId: documents.homeworkId,
+      origin: documents.origin,
       commentCount: sql<number>`(count(${comments.id}) FILTER (WHERE ${comments.state} = 'submitted'))::int`,
       unseen: sql<number>`(count(${comments.id}) FILTER (WHERE ${comments.state} = 'submitted' AND ${comments.seenByOwnerAt} IS NULL))::int`,
     })
@@ -622,7 +622,7 @@ export async function listOwnMonth(ctx: AppContext, ownerId: string, month: stri
           ? ('submitted_with_draft' as const)
           : ('submitted' as const),
       access: r.access,
-      homework: r.homeworkId !== null,
+      origin: r.origin,
       commentCount: r.commentCount,
       hasUnseenComment: r.unseen > 0,
     })),

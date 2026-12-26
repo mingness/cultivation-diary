@@ -137,6 +137,13 @@ test('a student posts today’s entry from Class, and + Write then opens it as T
   await page.getByRole('button', { name: t('diary.today') }).click();
   await expect(page).toHaveURL(new RegExp(`${new URL(address).pathname}$`));
   await expect(editorBody(page)).toContainText('Written in Class.');
+
+  // The Diary shows it only under All my writing (D42).
+  // (Loaded under All my writing first, so its absence afterwards isn't just a list still loading.)
+  await page.goto('/diary?show=all');
+  await expect(page.getByText('Written in Class.')).toBeVisible();
+  await page.getByRole('radio', { name: t('diary.showEntries'), exact: true }).click();
+  await expect(page.getByText('Written in Class.')).toHaveCount(0);
 });
 
 test('a student sees a new announcement on the badge, reads it, and replies to the class', async ({

@@ -854,8 +854,8 @@ starts in Class; the Diary holds what you wrote.
 - **Homework (slice 41):** an unanswered prompt shows once, in **To do** at the top of Class (*D48: only while
   upcoming, due today or later, or posted in the last two weeks if undated*), with Respond / Continue and Hide, until answered or hidden; then it returns to its place
   (pinned until due, then the feed). The Diary loses its homework list. Respond opens the editor from Class.
-- **The Diary (slice 41):** a filter **Diary entries** (default) / **All my writing**, which adds homework
-  responses. Announcements and prompts are class upkeep and never appear there. Sent entries carry their
+- **The Diary (slice 41):** a filter **Diary entries** (default) / **All my writing**, which adds Class entries
+  and homework responses. Announcements and prompts are class upkeep and never appear there. Sent entries carry their
   audience ("To leaders", "Shared").
 - **Writing in Class (slice 42):** **+ Write** opens, for a student, the entry editor with the class chosen;
   for a class admin, a choice of Announcement, Homework or Entry. The Diary editor keeps its who-can-read
