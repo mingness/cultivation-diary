@@ -43,6 +43,9 @@ export const LeaderDocumentRow = z.object({
    * leader's own entries. Based on the read audit, so entries older than its 90 days don't count.
    */
   unread: z.boolean(),
+  /** When it was first submitted, which orders a month's list; a later update doesn't move it. */
+  postedAt: z.iso.datetime(),
+  /** When it was last submitted or updated. */
   submittedAt: z.iso.datetime(),
 });
 

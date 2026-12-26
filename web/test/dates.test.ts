@@ -12,12 +12,12 @@ import {
   userMonth,
 } from '../src/lib/dates.js';
 
-describe('the user’s day (D45)', () => {
-  it('is the device zone’s date, starting at 04:00', () => {
-    // 21:00 UTC on 30 September is 05:00 on 1 October in Shanghai, but 03:00 on the 1st is still September.
-    expect(userDay(new Date('2026-09-30T21:00:00Z'), 'Asia/Shanghai')).toBe('2026-10-01');
-    expect(userMonth(new Date('2026-09-30T21:00:00Z'), 'Asia/Shanghai')).toBe('2026-10');
-    expect(userMonth(new Date('2026-09-30T19:00:00Z'), 'Asia/Shanghai')).toBe('2026-09');
+describe('the day and month shown', () => {
+  it('are the device zone’s date, from midnight', () => {
+    // 16:00 UTC on 30 September is midnight, so 1 October, in Shanghai.
+    expect(userDay(new Date('2026-09-30T16:00:00Z'), 'Asia/Shanghai')).toBe('2026-10-01');
+    expect(userMonth(new Date('2026-09-30T16:00:00Z'), 'Asia/Shanghai')).toBe('2026-10');
+    expect(userMonth(new Date('2026-09-30T15:59:00Z'), 'Asia/Shanghai')).toBe('2026-09');
   });
 });
 

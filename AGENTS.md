@@ -87,7 +87,10 @@ Keep this file up to date when commands, conventions or pitfalls change.
 - **The user's day** (D45) starts at 04:00 in the zone their device last sent: use `todayOf` from
   `server/src/services/day.ts` (or `dayOf`/`dayStart` from `shared/`), never a fixed zone. Integration tests'
   `as()` sends `X-Time-Zone: Asia/Shanghai`, so the test clock's 02:00 UTC is 10:00 on the same date; pass
-  another zone as its second argument to test from elsewhere.
+  another zone as its second argument to test from elsewhere. `diary_date` is only for the
+  one-a-day rule: entries are shown, ordered and grouped by `first_submitted_at` (until then `created_at`), as
+  a date and time in the viewer's zone (`monthSpan`, `formatDateTime`), under the plain local date from
+  midnight (`localDate`), not the 04:00 day.
 - **One entry a day** (D43): a writer has one Diary entry and one Class entry per day, and the class one place
   a day; any write that could take a place calls `lockWriter` before locking the entry. An integration test
   that needs several entries from one writer calls `shiftEntriesBack(t, ownerId)` (test helpers) before each,

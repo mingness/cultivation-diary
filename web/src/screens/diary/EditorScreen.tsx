@@ -48,7 +48,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/States.js
 import { useToast } from '../../components/Toast.js';
 import { useI18n, type MessageKey } from '../../i18n/index.js';
 import { useAnyUnsaved, useReportUnsaved } from '../../lib/unsaved.js';
-import { formatDiaryDate, formatTime, userDay } from '../../lib/dates.js';
+import { formatDateTime, formatTime } from '../../lib/dates.js';
 import { readToolbarState, Toolbar, usePhotoInsert, type EditorMessage } from './editorParts.js';
 import { HistorySheet } from './HistorySheet.js';
 import { counterTone, editorButtons } from './rules.js';
@@ -124,7 +124,8 @@ export function EditorScreen() {
 /** What the editor knows about the entry on the server, updated after every write. */
 interface ServerState {
   id: string | null;
-  diaryDate: string;
+  /** When it was first posted or, until then, started (ISO). */
+  datedAt: string;
   access: Access;
   submittedOnce: boolean;
   pendingDraft: boolean;
@@ -142,7 +143,7 @@ type Message = EditorMessage;
 function serverStateOf(entry: OwnerEntry | null): ServerState {
   return {
     id: entry?.id ?? null,
-    diaryDate: entry?.diaryDate ?? userDay(new Date()),
+    datedAt: entry?.postedAt ?? entry?.createdAt ?? new Date().toISOString(),
     access: entry?.access ?? 'private',
     submittedOnce: entry ? entry.submitted !== null : false,
     pendingDraft: entry ? entry.draft !== null : false,
@@ -309,7 +310,7 @@ function EntryEditor({
         setSavedTitle(sentTitle);
         setServer({
           id: saved.id,
-          diaryDate: saved.diaryDate,
+          datedAt: saved.postedAt ?? saved.createdAt,
           access: saved.access,
           submittedOnce: saved.submitted !== null,
           pendingDraft: saved.draft !== null,
@@ -460,7 +461,7 @@ function EntryEditor({
       )}
       <div className={styles.date}>
         <span className={styles.dateLabel}>{t('editor.date')}</span>
-        <span>{formatDiaryDate(server.diaryDate, lang)}</span>
+        <span>{formatDateTime(server.datedAt, lang)}</span>
         <span className={styles.help}>{t('editor.dateHelp')}</span>
       </div>
 

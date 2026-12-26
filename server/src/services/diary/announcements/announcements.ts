@@ -11,7 +11,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, gte, inArray, isNull, lt, not, or, sql, type SQL } from 'drizzle-orm';
 import {
-  dayStart,
   ENTRY_LIMITS,
   ErrorCode,
   type ActivityKind,
@@ -31,8 +30,7 @@ import {
 } from '../../../domain/authz/policy.js';
 import { openText, sealText } from '../../../domain/crypto/aead.js';
 import { fieldAad } from '../../../domain/crypto/contexts.js';
-import { monthDates } from '../../../domain/count/schedule.js';
-import { todayOf } from '../../day.js';
+import { monthSpan, todayOf } from '../../day.js';
 import { inspectBody } from '../../../domain/diary/sanitize.js';
 import { forbidden, HttpError } from '../../../http-errors.js';
 import { peopleByIds } from '../../people.js';
@@ -214,15 +212,13 @@ const pinnedNow = (today: string): SQL | undefined =>
   );
 
 /**
- * The class page's list for a month of the reader's days (by publish time, in their zone, D45), newest first;
+ * The class page's list for a month (by publish time, in the reader's zone, D45), newest first;
  * pinned announcements separately (every month, left out of the month's list); and a leader's own drafts. A
  * homework prompt stays pinned through its due date, as the reader's day.
  */
 export async function listAnnouncements(ctx: AppContext, actor: Actor, month: string) {
-  const { first, next } = monthDates(month);
-  const { day: today, timeZone } = await todayOf(ctx, ctx.db, actor.id);
-  const from = dayStart(first, timeZone);
-  const to = dayStart(next, timeZone);
+  const { day: today } = await todayOf(ctx, ctx.db, actor.id);
+  const { from, to } = await monthSpan(ctx.db, actor.id, month);
   const published = eq(announcements.state, 'published');
   const newest = [desc(announcements.publishedAt), desc(announcements.id)];
   const top = pinnedNow(today) ?? sql`false`;

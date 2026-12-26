@@ -28,8 +28,7 @@ import {
 } from '../../db/schema.js';
 import { openText, sealText } from '../../domain/crypto/aead.js';
 import { fieldAad } from '../../domain/crypto/contexts.js';
-import { monthDates } from '../../domain/count/schedule.js';
-import { todayOf } from '../day.js';
+import { monthSpan, todayOf } from '../day.js';
 import { inspectBody, type InspectedBody } from '../../domain/diary/sanitize.js';
 import { HttpError } from '../../http-errors.js';
 import { applyPendingAudio, hasPendingAudio, pendingAudioExists } from './audio-pending.js';
@@ -116,6 +115,7 @@ export function toOwnDocument(
     unsharedByLeader: row.unsharedByLeaderAt !== null,
     homeworkId: row.homeworkId,
     submitted,
+    postedAt: row.firstSubmittedAt?.toISOString() ?? null,
     draft,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -585,9 +585,15 @@ async function archiveVersion(tx: Tx, documentId: string, dek: Buffer, html: str
     );
 }
 
-/** The owner's entries for one month (by diary date), newest first, with their comment counts (spec §6.1). */
+/** When an entry was first posted or, until then, started: the date and time the app shows it with. */
+const datedAt = sql`coalesce(${documents.firstSubmittedAt}, ${documents.createdAt})`;
+
+/**
+ * The owner's entries for one month of their days, in the zone they are in now (D45), newest first, with their
+ * comment counts (spec §6.1). `diary_date` plays no part: it is only for the one-a-day rule (D43).
+ */
 export async function listOwnMonth(ctx: AppContext, ownerId: string, month: string) {
-  const { first, next } = monthDates(month);
+  const { from, to } = await monthSpan(ctx.db, ownerId, month);
   const rows = await ctx.db
     .select({
       id: documents.id,
@@ -602,15 +608,9 @@ export async function listOwnMonth(ctx: AppContext, ownerId: string, month: stri
     })
     .from(documents)
     .leftJoin(comments, eq(comments.documentId, documents.id))
-    .where(
-      and(
-        eq(documents.ownerId, ownerId),
-        gte(documents.diaryDate, first),
-        lt(documents.diaryDate, next),
-      ),
-    )
+    .where(and(eq(documents.ownerId, ownerId), gte(datedAt, from), lt(datedAt, to)))
     .groupBy(documents.id)
-    .orderBy(desc(documents.diaryDate), desc(documents.createdAt));
+    .orderBy(desc(datedAt), desc(documents.id));
   return {
     documents: rows.map((r) => ({
       id: r.id,

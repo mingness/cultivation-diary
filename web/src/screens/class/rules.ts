@@ -85,7 +85,8 @@ export function announcementsOn(
 export interface ClassEntryRow {
   id: string;
   title: string;
-  diaryDate: string;
+  /** When it was first submitted (ISO, UTC): its place in the feed, and its day in the reader's zone. */
+  postedAt: string;
   author: z.infer<typeof EntryAuthor>;
 }
 
@@ -93,33 +94,20 @@ export type FeedItem<E extends ClassEntryRow = ClassEntryRow> =
   { kind: 'announcement'; row: AnnouncementSummary } | { kind: 'entry'; row: E };
 
 /**
- * One feed, newest first: announcements by the reader's day they were published, entries by their diary date.
- * On the same day the announcements come first: they are what the class needs to know. Both lists arrive
- * newest first and keep their own order.
+ * One feed, newest first, by the moment each was posted: an entry's diary date is its writer's own day (D45),
+ * so it can't order writers in different time zones.
  */
 export function classFeed<E extends ClassEntryRow>(
   announcements: readonly AnnouncementSummary[],
   entries: readonly E[],
-  timeZone?: string,
 ): FeedItem<E>[] {
-  const feed: FeedItem<E>[] = [];
-  let a = 0;
-  let e = 0;
-  while (a < announcements.length || e < entries.length) {
-    const announcement = announcements[a];
-    const entry = entries[e];
-    if (
-      announcement &&
-      (!entry || (announcementDay(announcement, timeZone) ?? '') >= entry.diaryDate)
-    ) {
-      feed.push({ kind: 'announcement', row: announcement });
-      a += 1;
-    } else if (entry) {
-      feed.push({ kind: 'entry', row: entry });
-      e += 1;
-    }
-  }
-  return feed;
+  const at = (item: FeedItem<E>) =>
+    Date.parse((item.kind === 'entry' ? item.row.postedAt : item.row.publishedAt) ?? '') || 0;
+  const feed: FeedItem<E>[] = [
+    ...announcements.map((row) => ({ kind: 'announcement' as const, row })),
+    ...entries.map((row) => ({ kind: 'entry' as const, row })),
+  ];
+  return feed.sort((a, b) => at(b) - at(a));
 }
 
 export interface AnnouncementButtonInput {

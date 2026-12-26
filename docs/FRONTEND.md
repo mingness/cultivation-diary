@@ -131,8 +131,8 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 
 - **Header:** back, title, and a save status ("已儲存 10:42" / "已發佈 10:42" / "儲存中…" / "未儲存的修改" /
   "離線，稍後再試").
-- **Fields:** title, the date shown read-only (set when the entry was created; a short help line explains that
-  entries can't be backdated), then a toolbar that wraps on phones (font, paragraph style, size, B, U, 圖片).
+- **Fields:** title, the date and time shown read-only (when the entry was started, then when it was first sent; a
+  short help line says so), then a toolbar that wraps on phones (font, paragraph style, size, B, U, 圖片).
 - **Body** in the serif face.
 - **Image insert:** the picker accepts the photo library and camera. After downscaling (ARCHITECTURE §8.3) an
   info notice reports original → new size and that location data was removed. Once the first photo is in, "1/2" sits beside
@@ -360,7 +360,8 @@ have shared, in one month feed.
   the author narrows shared entries only. Pinned announcements stay above the feed whatever the day, so they
   get no dot.
 - **Pinned** announcements sit above the feed in every month, newest first, marked 置頂.
-- **The feed** mixes announcements (by publish time) and shared entries (by diary date), newest first, each in
+- **The feed** mixes announcements (by publish time) and shared entries (by when they were first
+  submitted, showing that date and time in the reader's current time zone, D45; an update doesn't move one), newest first, each in
   full as it comes near the screen (so opening counts as reading, as in 批閱). Each entry opens with its
   author's line (2026-12-10): their avatar (profile photo, or initials without one) and name, so a mixed feed
   says at a glance whose each entry is. Photos come from `GET /api/people/:id/photo` (signed in; never cached,

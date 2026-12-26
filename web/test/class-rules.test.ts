@@ -30,10 +30,11 @@ const announcement = (id: string, publishedAt: string): AnnouncementSummary => (
   replyCount: 0,
   unread: false,
 });
-const entry = (id: string, diaryDate: string): OpenDocumentRow => ({
+const entry = (id: string, diaryDate: string, postedAt: string): OpenDocumentRow => ({
   id,
   title: id,
   diaryDate,
+  postedAt,
   author: {
     id: 'p',
     username: 'p',
@@ -49,17 +50,26 @@ const entry = (id: string, diaryDate: string): OpenDocumentRow => ({
 const SHANGHAI = 'Asia/Shanghai';
 
 describe('課堂 feed', () => {
-  it('interleaves by the reader’s day, newest first, announcements first on the same day', () => {
+  it('interleaves by when each was posted, newest first, whatever date the writer’s zone gave it', () => {
     const feed = classFeed(
       [
-        announcement('a-12', '2026-11-12T03:00:00Z'),
-        // 23:30 UTC on the 9th is the 10th in Shanghai.
-        announcement('a-10', '2026-11-09T23:30:00Z'),
+        announcement('a-late', '2026-11-12T03:00:00Z'),
+        announcement('a-early', '2026-11-10T20:00:00Z'),
       ],
-      [entry('e-12', '2026-11-12'), entry('e-11', '2026-11-11'), entry('e-10', '2026-11-10')],
-      SHANGHAI,
+      [
+        entry('e-new-york', '2026-11-11', '2026-11-12T04:00:00Z'),
+        // Posted before both of the above, though its writer was already on the 12th.
+        entry('e-kiritimati', '2026-11-12', '2026-11-11T19:00:00Z'),
+        entry('e-old', '2026-11-10', '2026-11-10T19:00:00Z'),
+      ],
     );
-    expect(feed.map((item) => item.row.id)).toEqual(['a-12', 'e-12', 'e-11', 'a-10', 'e-10']);
+    expect(feed.map((item) => item.row.id)).toEqual([
+      'e-new-york',
+      'a-late',
+      'e-kiritimati',
+      'a-early',
+      'e-old',
+    ]);
   });
 
   it('reads the type filter from the address, anything unknown showing everything', () => {
@@ -93,8 +103,8 @@ describe('課堂 calendar', () => {
       announcement('a', '2026-11-10T02:00:00Z'),
       late,
       announcement('b', '2026-11-09T12:00:00Z'),
-      // 03:00 on the 11th in Shanghai, before the day starts at 04:00 (D45): still the 10th.
-      announcement('small-hours', '2026-11-10T19:00:00Z'),
+      // 00:30 on the 10th in Shanghai: listed by midnight, not by the 04:00 writing day (D45).
+      announcement('small-hours', '2026-11-09T16:30:00Z'),
       { ...announcement('draft', ''), state: 'draft' as const, publishedAt: null },
     ];
     expect(announcementDayCounts(list, SHANGHAI)).toEqual({ '2026-11-10': 3, '2026-11-09': 1 });

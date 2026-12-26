@@ -114,10 +114,10 @@ describe('the month list (D45)', () => {
   it('puts an announcement in the month of each reader’s own day, in their zone', async () => {
     const c = await aClass();
     const a = view(await post(c.leader, published('月底')));
-    // Published at 21:00 UTC on 31 October: 05:00 on 1 November in Shanghai, 17:00 on 31 October in New York.
+    // Published at 16:00 UTC on 31 October: midnight, so 1 November, in Shanghai; still 31 October in New York.
     await t.ctx.db
       .update(announcements)
-      .set({ publishedAt: new Date('2026-10-31T21:00:00Z') })
+      .set({ publishedAt: new Date('2026-10-31T16:00:00Z') })
       .where(eq(announcements.id, a.id));
     const listFrom = async (who: Who, month: string, timeZone: string) =>
       ids(

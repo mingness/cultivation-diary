@@ -212,8 +212,12 @@ export async function signedInAdmin(
  * entry and one Class entry a day). Moving them together keeps each on a day of its own.
  */
 export async function shiftEntriesBack(t: TestApp, ownerId: string): Promise<void> {
-  await t.testDb.database.pool.query(
-    `UPDATE documents SET diary_date = diary_date - 1 WHERE owner_id = $1`,
-    [ownerId],
-  );
+  // In two steps, well clear and then into place: Postgres checks the one-a-day indexes row by row, so a single
+  // step can put an entry on the day of one that hasn't moved yet.
+  for (const days of [-100_000, 99_999]) {
+    await t.testDb.database.pool.query(
+      `UPDATE documents SET diary_date = diary_date + $2::int WHERE owner_id = $1`,
+      [ownerId, days],
+    );
+  }
 }

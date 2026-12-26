@@ -30,7 +30,7 @@ import { Chip } from '../../components/Chip.js';
 import { PersonName } from '../../components/PersonName.js';
 import { Icon } from '../../components/Icon.js';
 import { useI18n, useT } from '../../i18n/index.js';
-import { formatDiaryDate } from '../../lib/dates.js';
+import { formatDateTime } from '../../lib/dates.js';
 import { leaderStyle } from '../../lib/leaders.js';
 import { StopSharing } from '../review/StopSharing.js';
 import { CommentEditor } from '../review/CommentEditor.js';
@@ -104,6 +104,11 @@ export function EntryArticle({
   const iAmTa = session?.status === 'ready' && session.me.role === 'TA';
   /** A class admin's name as the class reads it: "Leader …" or, for a TA (D41), "TA …". */
   const adminName = (name: string, ta: boolean) => t(ta ? 'entry.ta' : 'entry.leader', { name });
+  // When it was first posted (or, until then, started), in the reader's current time zone, like announcements.
+  const when = formatDateTime(
+    entry.view === 'owner' ? (entry.postedAt ?? entry.createdAt) : entry.postedAt,
+    lang,
+  );
   const Title = `h${level}` as const;
   const commentLevel = (level + 1) as 2 | 3 | 4;
 
@@ -171,7 +176,7 @@ export function EntryArticle({
           <Title className={styles.authorHeading}>
             {ownView ? t('homework.mineTitle') : byline}
           </Title>
-          <span className={styles.date}>{formatDiaryDate(entry.diaryDate, lang)}</span>
+          <span className={styles.date}>{when}</span>
           {ownView && <HomeworkAudience entry={ownView} />}
         </div>
       ) : (
@@ -202,9 +207,7 @@ export function EntryArticle({
             {reviewing && entry.view === 'leader' && entry.access !== 'private' && (
               <StopSharing documentId={entry.id} />
             )}
-            <span className={`${styles.date} ${styles.dateEnd}`}>
-              {formatDiaryDate(entry.diaryDate, lang)}
-            </span>
+            <span className={`${styles.date} ${styles.dateEnd}`}>{when}</span>
           </div>
         </>
       )}

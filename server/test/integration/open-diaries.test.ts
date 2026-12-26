@@ -4,8 +4,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { ErrorBody, OpenDocumentList, ReaderEntryView } from '@diary/shared';
-import { readAudit } from '../../src/db/schema.js';
+import { ErrorBody, LeaderDocumentList, OpenDocumentList, ReaderEntryView } from '@diary/shared';
+import { documents, readAudit } from '../../src/db/schema.js';
 import { EMPTY_PROFILE } from '../../src/services/profiles.js';
 import { createUser } from '../../src/services/users.js';
 import {
@@ -167,6 +167,68 @@ describe('the 開放日記 list (spec §6.1)', () => {
       commentCount: 1,
     });
     expect(await openList(me, '2026-09')).toEqual([]);
+  });
+
+  it('lists by when entries were posted, not by their writers’ own dates, and an edit moves nothing', async () => {
+    const post = async (title: string, timeZone: string, access: object) => {
+      const owner = await person();
+      const send = (url: string, payload: object) =>
+        t.app.inject({ method: 'POST', url, headers: as(owner, timeZone), payload });
+      const body = '<p>x</p>';
+      const { id, diaryDate } = (await send('/api/documents', { title, body })).json();
+      await send(`/api/documents/${id}/submit`, { title, body });
+      await send(`/api/documents/${id}/access`, access);
+      t.clock.advance(60_000);
+      const edit = () => send(`/api/documents/${id}/submit`, { title, body: '<p>edited</p>' });
+      return { id: String(id), diaryDate: String(diaryDate), edit };
+    };
+    const share = { action: 'share', scope: 'course' };
+    const unshare = { action: 'unshare' };
+    const toLeaders = async () =>
+      LeaderDocumentList.parse(
+        (await call(leader, 'GET', '/api/leader/documents?month=2026-10&audience=leaders')).json(),
+      ).documents;
+
+    for (const [access, list] of [
+      [share, () => openList(leader)],
+      [unshare, toLeaders],
+    ] as const) {
+      // Already tomorrow in Kiritimati (UTC+14) when it's posted, a minute before the one from New York.
+      const first = await post('first', 'Pacific/Kiritimati', access);
+      const second = await post('second', 'America/New_York', access);
+      expect(first.diaryDate > second.diaryDate).toBe(true);
+      expect((await first.edit()).statusCode).toBe(200);
+      const ids = (await list()).map((d) => d.id);
+      expect(ids.filter((id) => id === first.id || id === second.id)).toEqual([
+        second.id,
+        first.id,
+      ]);
+    }
+  });
+
+  it('puts an entry in the month it was posted in for the reader, in the zone their device is in now', async () => {
+    const owner = await person();
+    const shared = await entry(owner, 'shared', '<p>x</p>');
+    const toLeaders = await entry(owner, 'to leaders', '<p>x</p>', 'private');
+    // Midnight, so 1 November, in Shanghai; still 31 October in New York.
+    await t.ctx.db
+      .update(documents)
+      .set({ firstSubmittedAt: new Date('2026-10-31T16:00:00Z') })
+      .where(eq(documents.ownerId, owner.id));
+    const listed = async (url: string, timeZone: string) => {
+      const res = await t.app.inject({ method: 'GET', url, headers: as(leader, timeZone) });
+      return (res.json().documents as { id: string }[]).map((d) => d.id);
+    };
+    for (const [id, url] of [
+      [shared, '/api/documents/open?'],
+      [toLeaders, '/api/leader/documents?audience=leaders&'],
+    ] as const) {
+      expect(await listed(`${url}month=2026-11`, 'Asia/Shanghai')).toContain(id);
+      expect(await listed(`${url}month=2026-10`, 'Asia/Shanghai')).not.toContain(id);
+      // The same reader, after travelling.
+      expect(await listed(`${url}month=2026-10`, 'America/New_York')).toContain(id);
+      expect(await listed(`${url}month=2026-11`, 'America/New_York')).not.toContain(id);
+    }
   });
 
   it('is for diary keepers: anonymous callers get 401, SYS_ADMINs 403', async () => {

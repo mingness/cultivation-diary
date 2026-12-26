@@ -477,7 +477,10 @@ any submitted entry, their own included, and the review lists include their own 
   both succeed. Sending again counts as a first submission (daily limit). The read audit keeps earlier
   reads.
 - **Entry date (D22, D45):** `diary_date` is the writer's day at `created_at` (their device's zone, from 04:00),
-  set on insert. Create and draft bodies carry no date, so the date is never picked.
+  set on insert. Create and draft bodies carry no date, so the date is never picked. It is
+  only for the one-a-day rule (D43). What everyone sees, the writer included, is the date and time the entry was
+  first submitted (until then, started: `created_at`), in the viewer's current zone; lists, months and the
+  calendar go by the same instant (2026-12-26).
 - **One a day (D43):** one Diary entry and one entry per class (written in the class or a Diary entry
   shared with it) per writer per day; see §8.18.
 - **Images (D6, agreed):**
@@ -668,7 +671,7 @@ one thread everyone in the class can see. Wherever this section says "leader", T
   count) doesn't read as an entry. Tabs stay within five (FRONTEND.md §3). The tab's badge counts unread
   announcements only (shared entries have no unread state for readers).
   - The API stays two lists: `GET /api/announcements?month=` matches `GET /api/documents/open?month=`, and the
-    screen merges the two by date (announcement `published_at`, entry `diary_date`). A combined endpoint would
+    screen merges the two by date (announcement `published_at`, entry `first_submitted_at`). A combined endpoint would
     mix two read rules in one query for no gain. The month is the reader's month of `published_at`, in their own time zone (D45); pinned
     announcements come back separately (`pinned`, every month) and are left out of the month's list, and a
     leader's own drafts come back as `drafts`.
@@ -992,10 +995,11 @@ guess, to change if people find them too tight.
 - What uses the writer's day: `diary_date` (still set by the server, at creation), D43's one-a-day rule,
   every daily cap and warning (`daily_usage.day`; `resetsAt` is the next local 04:00) and 報數 count dates
   (D23; the recitation page is off for now).
-- What uses the reader's own zone, with the same 04:00 day so the server's lists and the app's calendars
-  agree: times shown, "today" and the month a list opens on, an announcement's publish day and month (the
-  server's month list too), and a homework due date, which passes when the reader's day after it starts.
-  The SYS_ADMIN activity summary counts "today" and "this week" in the viewing admin's days.
+- What uses the reader's own zone, by the plain local date from midnight (`localDate`, 2026-12-26; was the
+  04:00 day), so a post is listed under the date shown on it: times shown, "today" on the calendar, the month a
+  list opens on, and the day and month an announcement was published or an entry posted (the server's month
+  lists too). A homework due date still passes when the reader's 04:00 day after it starts, and the SYS_ADMIN
+  activity summary counts "today" and "this week" in the viewing admin's 04:00 days.
 - **報數 follows the user's day too** (2026-12-10): a report's count date, the 4-day backdating window and
   "today" on the page are the user's own day, and the auto-submit runs at each user's own 02:00 (an
   hourly job picking the users for whom it is 02:00, from `users.time_zone`). A change of what is recited
