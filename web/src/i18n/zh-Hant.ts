@@ -117,7 +117,8 @@ export const zhHant = {
   'month.nextYear': '下一年',
 
   'diary.title': '我的日記',
-  'diary.write': '寫筆記',
+  'diary.write': '撰寫日記',
+  'diary.editToday': '編輯今天的日記',
   'diary.today': '今天的筆記',
   'diary.empty': '這個月還沒有筆記',
   'diary.emptyAll': '這個月還沒有寫任何東西',
