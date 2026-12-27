@@ -1,11 +1,11 @@
 /** The account page (spec §4.4): profile, appearance, password and signed-in devices. */
 import { z } from 'zod';
-import { Email, FontSize, Palette, Password, Profile, Theme } from './auth.js';
+import { Email, FontSize, Palette, Password, ProfileChange, Theme } from './auth.js';
 
 /** Any of these may be sent; what's left out stays as it is. The username never changes. */
 export const UpdateMeRequest = z.object({
   email: Email.nullable().optional(),
-  profile: Profile.optional(),
+  profile: ProfileChange.optional(),
   fontSize: FontSize.optional(),
   theme: Theme.optional(),
   palette: Palette.optional(),

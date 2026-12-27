@@ -26,6 +26,7 @@ import {
   verifyAgainstDummy,
   verifyPassword,
 } from '../domain/auth/passwords.js';
+import { accountRole } from '../domain/authz/roles.js';
 import { initialMfaState } from '../domain/auth/sessions.js';
 import type { FailureThrottle } from '../domain/auth/throttle.js';
 import { checkTotp } from '../domain/auth/totp.js';
@@ -73,7 +74,7 @@ export function toSessionUser(user: UserRow): SessionUser {
   return {
     id: user.id,
     username: user.username,
-    role: user.role,
+    role: accountRole(user),
     fontSize: user.fontSize as SessionUser['fontSize'],
     theme: user.theme,
     // One that no longer exists falls back to the default rather than failing the sign-in.
@@ -152,17 +153,22 @@ export function authRoutes(
 
       const now = ctx.clock();
       const updates: Partial<typeof users.$inferInsert> = { lastLoginAt: now };
-      if (needsRehash(user.passwordHash)) updates.passwordHash = await hashPassword(password);
+      if (user.passwordHash && needsRehash(user.passwordHash))
+        updates.passwordHash = await hashPassword(password);
       await ctx.db.update(users).set(updates).where(eq(users.id, user.id));
 
-      const mfa = initialMfaState(user.role, user.totpEnabledAt !== null, ctx.config.skipTotp);
+      const mfa = initialMfaState(
+        accountRole(user),
+        user.totpEnabledAt !== null,
+        ctx.config.skipTotp,
+      );
       const kind = remember ? 'device' : 'browser';
       const { token, session } = await createSession(ctx, user, {
         kind,
         mfa,
         userAgent: request.headers['user-agent'],
       });
-      setSessionCookie(reply, ctx, token, kind, user.role, mfa);
+      setSessionCookie(reply, ctx, token, kind, accountRole(user), mfa);
       request.log.info({ event: 'login', userId: user.id, mfa }, 'login');
       await safely(request.log, () => recordLogin(ctx, user, session.deviceLabel));
 
@@ -253,7 +259,7 @@ export function authRoutes(
       const user = await findUserByUsername(ctx, username);
       // SYS_ADMIN accounts can't be locked from the public form: anyone could lock every admin out. A locked-out
       // admin is reset by another admin or with the server's command-line tool.
-      if (user && user.role !== 'SYS_ADMIN' && !user.resetPending) {
+      if (user && !user.isSysAdmin && !user.resetPending) {
         await ctx.db
           .update(users)
           .set({ resetPending: true, updatedAt: ctx.clock() })

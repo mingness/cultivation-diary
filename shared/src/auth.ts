@@ -41,6 +41,8 @@ export const ProfilePhoto = z
 export const Profile = z.object({
   /** One field, written as the person wants it shown (see `shownName`). */
   name: z.string().trim().max(100).default(''),
+  /** Helps class admins tell people apart (D56); anyone may see it, like the name. '' when not given. */
+  city: z.string().trim().max(100).default(''),
   /** Encrypted with the rest of the profile; unlike email it isn't unique and nothing is sent to it. */
   phone: PhoneOrNone.default(''),
   /**
@@ -51,6 +53,10 @@ export const Profile = z.object({
   photo: ProfilePhoto.nullable().default(null),
 });
 export type Profile = z.infer<typeof Profile>;
+
+/** A profile sent to replace the saved one. Apps installed before City (D56) leave it out: it then stays as it was. */
+export const ProfileChange = Profile.extend({ city: Profile.shape.city.unwrap().optional() });
+export type ProfileChange = z.infer<typeof ProfileChange>;
 
 export const Theme = z.enum(['light', 'dark', 'system']);
 export type Theme = z.infer<typeof Theme>;

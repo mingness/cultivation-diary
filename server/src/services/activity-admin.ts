@@ -3,6 +3,7 @@ import { and, count, desc, eq, gte, isNull, lt, sql, type SQL } from 'drizzle-or
 import { addDays, dayStart, type ActivityKind } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { activityEvents, users } from '../db/schema.js';
+import { accountRole } from '../domain/authz/roles.js';
 import { todayOf } from './day.js';
 import { peopleByIds } from './people.js';
 import { storageBytesByUser } from './storage.js';
@@ -75,7 +76,8 @@ export async function activitySummary(
     .select({
       userId: users.id,
       username: users.username,
-      role: users.role,
+      highestRole: users.highestRole,
+      isSysAdmin: users.isSysAdmin,
       todayEntries: tally('entry_created', todayStart),
       todaySubmissions: tally('entry_submitted', todayStart),
       todayUpdates: tally('entry_updated', todayStart),
@@ -106,7 +108,7 @@ export async function activitySummary(
     userId: r.userId,
     username: r.username,
     name: people.get(r.userId)?.name ?? r.username,
-    role: r.role,
+    role: accountRole(r),
     today: {
       entries: r.todayEntries,
       submissions: r.todaySubmissions,

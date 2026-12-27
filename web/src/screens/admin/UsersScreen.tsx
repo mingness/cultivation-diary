@@ -256,7 +256,10 @@ function UserRow({
           />
         )}
       </td>
-      <td>{name}</td>
+      <td>
+        {name}
+        {user.profile.city && <span className={styles.muted}> · {user.profile.city}</span>}
+      </td>
       <td>{user.username}</td>
       <td>{t(roleKey(user.role))}</td>
       <td>

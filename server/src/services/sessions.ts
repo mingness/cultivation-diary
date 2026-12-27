@@ -5,6 +5,7 @@
 import { and, eq, isNull, ne } from 'drizzle-orm';
 import type { AppContext } from '../context.js';
 import { sessions } from '../db/schema.js';
+import { accountRole } from '../domain/authz/roles.js';
 import {
   deviceLabel,
   expiryFrom,
@@ -43,7 +44,7 @@ export async function createSession(
       mfa: options.mfa,
       createdAt: now,
       lastSeenAt: now,
-      expiresAt: expiryFrom(now, options.kind, user.role, options.mfa),
+      expiresAt: expiryFrom(now, options.kind, accountRole(user), options.mfa),
     })
     .returning();
   if (!session) throw new Error('insert returned no row');
@@ -71,7 +72,7 @@ export async function loadSession(
   if (!user || user.resetPending) return null;
 
   if (now.getTime() - session.lastSeenAt.getTime() >= TOUCH_INTERVAL_MS) {
-    const expiresAt = expiryFrom(now, session.kind, user.role, session.mfa);
+    const expiresAt = expiryFrom(now, session.kind, accountRole(user), session.mfa);
     await ctx.db
       .update(sessions)
       .set({ lastSeenAt: now, expiresAt })
@@ -89,7 +90,7 @@ export async function setSessionMfa(
   mfa: MfaState,
 ): Promise<SessionRow> {
   const now = ctx.clock();
-  const expiresAt = expiryFrom(now, session.kind, user.role, mfa);
+  const expiresAt = expiryFrom(now, session.kind, accountRole(user), mfa);
   const [updated] = await ctx.db
     .update(sessions)
     .set({ mfa, lastSeenAt: now, expiresAt })

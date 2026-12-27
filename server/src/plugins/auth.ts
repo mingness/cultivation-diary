@@ -18,6 +18,7 @@ import { eq } from 'drizzle-orm';
 import type { AppContext } from '../context.js';
 import { users } from '../db/schema.js';
 import { hasCapability, type Actor, type Capability } from '../domain/authz/policy.js';
+import { accountRole } from '../domain/authz/roles.js';
 import {
   idleLimitMs,
   isFullyAuthenticated,
@@ -86,7 +87,7 @@ export async function installAuth(app: FastifyInstance, ctx: AppContext): Promis
     request.auth = { session, user, actor: await actorFor(ctx.db, user) };
     // Keep a remembered device's cookie in step with the sliding server-side expiry.
     if (session.kind === 'device') {
-      setSessionCookie(reply, ctx, token, session.kind, user.role, session.mfa);
+      setSessionCookie(reply, ctx, token, session.kind, accountRole(user), session.mfa);
     }
   });
 }

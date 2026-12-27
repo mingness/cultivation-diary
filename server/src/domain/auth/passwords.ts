@@ -17,8 +17,15 @@ export function hashPassword(password: string): Promise<string> {
   return hash(password, PARAMS);
 }
 
-/** Never throws for a malformed hash; that just counts as a mismatch. */
-export async function verifyPassword(passwordHash: string, password: string): Promise<boolean> {
+/**
+ * Never throws for a malformed hash; that just counts as a mismatch. An account without a password (null)
+ * matches nothing, and takes as long to say so.
+ */
+export async function verifyPassword(
+  passwordHash: string | null,
+  password: string,
+): Promise<boolean> {
+  if (passwordHash === null) return verifyAgainstDummy(password);
   try {
     return await verify(passwordHash, password);
   } catch {

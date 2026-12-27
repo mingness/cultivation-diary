@@ -14,6 +14,8 @@ export interface Person {
   readonly username: string;
   /** "family given", or the username when no name is set. */
   readonly name: string;
+  /** '' when they haven't given one (D56). No secret: anyone may see it, like the name. */
+  readonly city: string;
   /**
    * For a class admin (COURSE_LEADER or TA), their place among the class admins in the order the accounts were
    * made (0, 1, …), which the app turns into their own colour; null for everyone else. Numbering rather than hashing the ID
@@ -52,6 +54,7 @@ function toPerson(
     leaderColour: leaders.get(row.id)?.colour ?? null,
     ta: leaders.get(row.id)?.ta ?? false,
     name: displayName(profile, row.username),
+    city: profile.city,
     former: row.deletedAt !== null,
     hasPhoto: profile.photo !== null && row.deletedAt === null,
   };
@@ -80,9 +83,15 @@ interface ClassAdmin {
  */
 async function leaderColours(ctx: AppContext): Promise<Map<string, ClassAdmin>> {
   const rows = await ctx.db
-    .select({ id: users.id, role: users.role })
+    .select({ id: users.id, role: users.highestRole })
     .from(users)
-    .where(and(inArray(users.role, ['TA', 'COURSE_LEADER']), isNull(users.deletedAt)))
+    .where(
+      and(
+        inArray(users.highestRole, ['TA', 'COURSE_LEADER']),
+        eq(users.isSysAdmin, false),
+        isNull(users.deletedAt),
+      ),
+    )
     .orderBy(asc(users.createdAt), asc(users.id));
   return new Map(rows.map((r, i) => [r.id, { colour: i, ta: r.role === 'TA' }]));
 }

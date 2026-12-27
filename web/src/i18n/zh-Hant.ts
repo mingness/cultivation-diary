@@ -58,6 +58,8 @@ export const zhHant = {
 
   'profile.name': '姓名',
   'profile.nameHint': '同學看到的寫法。',
+  'profile.city': '城市',
+  'profile.cityHint': '方便大家分辨同學。所有成員都能看到。',
   'contact.label': '聯絡方式',
   'contact.noAlerts': '警示是用電郵寄出的，沒有電郵就收不到。',
   'register.email': '電郵',

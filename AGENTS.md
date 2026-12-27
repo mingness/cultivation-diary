@@ -102,6 +102,11 @@ Keep this file up to date when commands, conventions or pitfalls change.
   `loadFacts` (`services/classes.ts`); `actor.role` is only the highest role in any class. In the web app use
   `useRuns(classId)` and name classes with `usePlaceNames` (`screens/class/places.ts`), never `me.role`. Everyone has
   no member rows. Tests that need an `Actor` use `actorOf(t, id)`. Seeded users in two classes must send `classId`.
+- **SYS_ADMIN is not a class role** (D50): the database keeps `is_sys_admin` beside `role` (`highestRole` in the
+  code, never SYS_ADMIN). Ask `accountRole(user)` what someone is; SQL that picks members or class admins by
+  `role` must also exclude `is_sys_admin`.
+- **Installed apps can be old:** a new request field must be optional to the server, and leaving it out must keep
+  what is saved, never clear it.
 - **Errors:** always `{code, message, requestId}`. Codes come from `ErrorCode` in `shared/`; the web app
   translates them. Never put stack traces or secrets in responses. Throw `HttpError` for anything the client
   should understand (even a 5xx such as 504); any other error becomes a generic `internal_error`.

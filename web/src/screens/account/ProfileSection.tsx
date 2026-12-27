@@ -1,6 +1,6 @@
 /**
  * The profile (spec §4.4, D49): photo (300 × 300, made in the browser; initials without one), a Name and a way to
- * reach the person, email or phone; both required.
+ * reach the person, email or phone, both required; and a City (D56), if they like.
  */
 import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
@@ -24,6 +24,7 @@ export function ProfileSection() {
   const toast = useToast();
   const save = useSaveProfile();
   const [name, setName] = useState(me.profile.name);
+  const [city, setCity] = useState(me.profile.city);
   const [photo, setPhoto] = useState(me.profile.photo);
   const [contact, setContact] = useState(() =>
     contactOf(me.email, me.profile.phone, me.profile.contact),
@@ -47,7 +48,7 @@ export function ProfileSection() {
     if (name.trim() === '' || contactProblem(contact)) return;
     const { email, phone, via } = contactToSave(contact);
     save.mutate(
-      { email, profile: { name: name.trim(), phone, photo, contact: via } },
+      { email, profile: { name: name.trim(), city: city.trim(), phone, photo, contact: via } },
       {
         onSuccess: () => {
           setContact(contactOf(email, phone, via));
@@ -90,6 +91,15 @@ export function ProfileSection() {
           error={
             checked && name.trim() === '' ? t('auth.required', { field: t('profile.name') }) : null
           }
+        />
+        <TextField
+          label={t('profile.city')}
+          hint={t('profile.cityHint')}
+          optional
+          autoComplete="address-level2"
+          maxLength={100}
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
         />
         <ContactFields
           value={contact}

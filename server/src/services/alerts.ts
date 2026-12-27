@@ -57,7 +57,7 @@ async function adminRecipients(ctx: AppContext): Promise<string[]> {
     .from(users)
     .where(
       and(
-        eq(users.role, 'SYS_ADMIN'),
+        eq(users.isSysAdmin, true),
         eq(users.resetPending, false),
         isNotNull(users.email),
         isNull(users.deletedAt),

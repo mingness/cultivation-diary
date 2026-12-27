@@ -85,6 +85,15 @@ describe('profile and appearance', () => {
     });
   });
 
+  it('keeps the city when an app from before it existed saves the profile (D56)', async () => {
+    const me = await login(t.app, (await account()).username);
+    const save = async (profile: object) =>
+      MeResponse.parse((await call(me, 'PUT', '/api/me', { profile })).json()).user.profile;
+    expect((await save({ name: '林佳穎', city: ' 香港 ' })).city).toBe('香港');
+    expect(await save({ name: '林佳', phone: '' })).toMatchObject({ name: '林佳', city: '香港' });
+    expect((await save({ name: '林佳', city: '' })).city).toBe('');
+  });
+
   it('refuses an email someone else uses, in any case', async () => {
     const [a, b] = [await account(), await account()];
     await call(await login(t.app, a.username), 'PUT', '/api/me', { email: 'Taken@Example.com' });

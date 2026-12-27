@@ -58,6 +58,8 @@ export const en: Messages = {
 
   'profile.name': 'Name',
   'profile.nameHint': 'As the class will see it.',
+  'profile.city': 'City',
+  'profile.cityHint': 'Helps people tell members apart. Anyone in the app can see it.',
   'contact.label': 'Preferred contact',
   'contact.noAlerts': 'Alerts are emailed, so without an email address you won’t get them.',
   'register.email': 'Email',

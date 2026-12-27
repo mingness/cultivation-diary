@@ -34,5 +34,5 @@ it.each([
 ])('reads an old profile %o as the Name %s', (names, name) => {
   const { userId, row } = sealedOld({ ...names, address: '1 Road', phone: '', photo: null });
   const profile = openProfile(keyring, userId, row);
-  expect(profile).toEqual({ name, phone: '', contact: 'email', photo: null });
+  expect(profile).toEqual({ name, city: '', phone: '', contact: 'email', photo: null });
 });

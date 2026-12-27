@@ -46,7 +46,7 @@ describe('sessionFromMe', () => {
       theme: 'system',
       palette: 'paper',
       email: null,
-      profile: { name: '', phone: '', photo: null, contact: 'email' },
+      profile: { name: '', city: '', phone: '', photo: null, contact: 'email' },
       totpEnabled,
       storageBytes: 0,
       leaderColour: null,

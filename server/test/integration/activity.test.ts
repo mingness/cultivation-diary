@@ -280,7 +280,7 @@ describe('response actions', () => {
           await app.ctx.db
             .select({ id: users.id })
             .from(users)
-            .where(sql`${users.role} = 'SYS_ADMIN' and not ${users.resetPending}`)
+            .where(sql`${users.isSysAdmin} and not ${users.resetPending}`)
         ).map((r) => r.id);
       let survivor = (await signedInAdmin(app)).id;
       for (let round = 0; round < 10; round++) {

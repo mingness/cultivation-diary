@@ -317,7 +317,7 @@ describe('unread and seen', () => {
     expect(forLeader.seenBy?.read).toBe(2);
     // Every diary member but the author, wherever they joined from.
     const members = await t.testDb.database.pool.query(
-      `SELECT count(*)::int AS n FROM users WHERE role IN ('NORMAL_USER', 'TA', 'COURSE_LEADER')`,
+      `SELECT count(*)::int AS n FROM users WHERE NOT is_sys_admin`,
     );
     expect(forLeader.seenBy?.of).toBe(members.rows[0].n - 1);
     expect(view(await open(c.student, a.id))).not.toHaveProperty('seenBy');

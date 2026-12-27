@@ -273,3 +273,40 @@ it('keeps everyone signed in, with the same entries and permissions (D50–D52)'
     await t.app.close();
   }
 });
+
+it('stores being a SYS_ADMIN apart from the class role, which their classes decide (D50)', async () => {
+  const testDb = await databaseAt('0026_palettes');
+  const db = testDb.database.db;
+  const blob = Buffer.from('x');
+  const classId = randomUUID();
+  await db.execute(sql`INSERT INTO classes (id, name) VALUES (${classId}, 'Sunday')`);
+  const user = async (name: string, role: string, classRole: string | null, password = 'h') => {
+    const id = randomUUID();
+    await db.execute(sql`
+      INSERT INTO users (id, username, role, password_hash, profile_ct, profile_nonce, profile_dek_wrapped)
+      VALUES (${id}, ${name}, ${role}, ${password}, ${blob}, ${blob}, ${blob})`);
+    if (classRole) {
+      await db.execute(sql`
+        INSERT INTO class_members (class_id, user_id, role, joined_at)
+        VALUES (${classId}, ${id}, ${classRole}, now())`);
+    }
+  };
+  await user('admin', 'SYS_ADMIN', null);
+  await user('admin.led', 'SYS_ADMIN', 'leader');
+  await user('admin.helped', 'SYS_ADMIN', 'ta');
+  await user('leader', 'COURSE_LEADER', 'leader');
+  await user('gone', 'NORMAL_USER', 'student', '!deleted');
+
+  await runMigrations(testDb.database, migrationsDir);
+
+  const { rows } = await db.execute(
+    sql`SELECT username, role, is_sys_admin AS admin, password_hash AS hash FROM users ORDER BY username`,
+  );
+  expect(rows).toEqual([
+    { username: 'admin', role: 'NORMAL_USER', admin: true, hash: 'h' },
+    { username: 'admin.helped', role: 'TA', admin: true, hash: 'h' },
+    { username: 'admin.led', role: 'COURSE_LEADER', admin: true, hash: 'h' },
+    { username: 'gone', role: 'NORMAL_USER', admin: false, hash: null },
+    { username: 'leader', role: 'COURSE_LEADER', admin: false, hash: 'h' },
+  ]);
+});

@@ -73,8 +73,6 @@ export function openBody(dek: Buffer, row: AnnouncementRow): string {
 // ---------------------------------------------------------------------------------------------------------
 // Reading
 
-const DIARY_MEMBER_ROLES = sql`('NORMAL_USER', 'TA', 'COURSE_LEADER')`;
-
 /**
  * The outer row's columns, spelt out: inside a correlated subquery Drizzle writes a column as plain "id",
  * which would bind to the subquery's own table.
@@ -86,7 +84,7 @@ const A = {
 };
 
 /** A live diary member (`u`) of the announcement's class other than its author; Everyone holds them all (D53). */
-const AUDIENCE = sql`(u.role IN ${DIARY_MEMBER_ROLES} AND u.deleted_at IS NULL
+const AUDIENCE = sql`(NOT u.is_sys_admin AND u.deleted_at IS NULL
   AND u.id IS DISTINCT FROM ${A.authorId}
   AND (${A.classId} = ${EVERYONE_CLASS_ID} OR EXISTS (
     SELECT 1 FROM class_members m WHERE m.class_id = ${A.classId} AND m.user_id = u.id)))`;

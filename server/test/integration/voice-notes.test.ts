@@ -271,7 +271,7 @@ describe('who may record, remove and play', () => {
     const leader = await person('COURSE_LEADER');
     const { id } = await create(leader);
     const a = note(await upload(leader, id, mp3()));
-    await t.ctx.db.update(users).set({ role: 'NORMAL_USER' }).where(eq(users.id, leader.id));
+    await t.ctx.db.update(users).set({ highestRole: 'NORMAL_USER' }).where(eq(users.id, leader.id));
     expect((await play(leader, id, a.id)).statusCode).toBe(200);
     expect((await upload(leader, id, mp3())).statusCode).toBe(403);
     expect((await remove(leader, id, a.id)).statusCode).toBe(200);

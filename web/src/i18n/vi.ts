@@ -66,6 +66,8 @@ export const vi: Messages = {
   // For the reviewer (2026-12-10): one Name field and one preferred contact on Me.
   'profile.name': 'Tên',
   'profile.nameHint': 'Cách lớp sẽ thấy tên.',
+  'profile.city': 'Thành phố', // D56, for the reviewer
+  'profile.cityHint': 'Giúp mọi người phân biệt các thành viên. Ai trong ứng dụng cũng thấy.', // D56, for the reviewer
   'contact.label': 'Cách liên lạc',
   'contact.noAlerts': 'Cảnh báo được gửi qua email, không có địa chỉ email thì sẽ không nhận được.',
   'register.email': 'Email',
