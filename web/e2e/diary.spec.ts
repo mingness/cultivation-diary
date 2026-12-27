@@ -5,7 +5,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { deviceTimeZone, localDate } from '@diary/shared';
-import { clearToday, expect, sendToLeaders, test, thisMonth } from './fixtures.js';
+import {
+  clearToday,
+  expect,
+  sendToLeaders,
+  signIn,
+  test,
+  thisMonth,
+  unusedUsername,
+} from './fixtures.js';
 
 /** The editor's address once its entry exists on the server (a new one starts at /diary/new/edit). */
 const SAVED = /\/diary\/[0-9a-f-]{36}\/edit$/;
@@ -249,7 +257,7 @@ test('who can read it is the author’s choice: the class after a confirmation, 
   await radio('audience.class').click();
   const dialog = page.getByRole('dialog', { name: t('share.confirmTitle') });
   await dialog.getByRole('button', { name: t('share.confirm') }).click();
-  await expect(page.getByText(t('audience.classDone'))).toBeVisible();
+  await expect(page.getByText(t('audience.classDone', { place: t('place.mine') }))).toBeVisible();
   await expect(radio('audience.class')).toBeChecked();
   await expect(page.getByText(t('audience.classHint'))).toBeVisible();
 
@@ -266,6 +274,39 @@ test('who can read it is the author’s choice: the class after a confirmation, 
   await expect(page.getByText(t('audience.backDone'))).toBeVisible();
   await expect(radio('audience.me')).toBeChecked();
   await expect(page.getByRole('button', { name: t('editor.publish') })).toHaveCount(0);
+});
+
+test('someone with no leader isn’t offered “my leaders”, but can still share (D53)', async ({
+  page,
+  adminPage,
+  t,
+}) => {
+  const username = unusedUsername('noleader');
+  const me = await (await adminPage.request.get('/api/me')).json();
+  const created = await adminPage.request.post('/api/admin/users', {
+    headers: { 'x-csrf-token': me.csrfToken as string },
+    data: { username, credentials: { password: 'no-leader-pass' } },
+  });
+  expect(created.ok()).toBe(true);
+  await page.goto('/login');
+  await signIn(page, t, username, 'no-leader-pass');
+  await expect(page.getByRole('heading', { name: t('diary.title') })).toBeVisible();
+
+  await page.goto('/diary/new/edit');
+  await expect(page.getByRole('radio', { name: t('audience.me'), exact: true })).toBeChecked();
+  await expect(page.getByRole('radio', { name: t('audience.leaders'), exact: true })).toHaveCount(
+    0,
+  );
+  await editorBody(page).click();
+  await page.keyboard.type('To everyone');
+  const everyone = page.getByRole('radio', { name: t('chip.everyone'), exact: true });
+  await everyone.click();
+  await page
+    .getByRole('dialog', { name: t('share.confirmTitle') })
+    .getByRole('button', { name: t('share.confirm') })
+    .click();
+  await expect(everyone).toBeChecked();
+  await expect(page.getByText(t('audience.everyoneHint'))).toBeVisible();
 });
 
 test('開放日記 is just for reading, and narrows by author and by day', async ({

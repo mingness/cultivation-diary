@@ -8,7 +8,7 @@
  *
  * It opens where the writing started: /diary/:id/edit, or /class/write/:id inside Class, so Back and the tab
  * stay there. Where it was written decides who reads it (D43): a Diary entry has the who-can-read choice; a new
- * entry started in Class is for the class, posted with Post to class. A homework response shows its prompt
+ * entry started in a class or Everyone (`?class=`, D53) is for it, posted with its Post button. A homework response shows its prompt
  * above the editor (D48); in Class, Save and Publish take it back to the prompt's page, where it is listed.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -29,12 +29,12 @@ import {
 } from '@diary/shared';
 import { useAnnouncement } from '../../api/announcements.js';
 import { ApiError, NETWORK_ERROR } from '../../api/client.js';
-import { useSession } from '../../api/session.js';
+import { useClasses, useFreshSession, useSession } from '../../api/session.js';
 import {
   saveEntry,
   storeOwnDocument,
   useEntry,
-  useToday,
+  useClassesTakenToday,
   type EntryContent,
   type OwnerEntry,
 } from '../../api/diary.js';
@@ -54,7 +54,8 @@ import { HistorySheet } from './HistorySheet.js';
 import { counterTone, editorButtons } from './rules.js';
 import { contentExtensions, countImages } from './schema.js';
 import { EditorVoiceNotes } from './VoiceNotes.js';
-import { classWritePath, homeworkPath, openedFromPrompt } from '../class/paths.js';
+import { classPath, classWritePath, homeworkPath, openedFromPrompt } from '../class/paths.js';
+import { usePlaceNames, useTab } from '../class/places.js';
 import { PromptPanel } from '../class/PromptPanel.js';
 import { AudienceControl } from './AudienceControl.js';
 import { ClassPostControl } from './ClassPostControl.js';
@@ -65,6 +66,8 @@ const AUTOSAVE_MS = 5 * 60 * 1000;
 
 export function EditorScreen() {
   const { t } = useI18n();
+  // Whether I have a leader to send to may have changed since the app was opened.
+  useFreshSession();
   const { id = 'new' } = useParams();
   const isNew = id === 'new';
   const query = useEntry(isNew ? null : id);
@@ -74,7 +77,15 @@ export function EditorScreen() {
   const prompt = useAnnouncement(homeworkId);
   // Opened inside Class (or by an old `?from=class` link): the writing belongs to Class.
   const inClass = useLocation().pathname.startsWith('/class') || params.get('from') === 'class';
-  const home = inClass ? '/class' : '/diary';
+  const tab = useTab(params.get('class'));
+  // Back to the tab it belongs to: an existing entry's own, or the one it was started in.
+  const place =
+    (isNew
+      ? prompt.data?.classId
+      : query.data?.view === 'owner'
+        ? query.data.classId
+        : undefined) ?? tab.id;
+  const home = inClass ? classPath(place) : '/diary';
 
   if (homeworkId && prompt.isPending) return <LoadingState />;
   if (homeworkId && (prompt.isError || prompt.data?.kind !== 'homework')) {
@@ -114,6 +125,7 @@ export function EditorScreen() {
       initial={initial}
       homework={homework}
       origin={classEntry ? 'class' : 'diary'}
+      classId={place}
       back={back}
       doneTo={inClass && homework ? homeworkPath(homework.id) : null}
       addressOf={(entryId) => (inClass ? classWritePath(entryId) : `/diary/${entryId}/edit`)}
@@ -154,6 +166,7 @@ function EntryEditor({
   initial,
   homework,
   origin,
+  classId,
   back: backAtStart,
   doneTo,
   addressOf,
@@ -163,6 +176,8 @@ function EntryEditor({
   homework: EntryHomework;
   /** Written in the Diary or in Class (D43); a homework response passes `diary` and is its own kind. */
   origin: WriteOrigin;
+  /** The class it's written for, or its prompt's (D53); means nothing for a Diary entry. */
+  classId: string;
   /** Where Back goes when there's no page to return to. */
   back: string;
   /** Where Save and Publish lead once done (a homework response in Class: its prompt); null to stay. */
@@ -239,10 +254,14 @@ function EntryEditor({
   // Going back to 只有我 happens there too, so the cached entry also says whether leaders have it.
   const submittedOnce = live?.view === 'owner' ? live.submitted !== null : server.submittedOnce;
   const hasComments = live?.view === 'owner' && live.comments.length > 0;
-  // The class already has another entry of mine for this entry's day (D43); before the first save, for today.
-  const today = useToday().data;
-  const classTaken =
-    live?.view === 'owner' ? live.classDayTakenBy !== null : !server.id && today?.class != null;
+  // Where it can be shared: a homework response with its prompt's class, a Diary entry with any of mine (D53).
+  const classes = useClasses();
+  const names = usePlaceNames();
+  const places = homework ? [classId] : classes.filter((c) => !c.archived).map((c) => c.id);
+  const sharedWith = live?.view === 'owner' ? live.classId : homework ? classId : null;
+  // Those with another entry of mine for this entry's day (D43); before the first save, for today.
+  const takenToday = useClassesTakenToday(places, !homework && origin === 'diary' && !server.id);
+  const taken = homework ? [] : live?.view === 'owner' ? live.classesTaken : takenToday;
   // A new entry can't have been unshared; otherwise the server's answer decides (a refusal explains itself).
   const unsharedByLeader = live?.view === 'owner' && live.unsharedByLeader;
   // Voice notes (D35) are saved as they're kept, so the cached entry is their truth; pending ones need 更新.
@@ -293,7 +312,12 @@ function EntryEditor({
         let saved = null;
         if (!id) {
           // The first save creates the entry, with this content as its draft.
-          saved = await saveEntry.create(content, homework?.id, origin);
+          saved = await saveEntry.create(
+            content,
+            homework?.id,
+            origin,
+            origin === 'class' ? classId : undefined,
+          );
           id = saved.id;
           storeOwnDocument(queryClient, saved);
           if (!options.leaving) {
@@ -321,7 +345,9 @@ function EntryEditor({
           submitted: kind === 'submit',
         });
         if (kind === 'submit' && !options.quiet) {
-          toast.show(t(submitNotice(submittedOnce, saved.access)));
+          toast.show(
+            t(submitNotice(submittedOnce, saved.access), { place: names.phrase(classId) }),
+          );
         }
         return saved.id;
       } catch (error) {
@@ -504,6 +530,7 @@ function EntryEditor({
       {origin === 'class' && !homework ? (
         <ClassPostControl
           documentId={server.id}
+          place={names.phrase(classId)}
           sent={submittedOnce}
           unsharedByLeader={unsharedByLeader}
           hasComments={hasComments}
@@ -517,7 +544,9 @@ function EntryEditor({
           access={access}
           unsharedByLeader={unsharedByLeader}
           hasComments={hasComments}
-          classTaken={classTaken}
+          classId={sharedWith}
+          places={places}
+          taken={taken}
           canSend={buttons.canSend}
           send={({ quiet }) => persist('submit', { quiet })}
           homework={homework !== null}

@@ -7,11 +7,38 @@
  *  - Role capabilities, for whole areas of the app (e.g. "can open the SYS_ADMIN user list").
  *  - Document rules, which also depend on the actor's relation to one entry and that entry's state.
  */
-import { isClassAdmin, type Access, type Role } from '@diary/shared';
+import {
+  EVERYONE_CLASS_ID,
+  isClassAdmin,
+  type Access,
+  type ClassRole,
+  type Origin,
+  type Role,
+} from '@diary/shared';
 
 export interface Actor {
   readonly id: string;
+  /** The highest role they have in any class, or SYS_ADMIN. */
   readonly role: Role;
+  /** Their role in each class they belong to (D53), by class ID; Everyone isn't listed (see `roleIn`). */
+  readonly classes: ReadonlyMap<string, ClassRole>;
+}
+
+/**
+ * The actor's role in a class, or null outside it. Everyone holds every diary member, and whoever leads or helps
+ * in any class does the same there (D53).
+ */
+export function roleIn(actor: Actor, classId: string | null): ClassRole | null {
+  if (classId === null || actor.role === 'SYS_ADMIN') return null;
+  if (classId !== EVERYONE_CLASS_ID) return actor.classes.get(classId) ?? null;
+  if (actor.role === 'COURSE_LEADER') return 'leader';
+  return actor.role === 'TA' ? 'ta' : 'student';
+}
+
+/** Whether the actor runs this class: its leader or TA. */
+export function isAdminIn(actor: Actor, classId: string | null): boolean {
+  const role = roleIn(actor, classId);
+  return role === 'leader' || role === 'ta';
 }
 
 /** The facts about a diary entry that permissions depend on. Never includes content. */
@@ -22,20 +49,34 @@ export interface DocumentFacts {
   readonly access: Access;
   /** It answers a homework prompt (D41): leaders and TAs read it once it's sent. */
   readonly homework: boolean;
+  readonly origin: Origin;
+  /** The class it is for (D53): see `documents.class_id`. */
+  readonly classId: string | null;
+  /**
+   * The classes its author is in, without Everyone or any archived before the entry was sent: the leaders of a
+   * finished class get nothing new.
+   */
+  readonly ownerClasses: readonly string[];
 }
 
-/** The facts from an entry's stored columns; every service builds them here, so none is forgotten. */
+/** The facts from an entry's stored columns and its author's classes; services load them with `loadFacts`. */
 export function documentFacts(row: {
   readonly ownerId: string;
   readonly firstSubmittedAt: Date | null;
   readonly access: Access;
   readonly homeworkId: string | null;
+  readonly origin: Origin;
+  readonly classId: string | null;
+  readonly ownerClasses: readonly string[];
 }): DocumentFacts {
   return {
     ownerId: row.ownerId,
     submitted: row.firstSubmittedAt !== null,
     access: row.access,
     homework: row.homeworkId !== null,
+    origin: row.origin,
+    classId: row.classId,
+    ownerClasses: row.ownerClasses,
   };
 }
 
@@ -120,8 +161,8 @@ export function hasCapability(actor: Actor, capability: Capability): boolean {
  * How much of an entry the actor may see:
  *  - `owner`: everything, including the unsubmitted draft and history.
  *  - `leader`: the last submitted content, history, all submitted comments and their own draft comment. A
- *    class admin's view: a leader gets it on every submitted entry, a TA only on entries they reach
- *    (`taReaches`).
+ *    class admin's view: a leader gets it on what their classes' members sent (`leadersOf`), a TA only on
+ *    entries they reach in their class (`taReaches`).
  *  - `reader`: a shared entry's submitted content and submitted comments.
  *  - `metadata`: title, date, owner and state only (SYS_ADMIN).
  *  - `null`: nothing; the entry doesn't exist as far as this actor is concerned.
@@ -132,27 +173,33 @@ export function documentView(actor: Actor, doc: DocumentFacts): DocumentView | n
   if (actor.role === 'SYS_ADMIN') return 'metadata';
   if (actor.id === doc.ownerId) return 'owner';
   if (!doc.submitted) return null;
-  if (actor.role === 'COURSE_LEADER') return 'leader';
-  if (actor.role === 'TA' && taReaches(doc)) return 'leader';
-  if (sharedWithReader(doc.access) && hasCapability(actor, C.ReadOpenDiaries)) return 'reader';
-  return null;
+  if (leadersOf(doc).some((id) => roleIn(actor, id) === 'leader')) return 'leader';
+  const role = roleIn(actor, doc.classId);
+  if (role === null) return null;
+  if (isAdminIn(actor, doc.classId) && taReaches(doc)) return 'leader';
+  return sharedWithReader(doc.access) ? 'reader' : null;
 }
 
 /**
- * The submitted entries a TA reviews as a class admin (D41): homework responses and shared entries, never an
- * ordinary entry sent to leaders only. `reviewableBy` in services/leader.ts is the same rule in SQL; change
- * them together.
+ * The classes whose leaders read the entry once it's sent (D46, D53): for a Diary entry, every class its author is
+ * in, but for those already archived ("my leaders" asks nothing about classes); for one written in a class or answering its homework, that
+ * class alone. Leading a class never opens what someone outside it sent to their own leaders.
+ */
+function leadersOf(doc: DocumentFacts): readonly string[] {
+  if (doc.origin === 'diary') return doc.ownerClasses;
+  return doc.classId === null ? [] : [doc.classId];
+}
+
+/**
+ * The submitted entries a TA reviews in their class (D41): homework responses and shared entries, never an
+ * ordinary entry sent to leaders only. `reviewableBy` in services/leader.ts is `documentView`'s rule in SQL;
+ * change them together.
  */
 export function taReaches(doc: DocumentFacts): boolean {
   return doc.submitted && (doc.homework || sharedWithReader(doc.access));
 }
 
-/**
- * Whether a shared entry reaches a signed-in reader who is neither its author nor a leader. There is only one
- * class for now, so everyone is in the author's class and `course` reaches the same people as `everyone`.
- * When classes arrive, `course` must compare the reader's class with the author's here and in the 開放日記
- * list query.
- */
+/** Whether the entry is shared with its class (`classId`), so everyone in that class reads it. */
 export function sharedWithReader(access: Access): boolean {
   return access === 'course' || access === 'everyone';
 }
@@ -186,14 +233,22 @@ export function canOnDocument(actor: Actor, action: DocumentAction, doc: Documen
   // Class admins act on every submitted entry they reach, their own included (agreed 2026-10-15; D41).
   const asLeader =
     isClassAdmin(actor.role) && doc.submitted && (isOwner || documentView(actor, doc) === 'leader');
+  // What an entry's class sees is for that class's admins (D53): a leader may read a student's entry shared with
+  // another class, or be a student where their own entry is shared, without running that class.
+  const runsItsClass =
+    asLeader &&
+    (doc.classId === null ||
+      isAdminIn(actor, doc.classId) ||
+      (!isOwner && !sharedWithReader(doc.access)));
 
   switch (action) {
     case DocumentAction.Edit:
     case DocumentAction.Share:
       return isOwner;
     case DocumentAction.ReadVersions:
-    case DocumentAction.Unshare:
       return isOwner || asLeader;
+    case DocumentAction.Unshare:
+      return isOwner || runsItsClass;
     // A homework response takes no comments (D48): answering it is a new entry, so nothing piles up under it.
     case DocumentAction.Comment: {
       if (isOwner || !doc.submitted || doc.homework) return false;
@@ -203,7 +258,7 @@ export function canOnDocument(actor: Actor, action: DocumentAction, doc: Documen
     case DocumentAction.CommentAsOwner:
       return isOwner && doc.submitted && !doc.homework;
     case DocumentAction.UnpublishComment:
-      return asLeader;
+      return runsItsClass;
     case DocumentAction.RecordAudio:
       // Students can't record (D35); a leader made a NORMAL_USER keeps their notes and may remove them (Edit).
       return isOwner && isClassAdmin(actor.role);
@@ -223,15 +278,17 @@ export interface AnnouncementFacts {
   /** Null once the leader's account is deleted. */
   readonly authorId: string | null;
   readonly published: boolean;
+  /** The class it was posted to (D53). */
+  readonly classId: string;
 }
 
 /**
  * Whether the actor may read the announcement: its author always (a draft is visible only to them), and
- * once it's published, every diary member. SYS_ADMIN gets metadata through the admin list only, never here.
+ * once it's published, everyone in its class. SYS_ADMIN gets metadata through the admin list only, never here.
  */
 export function canReadAnnouncement(actor: Actor, a: AnnouncementFacts): boolean {
   if (!hasCapability(actor, C.ReadAnnouncements)) return false;
-  return a.published || a.authorId === actor.id;
+  return a.published ? roleIn(actor, a.classId) !== null : a.authorId === actor.id;
 }
 
 export const AnnouncementAction = {
@@ -248,7 +305,7 @@ export function canOnAnnouncement(
   action: AnnouncementAction,
   a: AnnouncementFacts,
 ): boolean {
-  const poster = hasCapability(actor, C.PostAnnouncements);
+  const poster = isAdminIn(actor, a.classId);
   switch (action) {
     case AnnouncementAction.Edit:
       return poster && a.authorId === actor.id;
@@ -266,8 +323,10 @@ export function canOnReply(
   actor: Actor,
   action: 'edit' | 'delete',
   reply: { readonly authorId: string },
+  /** The class of the announcement it answers. */
+  classId: string,
 ): boolean {
   if (!hasCapability(actor, C.ReadAnnouncements)) return false;
   const mine = reply.authorId === actor.id;
-  return action === 'edit' ? mine : mine || hasCapability(actor, C.PostAnnouncements);
+  return action === 'edit' ? mine : mine || isAdminIn(actor, classId);
 }

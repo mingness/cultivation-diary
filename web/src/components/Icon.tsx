@@ -19,7 +19,11 @@ const PATHS = {
   shield: 'M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z',
   pen: 'M4 20h4L19 9l-4-4L4 16v4Zm9-13 4 4',
   book: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Zm0 16a2 2 0 0 1 2-2h13',
-  bookOpen: 'M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2Zm0 0v14',
+  /** A book with lines of writing: the Diary tab. */
+  diary: 'M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 0v18M11.5 8H16M11.5 12H16M11.5 16h2.5',
+  /** Three people side by side: the Community tab. */
+  community:
+    'M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-5 8.5v-.5a5 5 0 0 1 10 0v.5M4.8 11.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm-3.3 6a3.4 3.4 0 0 1 4-3.3M19.2 11.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm3.3 6a3.4 3.4 0 0 0-4-3.3',
   image: 'M4 5h16v14H4V5Zm0 10 4-4 4 4 3-3 5 5M15 9h.01',
   history: 'M3 12a9 9 0 1 0 3-6.7M3 4v4h4M12 7v5l3 2',
   review: 'M9 4h6v3H9V4Zm-3 1H5v16h14V5h-1M8 13l3 3 5-6',

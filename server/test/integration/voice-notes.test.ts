@@ -28,6 +28,7 @@ import {
   type Signin,
   type TestApp,
   shiftEntriesBack,
+  actorOf,
 } from '../helpers/app.js';
 
 let t: TestApp;
@@ -315,7 +316,7 @@ describe('what is accepted (§8.14)', () => {
 
   it('simultaneous uploads never take an entry past its cap', async () => {
     const leader = await person('COURSE_LEADER');
-    const actor = { id: leader.id, role: leader.role };
+    const actor = await actorOf(t, leader.id);
     for (let round = 0; round < 5; round++) {
       // One entry a day (D43): each round's entry gets today to itself.
       await shiftEntriesBack(t, leader.id);

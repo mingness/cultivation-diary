@@ -13,23 +13,32 @@ import { and, desc, eq, gte, inArray, isNull, lt, not, or, sql, type SQL } from 
 import {
   ENTRY_LIMITS,
   ErrorCode,
+  EVERYONE_CLASS_ID,
   type ActivityKind,
   type AnnouncementSummary,
   type MyHomeworkResponse,
   type AnnouncementView,
 } from '@diary/shared';
 import type { AppContext } from '../../../context.js';
-import { announcementReads, announcements, documents, users } from '../../../db/schema.js';
+import {
+  announcementReads,
+  announcements,
+  classMembers,
+  documents,
+  users,
+} from '../../../db/schema.js';
 import {
   AnnouncementAction,
   canOnAnnouncement,
   canReadAnnouncement,
   Capability,
   hasCapability,
+  isAdminIn,
   type Actor,
 } from '../../../domain/authz/policy.js';
 import { openText, sealText } from '../../../domain/crypto/aead.js';
 import { fieldAad } from '../../../domain/crypto/contexts.js';
+import { classFor, classToPostIn, placesOf } from '../../classes.js';
 import { monthSpan, todayOf } from '../../day.js';
 import { inspectBody } from '../../../domain/diary/sanitize.js';
 import { forbidden, HttpError } from '../../../http-errors.js';
@@ -70,11 +79,23 @@ const DIARY_MEMBER_ROLES = sql`('NORMAL_USER', 'TA', 'COURSE_LEADER')`;
  * The outer row's columns, spelt out: inside a correlated subquery Drizzle writes a column as plain "id",
  * which would bind to the subquery's own table.
  */
-const A = { id: sql.raw('"announcements"."id"'), authorId: sql.raw('"announcements"."author_id"') };
+const A = {
+  id: sql.raw('"announcements"."id"'),
+  authorId: sql.raw('"announcements"."author_id"'),
+  classId: sql.raw('"announcements"."class_id"'),
+};
 
-/** When the actor's account was created: announcements published before it aren't unread for them. */
+/** A live diary member (`u`) of the announcement's class other than its author; Everyone holds them all (D53). */
+const AUDIENCE = sql`(u.role IN ${DIARY_MEMBER_ROLES} AND u.deleted_at IS NULL
+  AND u.id IS DISTINCT FROM ${A.authorId}
+  AND (${A.classId} = ${EVERYONE_CLASS_ID} OR EXISTS (
+    SELECT 1 FROM class_members m WHERE m.class_id = ${A.classId} AND m.user_id = u.id)))`;
+
+/** When the actor joined the class (or the app, for Everyone): announcements from before aren't unread for them. */
 const joinedAt = (actorId: string) =>
-  sql`(SELECT u.created_at FROM users u WHERE u.id = ${actorId})`;
+  sql`coalesce(
+    (SELECT m.joined_at FROM class_members m WHERE m.class_id = ${A.classId} AND m.user_id = ${actorId}),
+    (SELECT u.created_at FROM users u WHERE u.id = ${actorId}))`;
 
 const lastReadAt = (actorId: string) => sql`(
   SELECT ar.last_read_at FROM announcement_reads ar
@@ -141,6 +162,7 @@ async function summaries(
   const rows = await ctx.db
     .select({
       id: announcements.id,
+      classId: announcements.classId,
       title: announcements.title,
       state: announcements.state,
       authorId: announcements.authorId,
@@ -159,13 +181,9 @@ async function summaries(
       // accounts (D47) are no longer of the class, so count neither way.
       seenRead: sql<number>`(
         SELECT count(*)::int FROM announcement_reads ar JOIN users u ON u.id = ar.user_id
-         WHERE ar.announcement_id = ${A.id}
-           AND u.role IN ${DIARY_MEMBER_ROLES} AND u.deleted_at IS NULL
-           AND u.id IS DISTINCT FROM ${A.authorId})`,
+         WHERE ar.announcement_id = ${A.id} AND ${AUDIENCE})`,
       seenOf: sql<number>`(
-        SELECT count(*)::int FROM users u
-         WHERE u.role IN ${DIARY_MEMBER_ROLES} AND u.deleted_at IS NULL
-           AND u.id IS DISTINCT FROM ${A.authorId})`,
+        SELECT count(*)::int FROM users u WHERE ${AUDIENCE})`,
     })
     .from(announcements)
     .where(where)
@@ -174,7 +192,6 @@ async function summaries(
     ctx,
     rows.flatMap((r) => (r.authorId ? [r.authorId] : [])),
   );
-  const leader = hasCapability(actor, Capability.PostAnnouncements);
   const mine = await myResponses(
     ctx,
     actor,
@@ -182,6 +199,7 @@ async function summaries(
   );
   return rows.map((r) => ({
     id: r.id,
+    classId: r.classId,
     title: r.title,
     state: r.state,
     authorName: (r.authorId && authors.get(r.authorId)?.name) ?? null,
@@ -197,7 +215,9 @@ async function summaries(
     sharedResponses: r.kind === 'homework' ? r.sharedResponses : 0,
     replyCount: r.replyCount,
     unread: r.unread,
-    ...(leader && r.state === 'published' ? { seenBy: { read: r.seenRead, of: r.seenOf } } : {}),
+    ...(isAdminIn(actor, r.classId) && r.state === 'published'
+      ? { seenBy: { read: r.seenRead, of: r.seenOf } }
+      : {}),
   }));
 }
 
@@ -216,18 +236,26 @@ const pinnedNow = (today: string): SQL | undefined =>
  * pinned announcements separately (every month, left out of the month's list); and a leader's own drafts. A
  * homework prompt stays pinned through its due date, as the reader's day.
  */
-export async function listAnnouncements(ctx: AppContext, actor: Actor, month: string) {
+export async function listAnnouncements(
+  ctx: AppContext,
+  actor: Actor,
+  month: string,
+  asked?: string,
+) {
+  const classId = await classFor(ctx.db, actor.id, asked);
+  const inClass = eq(announcements.classId, classId);
   const { day: today } = await todayOf(ctx, ctx.db, actor.id);
   const { from, to } = await monthSpan(ctx.db, actor.id, month);
   const published = eq(announcements.state, 'published');
   const newest = [desc(announcements.publishedAt), desc(announcements.id)];
   const top = pinnedNow(today) ?? sql`false`;
   const [pinned, inMonth, drafts] = await Promise.all([
-    summaries(ctx, actor, and(published, top), newest),
+    summaries(ctx, actor, and(inClass, published, top), newest),
     summaries(
       ctx,
       actor,
       and(
+        inClass,
         published,
         not(top),
         gte(announcements.publishedAt, from),
@@ -239,7 +267,7 @@ export async function listAnnouncements(ctx: AppContext, actor: Actor, month: st
       ? summaries(
           ctx,
           actor,
-          and(eq(announcements.state, 'draft'), eq(announcements.authorId, actor.id)),
+          and(inClass, eq(announcements.state, 'draft'), eq(announcements.authorId, actor.id)),
           [desc(announcements.updatedAt)],
         )
       : Promise.resolve([]),
@@ -247,13 +275,25 @@ export async function listAnnouncements(ctx: AppContext, actor: Actor, month: st
   return { pinned, announcements: inMonth, drafts };
 }
 
-/** The 課堂 tab's badge: how many announcements are unread for the actor. */
-export async function unreadCount(ctx: AppContext, actor: Actor): Promise<number> {
-  const [row] = await ctx.db
-    .select({ n: sql<number>`count(*)::int` })
+/** Community's badge, and each tab's (D53): how many announcements are unread for the actor. */
+export async function unreadCount(ctx: AppContext, actor: Actor) {
+  const rows = await ctx.db
+    .select({ classId: announcements.classId, n: sql<number>`count(*)::int` })
     .from(announcements)
-    .where(unreadCondition(actor.id));
-  return row?.n ?? 0;
+    .where(
+      and(
+        inArray(announcements.classId, placesOf(actor)),
+        // An archived class has no tab to show a count on.
+        sql`NOT EXISTS (
+          SELECT 1 FROM classes c WHERE c.id = "announcements"."class_id" AND c.archived_at IS NOT NULL)`,
+        unreadCondition(actor.id),
+      ),
+    )
+    .groupBy(announcements.classId);
+  return {
+    count: rows.reduce((sum, r) => sum + r.n, 0),
+    byClass: Object.fromEntries(rows.map((r) => [r.classId, r.n])),
+  };
 }
 
 /**
@@ -277,12 +317,21 @@ async function viewOf(
 }
 
 /** The actor's last read of the announcement, or their join date if they never opened it. */
-async function readBaseline(ctx: AppContext, actor: Actor, id: string): Promise<Date | null> {
+async function readBaseline(
+  ctx: AppContext,
+  actor: Actor,
+  { id, classId }: AnnouncementRow,
+): Promise<Date | null> {
   const [read] = await ctx.db
     .select({ at: announcementReads.lastReadAt })
     .from(announcementReads)
     .where(and(eq(announcementReads.announcementId, id), eq(announcementReads.userId, actor.id)));
   if (read) return read.at;
+  const [member] = await ctx.db
+    .select({ at: classMembers.joinedAt })
+    .from(classMembers)
+    .where(and(eq(classMembers.classId, classId), eq(classMembers.userId, actor.id)));
+  if (member) return member.at;
   const [user] = await ctx.db
     .select({ at: users.createdAt })
     .from(users)
@@ -301,7 +350,7 @@ export async function readAnnouncement(
 ): Promise<AnnouncementView> {
   const row = await loadRow(ctx.db, id);
   if (!row || !canReadAnnouncement(actor, factsOf(row))) throw announcementNotFound();
-  const baseline = await readBaseline(ctx, actor, id);
+  const baseline = await readBaseline(ctx, actor, row);
   const view = await viewOf(ctx, actor, row, baseline);
   if (row.state === 'published') {
     await markRead(ctx.db, id, actor.id, ctx.clock());
@@ -321,6 +370,8 @@ interface SaveInput {
   /** Defaults to a notice with no due date. */
   readonly kind?: 'notice' | 'homework';
   readonly dueOn?: string | null;
+  /** Where to post it (D53), read when it's created; the author's only class if left out. */
+  readonly classId?: string | undefined;
 }
 
 /** The input with its defaults filled in. */
@@ -349,6 +400,13 @@ function inspect(input: ReturnType<typeof settled>) {
   return body;
 }
 
+/** Homework stays inside a class (D53), where its leaders know the students. */
+function checkHomeworkPlace(kind: 'notice' | 'homework', classId: string): void {
+  if (kind === 'homework' && classId === EVERYONE_CLASS_ID) {
+    throw new HttpError(400, ErrorCode.ValidationFailed, 'Homework belongs to a class');
+  }
+}
+
 /** Creates an announcement as a draft, or publishes it at once. */
 export async function createAnnouncement(
   ctx: AppContext,
@@ -357,6 +415,9 @@ export async function createAnnouncement(
 ): Promise<AnnouncementWritten> {
   if (!hasCapability(leader, Capability.PostAnnouncements)) throw forbidden();
   const input = settled(saved);
+  const classId = await classToPostIn(ctx.db, leader.id, input.classId);
+  if (!isAdminIn(leader, classId)) throw forbidden();
+  checkHomeworkPlace(input.kind, classId);
   const body = inspect(input);
   const id = randomUUID();
   const { dek, dekWrapped, keyVersion } = newAnnouncementKey(ctx, id);
@@ -368,6 +429,7 @@ export async function createAnnouncement(
     await tx.insert(announcements).values({
       id,
       authorId: leader.id,
+      classId,
       title: input.title.trim(),
       bodyCt: sealed.ciphertext,
       bodyNonce: sealed.nonce,
@@ -417,6 +479,10 @@ export async function saveAnnouncement(
         ErrorCode.InvalidTransition,
         'A published announcement cannot go back to a draft',
       );
+    }
+    checkHomeworkPlace(input.kind, row.classId);
+    if (row.state === 'draft' && input.state === 'published') {
+      await classToPostIn(tx, leader.id, row.classId);
     }
     // Students may already be answering it (D41), so what it is can't change once the class has seen it.
     if (row.state === 'published' && input.kind !== row.kind) {

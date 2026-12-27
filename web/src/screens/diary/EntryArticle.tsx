@@ -38,6 +38,7 @@ import { VoiceNoteList } from './AudioPlayer.js';
 import { AudienceChips } from './chips.js';
 import { Clamped } from './Clamped.js';
 import { editEntryPath, FROM_PROMPT, homeworkPath } from '../class/paths.js';
+import { useRuns } from '../class/places.js';
 import { CommentList, UnpublishButton } from './CommentList.js';
 import { OwnerComments } from './OwnerComments.js';
 import { RichContent } from './RichContent.js';
@@ -64,8 +65,6 @@ export function EntryArticle({
   const { t, lang } = useI18n();
   const queryClient = useQueryClient();
   const { data: session } = useSession();
-  // TAs comment and pin as leaders do (D41); what they send of their own still goes to the leaders.
-  const isAdmin = session?.status === 'ready' && isClassAdmin(session.me.role);
 
   // Opening the entry marked its new comments seen on the server; the list's markers must follow.
   const hadNew = entry.view === 'owner' && entry.comments.some((c) => c.isNew);
@@ -77,6 +76,17 @@ export function EntryArticle({
   useEffect(() => {
     if (leaderRead) refreshAfterRead(queryClient);
   }, [leaderRead, entry.id, queryClient]);
+
+  // Class admins may unpublish comments, where the entry is theirs to run (D53): one shared with a class I don't
+  // run is only for me to read. My own entry shares its class; until it is shared, any class admin's own is.
+  const runsItsClass = useRuns(entry.view === 'owner' ? entry.classId : null);
+  const mayUnpublish =
+    entry.view === 'leader'
+      ? entry.access === 'private' || entry.canUnshare
+      : entry.view === 'owner' &&
+        session?.status === 'ready' &&
+        isClassAdmin(session.me.role) &&
+        (entry.classId === null || runsItsClass);
 
   const location = useLocation();
   const ownView = entry.view === 'owner' && context === 'own' ? entry : null;
@@ -200,11 +210,12 @@ export function EntryArticle({
               <AudienceChips
                 state={ownView?.state ?? 'submitted'}
                 access={withMine.access}
+                classId={withMine.classId}
                 labelled
               />
             )}
             {/* A leader's own entry has the author's share box below instead. */}
-            {reviewing && entry.view === 'leader' && entry.access !== 'private' && (
+            {reviewing && entry.view === 'leader' && entry.canUnshare && (
               <StopSharing documentId={entry.id} />
             )}
             <span className={`${styles.date} ${styles.dateEnd}`}>{when}</span>
@@ -244,7 +255,7 @@ export function EntryArticle({
         <OwnerComments
           entry={entry}
           editable={context === 'own'}
-          admin={isAdmin}
+          admin={mayUnpublish}
           level={commentLevel}
         />
       ) : (
@@ -252,7 +263,7 @@ export function EntryArticle({
           <CommentList
             comments={entry.comments}
             level={commentLevel}
-            {...(isAdmin && entry.view === 'leader'
+            {...(mayUnpublish
               ? {
                   actions: (c: { id: string }) => (
                     <UnpublishButton documentId={entry.id} commentId={c.id} />

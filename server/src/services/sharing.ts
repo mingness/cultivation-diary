@@ -6,15 +6,10 @@ import { eq } from 'drizzle-orm';
 import { ErrorCode, type Access } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { documents } from '../db/schema.js';
-import {
-  canOnDocument,
-  documentFacts,
-  documentView,
-  DocumentAction,
-  type Actor,
-} from '../domain/authz/policy.js';
+import { canOnDocument, documentView, DocumentAction, type Actor } from '../domain/authz/policy.js';
 import { transitionAccess, type AccessEvent } from '../domain/diary/sharing.js';
 import { forbidden, HttpError } from '../http-errors.js';
+import { classToPostIn, loadFacts } from './classes.js';
 import { classPlaceHolder, dayHasSharedEntry, lockWriter } from './diary/documents.js';
 
 /**
@@ -42,18 +37,26 @@ export async function changeAccess(
         homeworkId: documents.homeworkId,
         unsharedByLeaderAt: documents.unsharedByLeaderAt,
         origin: documents.origin,
+        classId: documents.classId,
         diaryDate: documents.diaryDate,
       })
       .from(documents)
       .where(eq(documents.id, documentId))
       .for('update');
     if (!doc) throw new HttpError(404, ErrorCode.NotFound, 'No such entry');
-    const facts = documentFacts(doc);
+    const facts = await loadFacts(tx, doc);
     const view = documentView(actor, facts);
     if (view === null) throw new HttpError(404, ErrorCode.NotFound, 'No such entry');
     const action = event.kind === 'share' ? DocumentAction.Share : DocumentAction.Unshare;
     if (!canOnDocument(actor, action, facts)) throw forbidden();
 
+    // A response goes to its prompt's class; a Diary entry to the class its author names, which they must be in.
+    const target =
+      event.kind !== 'share'
+        ? null
+        : doc.origin === 'homework' && doc.classId !== null
+          ? await classToPostIn(tx, doc.ownerId, doc.classId)
+          : await classToPostIn(tx, doc.ownerId, event.classId);
     // A leader unsharing their own entry acts as its author, so nothing stops them sharing it again.
     const party = view === 'owner' ? 'owner' : 'leader';
     const result = transitionAccess(
@@ -61,6 +64,7 @@ export async function changeAccess(
         ...facts,
         unsharedByLeader: doc.unsharedByLeaderAt !== null,
         classEntry: doc.origin === 'class',
+        sameClass: target === doc.classId,
       },
       event,
       party,
@@ -85,8 +89,8 @@ export async function changeAccess(
         },
       );
     }
-    if (event.kind === 'share' && doc.origin !== 'homework') {
-      const holder = await classPlaceHolder(tx, doc.ownerId, doc.diaryDate, documentId);
+    if (target !== null && doc.origin !== 'homework') {
+      const holder = await classPlaceHolder(tx, doc.ownerId, doc.diaryDate, target, documentId);
       if (holder) throw dayHasSharedEntry(holder);
     }
     const now = ctx.clock();
@@ -94,6 +98,13 @@ export async function changeAccess(
       .update(documents)
       .set({
         access: result.next,
+        // Shared: the class named. Its author taking back a Diary entry frees the class's place; a leader's
+        // unshare keeps it (D43).
+        ...(target !== null
+          ? { classId: target }
+          : doc.origin === 'diary' && !result.unsharedByLeader
+            ? { classId: null }
+            : {}),
         accessDecidedBy: actor.id,
         accessDecidedAt: now,
         ...(result.unsharedByLeader ? { unsharedByLeaderAt: now } : {}),

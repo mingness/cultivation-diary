@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { newsBetween } from '../src/screens/diary/MyDiaryScreen.js';
-import { counterTone, editorButtons, plannedSize } from '../src/screens/diary/rules.js';
+import {
+  counterTone,
+  editorButtons,
+  offersLeaders,
+  plannedSize,
+} from '../src/screens/diary/rules.js';
 import { FONTS, fontKeyOf, sizeKeyOf } from '../src/screens/diary/schema.js';
 
 const base = { dirty: false, busy: false, submittedOnce: false, pendingDraft: false, chars: 10 };
@@ -104,5 +109,23 @@ describe('newsBetween (spec §6.2 toasts)', () => {
       newEntry: false,
       newComment: false,
     });
+  });
+});
+
+describe('offersLeaders (D53)', () => {
+  const none = { hasLeaders: false, homework: false, shown: 'me', hasComments: false } as const;
+  it.each([
+    ['nobody would read it', none, false],
+    ['shared, and only me is still open', { ...none, shown: 'class' }, false],
+    [
+      'shared with comments: the only way to stop sharing',
+      { ...none, shown: 'class', hasComments: true },
+      true,
+    ],
+    ['already sent to them', { ...none, shown: 'leaders' }, true],
+    ['a homework response', { ...none, homework: true }, true],
+    ['with a leader', { ...none, hasLeaders: true }, true],
+  ] as const)('%s', (_when, entry, expected) => {
+    expect(offersLeaders(entry)).toBe(expected);
   });
 });

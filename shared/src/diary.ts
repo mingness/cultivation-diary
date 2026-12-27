@@ -23,6 +23,8 @@ export const CreateDocumentRequest = z.object({
   body: DocumentBody.default(''),
   /** Written in the Diary or in Class (D43); ignored for a homework response, whose origin is `homework`. */
   origin: WriteOrigin.default('diary'),
+  /** The class a Class entry is written in (D53); the writer's only class if left out. Ignored otherwise. */
+  classId: z.uuid().optional(),
   /** Answer this homework prompt (D41). Set only here: an entry never becomes a response later. */
   homeworkId: z.uuid().optional(),
 });
@@ -78,6 +80,11 @@ export const OwnDocument = z.object({
   /** Written in the Diary, in Class or for homework (D43). A Class entry is always for the class once posted. */
   origin: Origin,
   access: Access,
+  /**
+   * The class it is for (D53): where it was written, its prompt's, or the one a Diary entry is shared with (kept
+   * while a leader's unshare stands). Null for a Diary entry not shared.
+   */
+  classId: z.uuid().nullable(),
   /**
    * A leader stopped sharing this entry and it hasn't been updated since; sharing it again waits for the
    * next 更新 with a change.
@@ -149,10 +156,10 @@ export const OwnerEntryView = OwnDocument.extend({
   audio: z.array(OwnAudioNote),
   homework: EntryHomework,
   /**
-   * Another of my entries already has this entry's day in the class (D43: written there, or a Diary entry
-   * shared with it), so this one can't be shared; null when the class is free that day.
+   * The classes that already have another of my entries for this entry's day (D43: written there, or a Diary
+   * entry shared with it), so this one can't be shared with them.
    */
-  classDayTakenBy: z.uuid().nullable(),
+  classesTaken: z.array(z.uuid()),
 });
 
 /**
@@ -201,6 +208,10 @@ export const LeaderEntryView = z.object({
   id: z.uuid(),
   diaryDate: z.iso.date(),
   access: Access,
+  /** The class it is for (D53), which I may not be in: a leader also reads what their students share elsewhere. */
+  classId: z.uuid().nullable(),
+  /** Shared with a class I run, so I may stop sharing it (D53); a leader can read more than that. */
+  canUnshare: z.boolean(),
   author: EntryAuthor,
   title: z.string(),
   body: z.string(),
@@ -254,13 +265,16 @@ export const SaveCommentRequest = z.object({
  * unshare. The server decides who may do which.
  */
 export const AccessChangeRequest = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('share'), scope: ShareScope }),
+  z.object({ action: z.literal('share'), scope: ShareScope, classId: z.uuid().optional() }),
   z.object({ action: z.literal('unshare') }),
 ]);
 export const AccessChangeResponse = z.object({ access: Access });
 
 /** `YYYY-MM`, a calendar month. */
 export const Month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+
+/** `GET documents/today` and `POST documents/today/class`: which class (D53); my only one if left out. */
+export const TodayQuery = z.object({ classId: z.uuid().optional() });
 
 export const MyDocumentsQuery = z.object({ month: Month });
 
@@ -269,7 +283,12 @@ export const MyDocumentsQuery = z.object({ month: Month });
  * prompt (D41), whatever its month.
  */
 export const OpenDocumentsQuery = z
-  .object({ month: Month.optional(), homework: z.uuid().optional() })
+  .object({
+    month: Month.optional(),
+    homework: z.uuid().optional(),
+    /** With `month`: which class (D53); the reader's only one if left out. */
+    classId: z.uuid().optional(),
+  })
   .refine((q) => (q.month === undefined) !== (q.homework === undefined), {
     message: 'Give a month or a homework prompt',
   });
@@ -306,6 +325,7 @@ export const MyDocumentList = z.object({
        * responses only under All my writing (D42). A response keeps `homework` after its prompt is deleted.
        */
       origin: Origin,
+      classId: z.uuid().nullable(),
       commentCount: z.number().int(),
       hasUnseenComment: z.boolean(),
     }),

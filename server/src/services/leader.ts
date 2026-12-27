@@ -4,45 +4,59 @@
  * Titles are plaintext by design (spec §3) and names come from profiles, so nothing here touches diary
  * content or the diary keyring.
  */
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  gte,
-  inArray,
-  isNotNull,
-  isNull,
-  lt,
-  or,
-  sql,
-  type SQL,
-} from 'drizzle-orm';
+import { and, asc, desc, gte, inArray, isNull, lt, sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
-import type { LeaderDocumentRow } from '@diary/shared';
+import { EVERYONE_CLASS_ID, type LeaderDocumentRow } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { documents } from '../db/schema.js';
-import type { Actor } from '../domain/authz/policy.js';
+import { isAdminIn, roleIn, type Actor } from '../domain/authz/policy.js';
+import { forbidden } from '../http-errors.js';
 import { ACTIVITY_RETENTION_MS } from '../jobs.js';
+import { classFor, placesOf } from './classes.js';
 import { monthSpan } from './day.js';
 import { peopleByIds } from './people.js';
 
 type Row = z.infer<typeof LeaderDocumentRow>;
 
+/** The entry is for one of these classes; false, never null, when it is for none (so it can be negated). */
+const inOneOf = (ids: readonly string[]): SQL =>
+  ids.length === 0 ? sql`false` : sql`coalesce(${inArray(documents.classId, [...ids])}, false)`;
+
+/** Diary entries by someone in one of these classes, unless sent after it was archived (as `loadFacts` has it). */
+const byMemberOf = (ids: readonly string[]): SQL =>
+  ids.length === 0
+    ? sql`false`
+    : sql`(${documents.origin} = 'diary' AND EXISTS (
+        SELECT 1 FROM class_members m JOIN classes c ON c.id = m.class_id
+         WHERE (c.archived_at IS NULL OR c.archived_at > ${documents.firstSubmittedAt})
+           AND m.user_id = ${documents.ownerId} AND m.class_id IN ${[...ids]}))`;
+
 /**
- * The entries this class admin reviews: for a leader every submitted one; for a TA their own, homework
- * responses and the shared ones. The same rule as `documentView`/`taReaches` in domain/authz/policy.ts, in SQL; change them together.
- * Every list and count below goes through it.
+ * The entries this class admin reviews: their own; what members of a class they lead sent; and in the classes
+ * they run, shared entries and homework responses. The same rule as `documentView` in domain/authz/policy.ts,
+ * in SQL; change them together. Every list and count below goes through it.
  */
-function reviewableBy(actor: Actor): SQL[] {
-  const submitted = isNotNull(documents.firstSubmittedAt);
-  if (actor.role === 'COURSE_LEADER') return [submitted];
-  const reached = or(
-    eq(documents.ownerId, actor.id),
-    isNotNull(documents.homeworkId),
-    inArray(documents.access, ['course', 'everyone']),
-  );
-  return reached ? [submitted, reached] : [submitted];
+function reviewableBy(actor: Actor): SQL {
+  const leads = placesOf(actor).filter((id) => roleIn(actor, id) === 'leader');
+  const runs = placesOf(actor).filter((id) => isAdminIn(actor, id));
+  return sql`(${documents.firstSubmittedAt} IS NOT NULL AND (
+    ${documents.ownerId} = ${actor.id}
+    OR ${byMemberOf(leads.filter((id) => id !== EVERYONE_CLASS_ID))}
+    OR (${documents.origin} <> 'diary' AND ${inOneOf(leads)})
+    OR (${inOneOf(runs)}
+        AND (${documents.homeworkId} IS NOT NULL OR ${documents.access} IN ('course', 'everyone')))))`;
+}
+
+/** The Diary entries a class's members sent to their leaders, unless another of the actor's tabs shows them. */
+const sentToLeadersOf = (actor: Actor, classId: string): SQL =>
+  sql`(${byMemberOf(classId === EVERYONE_CLASS_ID ? [] : [classId])}
+    AND (${documents.access} = 'private' OR NOT ${inOneOf(placesOf(actor))}))`;
+
+/** The class a list is for, which the actor must run (D53). */
+async function runClass(ctx: AppContext, actor: Actor, asked?: string): Promise<string> {
+  const classId = await classFor(ctx.db, actor.id, asked);
+  if (!isAdminIn(actor, classId)) throw forbidden();
+  return classId;
 }
 
 /**
@@ -121,9 +135,21 @@ async function count(ctx: AppContext, where: SQL[]): Promise<number> {
  * 新: submitted entries this leader hasn't read since they were last submitted, newest first, paged. Only the
  * last 90 days count: the read audit is kept that long, so anything older would look unread for ever.
  */
-export async function unreadDocuments(ctx: AppContext, actor: Actor, page: number, size: number) {
+export async function unreadDocuments(
+  ctx: AppContext,
+  actor: Actor,
+  page: number,
+  size: number,
+  asked?: string,
+) {
+  const classId = await runClass(ctx, actor, asked);
   const since = new Date(ctx.clock().getTime() - ACTIVITY_RETENTION_MS);
-  const where = [...reviewableBy(actor), gte(documents.lastSubmittedAt, since), unreadBy(actor.id)];
+  const where = [
+    reviewableBy(actor),
+    sql`(${documents.classId} = ${classId} OR ${sentToLeadersOf(actor, classId)})`,
+    gte(documents.lastSubmittedAt, since),
+    unreadBy(actor.id),
+  ];
   const [documentsFound, total] = await Promise.all([
     rows(ctx, actor.id, where, [desc(documents.lastSubmittedAt), asc(documents.id)], {
       limit: size,
@@ -138,14 +164,21 @@ export async function unreadDocuments(ctx: AppContext, actor: Actor, page: numbe
  * To leaders: the entries posted in a month of the reader's days (D45), sent to leaders and nobody else (not shared, not homework), last posted first; a
  * whole month is one page. A TA reaches none but their own (§7.1), and the app doesn't offer them the filter.
  */
-export async function leadersOnlyInMonth(ctx: AppContext, actor: Actor, month: string) {
+export async function leadersOnlyInMonth(
+  ctx: AppContext,
+  actor: Actor,
+  month: string,
+  asked?: string,
+) {
+  const classId = await runClass(ctx, actor, asked);
   const { from, to } = await monthSpan(ctx.db, actor.id, month);
   const found = await rows(
     ctx,
     actor.id,
     [
-      ...reviewableBy(actor),
-      eq(documents.access, 'private'),
+      reviewableBy(actor),
+      sql`((${documents.classId} = ${classId} AND ${documents.access} = 'private')
+        OR ${sentToLeadersOf(actor, classId)})`,
       isNull(documents.homeworkId),
       gte(documents.firstSubmittedAt, from),
       lt(documents.firstSubmittedAt, to),

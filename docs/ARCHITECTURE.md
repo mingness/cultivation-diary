@@ -25,14 +25,14 @@
   the server's secrets can read diaries. `docs/SECURITY.md` must say so plainly.
 - Courses (isolated groups of users). The app behaves as one course for now. Keep the schema open to adding a
   `courses` table later, but build nothing for it.
-- Email or phone verification (§4.2), multi-tenant support.
+- Phone verification (an email is confirmed before it can sign in, D51), multi-tenant support.
 
 ### 1.1 Changes from the original spec (agreed 2026-10-14, now folded into the spec)
 
 | Original | Now |
 |---|---|
 | Exactly one SUPER_ADMIN reads every diary, including drafts | **COURSE_LEADER**, one or more. Leaders read *submitted* entries only and comment; each leader has their own comment. |
-| Exactly one SYS_ADMIN | **One or more**, with TOTP required. The last one cannot be deleted or demoted. |
+| Exactly one SYS_ADMIN | **One or more**, with TOTP required. The last one cannot be deleted or demoted. (D50: at least two, as a switch on a class admin's account; not built yet.) |
 | DEK wrapped with a password-derived key *and* the SUPER_ADMIN key | **Option A (§6):** random DEK per document, wrapped by server-held keys only. Passwords are for login only. |
 | Android WebView app with APK self-update | **Installable web app**; the Android wrapper is a fallback (D10). |
 | 200+ seeded users, admins "system-generated" | Test environment only. Production starts empty, and the first SYS_ADMIN is created with a CLI command. |
@@ -118,7 +118,7 @@ other entries' IDs by counting.
 ```
 users
   id, username UNIQUE (immutable), email UNIQUE NULL
-  role ENUM(NORMAL_USER, TA, COURSE_LEADER, SYS_ADMIN)   -- one role per account; TA added by D41
+  role ENUM(NORMAL_USER, TA, COURSE_LEADER, SYS_ADMIN)   -- the highest in any class (D53); TA added by D41
   password_hash                           -- argon2id PHC string (parameters inside, upgraded on login)
   reset_pending BOOL                      -- §4.3 lock-out: login refused, old hash kept until an admin resets
   totp_secret_ct/nonce NULL, totp_enabled_at NULL    -- secret encrypted with the profile DEK; required for SYS_ADMIN
@@ -129,8 +129,15 @@ users
   profile_ct, profile_nonce, profile_dek_wrapped     -- {name, phone, contact, photo} (D49)
   created_at, updated_at
 
+classes                                   -- D53, §8.20
+  id, name UNIQUE (ignoring case), created_at    -- Everyone is one of these, with a fixed ID
+
+class_members
+  class_id, user_id, role ENUM(student, ta, leader), joined_at    PK (class_id, user_id); none for Everyone
+
 documents
   id, owner_id FK CASCADE
+  class_id NULL                           -- D53; the class it is written for, shared with or answers homework of
   title (plaintext, §3)                   -- the submitted title (before the first submit, the working title)
   draft_title NULL                        -- a pending title change leaders don't see until 更新
   diary_date DATE                         -- set by the server at creation: the writer's day (D45), from the device's time zone
@@ -283,6 +290,7 @@ entries one by one (D24).
 | `DIARY_KEYRING` | Server secret: `v2:<hex>,v1:<hex>`, current key first | Wraps each document DEK |
 | `PROFILE_KEYRING` | Server secret, same format | Wraps each profile DEK |
 | `SESSION_SECRET` | Server secret | CSRF token derivation |
+| `PHONE_LOOKUP_KEY` | Server secret, from slice 49 (D51) | Keyed hash of phone numbers, to find an account by phone |
 | `CRON_SECRET` | Server secret | Bearer token for `/internal/count/auto-run` |
 | `SMTP_URL` | Server secret, optional | Sending admin alert emails; holds the mailbox's SMTP authorization code (授权码), never its password |
 | DEK | 32 random bytes per document and per profile, stored wrapped | AES-256-GCM over content, drafts, versions, comments and profiles |
@@ -310,16 +318,17 @@ entries one by one (D24).
 ## 7. Authorisation
 
 Default deny. Every route declares an action, and the pure function `can(actor, action, resource)` decides
-using `actor.role`, `isOwner`, and the document's `first_submitted_at` and `access`.
+using `actor.role`, the actor's role in each class (D53), `isOwner`, and the document's `first_submitted_at`,
+`access` and class.
 
 ### 7.1 Who can read an entry
 
 | Reader | Can read when |
 |---|---|
 | Owner | Always, including draft and history |
-| COURSE_LEADER (not the owner) | `first_submitted_at` is set. They see the submitted content, history versions, all submitted comments, and their own draft comment. Never the owner's unsubmitted draft. |
-| Other diary members (NORMAL_USER, COURSE_LEADER) | `access` is `course` (same class; one class for now, so every diary member) or `everyone`: submitted content + submitted comments, and they may write their own comment (D44) |
-| TA (not the owner; D41) | Like a COURSE_LEADER, but **only for entries shared with the class and sent homework responses** (`homework_id` set, from slice 38). An ordinary entry sent to leaders only doesn't exist for a TA. |
+| Leader of one of the author's classes, for a Diary entry (unless it was sent after that class was archived); leader of its class, for a Class entry or homework response (not the owner; D53) | `first_submitted_at` is set. They see the submitted content, history versions, all submitted comments, and their own draft comment. Never the owner's unsubmitted draft. |
+| Everyone in its class (`class_id`; D53) | It is shared (`access` isn't `private`). In the Everyone group that is every diary member. They see submitted content + submitted comments, and they may write their own comment (D44) |
+| TA of its class (not the owner; D41) | Like a leader, but **only for entries shared with that class and sent homework responses** (`homework_id` set, from slice 38). An ordinary entry sent to leaders only doesn't exist for a TA. |
 | SYS_ADMIN | Never. Metadata only (title, date, owner, access state) |
 
 ### 7.2 Sharing (revised 2026-10-19, D29; taking back added 2026-11-16, D37)
@@ -341,10 +350,9 @@ owner:   unshared ──發佈修改 with a change──► shared with the clas
 ```
 
 Nobody approves sharing; leaders only unshare, which keeps their work light. With several classes, sharing
-names a class only when the author has a choice, and sending to leaders never does (D46, §8.18). A leader unsharing their own
-entry acts as its author, so it sets no lock. `scope` is `course` for now; `everyone` is in the enum so offering
-it later is an API and UI change, not a migration. When classes arrive, `course` must compare the reader's
-class with the author's in `sharedWithReader` (`server/src/domain/authz/policy.ts`) and in the 開放日記 query.
+names the class, or Everyone, and sending to leaders never does (D53, §8.20). An entry is in one place at a time; its author may
+move it straight from one to another. A leader unsharing their own entry acts as its author, so it sets no
+lock. `scope` stays `course`: which class, Everyone included, is `documents.class_id`.
 
 Only submitted entries can be shared. All transitions are server-enforced; access fields in draft or submit
 bodies are ignored.
@@ -401,6 +409,14 @@ homework responses and shared entries (§7.1, §8.16). New for D41: `POST /api/d
 announcements take `{kind, dueOn}`; `PUT /api/homework/:id/unpin` (students, own list);
 `GET /api/homework/:id/responses` (class admins).
 
+**Classes** (D53): "leader" and "TA" above mean their role in the class the entry or announcement belongs to. The
+lists of a class take `classId` (`/announcements?month=`, `/documents/open?month=`, `/documents/today`,
+`/homework/open`, `/leader/documents`), as do creating a Class entry or announcement and sharing; left out, it is
+the caller's only class, and 400 with several. `GET`/`POST /api/admin/classes` and `PUT /:id` are SYS_ADMIN's.
+`GET`/`POST /api/classes/:id/members` and `DELETE …/:userId` are for SYS_ADMINs and the class's own admins, who
+may only add and remove students; anyone else gets 404.
+
+*(D50 replaces the next paragraph when slice 48 ships: SYS_ADMIN becomes a switch on a TA or leader, §8.19.)*
 Because each account has exactly one role, separation of duties is automatic: a SYS_ADMIN account can never read
 diaries. A leader's own entries follow the owner rows and the leader rows alike: leaders may comment on and unshare
 any submitted entry, their own included, and the review lists include their own entries.
@@ -416,6 +432,8 @@ any submitted entry, their own included, and the review lists include their own 
   Seeded passwords, keys and TOTP secrets are throwaway.
 
 ### 8.2 Auth and sessions
+
+> What runs today. §8.19 (D50–D52, Phase M) replaces passwords for everyone but SYS_ADMINs.
 
 - **CAPTCHA (§4.1):** server-rendered SVG whose glyphs are paths. The answer is never sent to the client and is
   stored hashed; each CAPTCHA is single-use and refreshes on failure.
@@ -1011,7 +1029,8 @@ guess, to change if people find them too tight.
 - Future questions (not now): the hosting region (D9, Hong Kong; likely Australia), the alert mailbox
   (D27: QQ/163 suited mainland China) and whether web push is worth offering outside China (D27).
 
-**D46: several classes (designed now, built when a second class exists).**
+**D46: several classes (designed 2026-12-10; built 2026-12-27 as D53, §8.20, which says what changed: no
+`document_shares` table, and an Everyone group).**
 
 The case to get right: a leader leads classes A and B, and a student is in both.
 
@@ -1040,8 +1059,6 @@ The case to get right: a leader leads classes A and B, and a student is in both.
   - Classmates: entries shared with a class they belong to.
   - Comments (D44): readable by everyone who can read the entry, so comments on an entry shared with A and
     B are seen by both classes.
-- Until then there is one class and none of these tables exist. D43's `origin` and D44's comment rules
-  don't depend on them.
 
 **D47: accounts are never removed; Former marks a deleted account.**
 
@@ -1065,6 +1082,142 @@ The case to get right: a leader leads classes A and B, and a student is in both.
 - Later, if wanted: tools for a SYS_ADMIN or class admin to remove a deleted account's writing. A SYS_ADMIN
   can already delete entries one by one (D24). Replaces D18 and the spec's "deleting a user deletes all
   their documents".
+
+### 8.19 Signing in without passwords; SYS_ADMIN as a switch (D50–D52, agreed 2026-12-27)
+
+The rules are in the spec (§2, §4.1–§4.3). This section holds the reasons, the stored data and the move from
+passwords on a server that is already in use. **Not built yet: Phase M.** Until its slices ship, §7 and §8.2
+describe what runs.
+
+**Why.** People should have as little new to remember as possible. Outside China everyone has an email. In
+mainland China many don't, but they talk to their class admin on WeChat; about 20 people at most are expected
+to need that route.
+
+| Considered | Decision |
+|---|---|
+| SMS codes | No. Sending to mainland China needs a registered sender and message templates; delivery without them is best effort |
+| WeChat login | No. It needs an approved website app on WeChat's platform; the class won't register for one |
+| Passkeys | Not now. On Android they often rely on Google services, which many phones in China lack. Possible later for SYS_ADMINs, as they resist fake sign-in pages |
+| Links instead of codes | No. WeChat opens them in its own browser, so the sign-in lands in the wrong place |
+| An optional password for members | No. An account is as weak as its weakest way in, and the reset process would have to stay |
+| No password for SYS_ADMINs either | No. A password keeps sign-in independent of the mailbox: with email codes, one break-in (a mailbox whose account also syncs the authenticator) could give both factors, and an email outage would lock every admin out |
+
+**D50: the SYS_ADMIN switch.**
+
+- `users.is_sys_admin BOOL`; `role` keeps only the class role. A CHECK allows the switch only on TA or
+  COURSE_LEADER. `hasCapability` becomes the class role's capabilities plus the admin ones when the switch is on;
+  `documentView` looks at the class role alone, and gives `metadata` only to the management endpoints.
+- With several classes (D46) the class role moves to `class_members`; the switch stays on the account.
+- Everything that tests `role = SYS_ADMIN` must follow the switch: the authenticator requirement
+  (`initialMfaState`), the 30-day device limit, alert recipients, the last-admin rules, the CLI and the seed. Missing the
+  first would silently drop the second factor, so it gets its own test.
+- Turning the switch on or off revokes the account's sessions, as a role change does. Turning it off clears the password and
+  requires a confirmed email or a phone number.
+- The "at least two" rule applies to deleting and switching off, checked under the same lock as today's last-admin
+  rule. Locking keeps today's rule (never the last usable one), so a hijacked account can always be stopped.
+- **What it changes about privacy:** separation of duties no longer comes from the account type. The promise is
+  that the switch gives no access to diaries. A SYS_ADMIN could still issue themselves a code for someone else's
+  account, as they can reset a password today; the person's notice and the activity log make that visible.
+  SECURITY.md and PRIVACY.md must say so.
+
+**D51: codes and contacts.**
+
+```
+users          + is_sys_admin BOOL
+               + email_verified_at NULL     -- an email signs in only when set, or if last_login_at is NULL (new account)
+               + pending_email NULL         -- a changed email, until its owner confirms it
+               + phone_lookup UNIQUE NULL   -- HMAC-SHA-256 of the number with country code, under PHONE_LOOKUP_KEY
+               password_hash NULL           -- SYS_ADMINs only, once Phase M is finished
+sign_in_codes  id, kind ENUM(email, issued, device, confirm_email), user_id NULL, code_hash,
+               issued_by NULL, expires_at, used_at NULL, attempts, created_at
+```
+
+- `code_hash` is an HMAC that includes the row's ID. An emailed code is bound to the browser that asked: the
+  response carries the row's ID, and the code works only with it, so nobody can use up another person's tries.
+  An unknown address gets an ID too (`user_id` NULL) and no email.
+- **Limits:** per account, one email code a minute and five an hour, and five wrong codes of any kind in 15
+  minutes block further tries (today's password throttle); per IP as for sign-in today.
+- An issued or device code is entered with the person's email or phone. Issuing replaces the last issued code. Locking or
+  deleting an account voids its codes and deleting also clears `phone_lookup`.
+- Every sign-in checks `is_sys_admin` again when the code is used, not only when it was issued.
+- Email codes go through `ctx.mailer`, addressed to the person, in the language their app is using. Production
+  then needs `SMTP_URL`; delivery to QQ and 163 mailboxes must be tested. Codes are never logged.
+- **New secret:** `PHONE_LOOKUP_KEY`. A plain hash of a phone number can be reversed by trying every number.
+  Losing the key loses nothing: the hashes are rebuilt from the encrypted profiles.
+- An authenticator someone other than a SYS_ADMIN has set up (optional, D12) is still asked for after a code.
+- **SYS_ADMIN passwords** (14+ characters) are checked by a pure function in `shared/`, with a bundled list of common
+  passwords, so nothing is sent outside and no dependency is added. A stored hash doesn't show its length, so an
+  older password is checked when it is next typed, and must be changed there if it fails.
+
+**D52: usernames.** New accounts get `m-` and six random characters without look-alikes. A name in pinyin or a
+cleaned-up email was rejected: it can expose an email, it never changes while names do, it clashes, and pinyin is
+ambiguous (曾 is Zeng or Ceng). Name is required, so the username is never shown in its place to the class.
+
+**Moving a server in use.** The server runs `ta-homework` at `5aebe5d` (migrations to 0023) since 2026-12-27.
+
+- Sessions and entries are tied to the user's ID and the cookie holds only a random token, so changing profiles,
+  roles or sign-in details signs nobody out and moves no entry. The web address must stay the same: the cookie
+  and the installed app belong to it.
+- An installed app keeps its old screens until the person taps Reload. The server therefore keeps the old
+  sign-in request and response shapes until slice 52, and new fields are only added.
+- Each slice adds before anything is removed, and is deployed on its own after a backup.
+- Existing SYS_ADMINs become TA + SYS_ADMIN, with their sessions, password and authenticator kept.
+- SYS_ADMINs can keep signing in with their username until they have an email or phone number on file.
+- Existing emails count as unconfirmed, because a typing mistake could send a code to a stranger. Phone numbers are
+  inside encrypted profiles, which SQL can't read, and many have no country code: people confirm theirs in the app,
+  and the server writes `phone_lookup` then. A number already taken is refused, and a SYS_ADMIN sorts it out.
+
+### 8.20 Classes and Everyone (D53, agreed 2026-12-27)
+
+Builds D46 (§8.18) and adds a group that holds everybody. Class is now called **Community** (社群 / Cộng đồng); each
+class I'm in is a tab there, then **Everyone**.
+
+- **Everyone holds announcements and shared entries**, with the same rules as a class: one entry a day from each
+  person, comments, Stop sharing. It has **no homework**. **Every leader and TA, of any class, runs it.**
+- **Who manages what:** a SYS_ADMIN creates and renames classes and assigns leaders and TAs. A class's own leaders
+  and TAs may add and remove its **students**: the API allows it, but the app has no screen for it until onboarding
+  is designed (below), so for now a SYS_ADMIN does it on the class's page. The user list isn't secret.
+- **A role belongs to a class.** Someone can lead one class and be a student in another, and there they are only a
+  student: they can't stop sharing, unpublish comments, delete posts or see who has answered homework.
+- **Who reads:** a Diary entry sent to leaders reaches the leaders of all its author's classes (D46). An entry
+  written in a class, or answering its homework, reaches that class's leaders only. Shared with a class, an entry is
+  read by that class; shared with Everyone, by every member.
+- **Leaving a class:** what the person shared there stays; its leaders no longer see what they sent to leaders only.
+
+Stored data (migration `0024_classes`):
+
+- `classes (id, name, created_at)`. Everyone is a row with a fixed ID (`EVERYONE_CLASS_ID` in `shared/`) and **no
+  member rows**: membership and role there are worked out from the account (`roleIn` in `policy.ts`), so nobody can be
+  left out. The app names it in the reader's language.
+- `class_members (class_id, user_id, role student|ta|leader, joined_at)`.
+- `users.role` stays, as the **highest** role the person has in any class, kept so by `syncRole` in
+  `services/classes.ts`. It answers "runs some class" (session length, colours, running Everyone). A change of it
+  signs the person out, as before.
+- `announcements.class_id`, required and fixed when it's created.
+- `documents.class_id`, null for a Diary entry not shared. **This replaces D46's `document_shares` table:** an entry
+  is shared with one place at a time, and one column gives all the behaviour agreed, with a migration that only adds.
+  Sharing one entry with several classes at once would need that table.
+- **The upgrade** puts every account in one class named "Class" with the role it had, and every announcement and
+  shared or Class entry in that class. A SYS_ADMIN can rename it.
+
+**Archiving and deleting (agreed 2026-12-27; migration `0025_archived_classes`, `classes.archived_at`):**
+
+- **A finished class is archived** by a SYS_ADMIN, who can bring it back. It leaves its members' tabs for their
+  **Archive**, the last tab, shown to those who have one. They go on reading and commenting there, but nothing new is
+  posted: no entries, shares, announcements or homework answers (409 `class_archived`, `classToPostIn`). It has no
+  unread count, and it isn't offered when choosing a class.
+- **Its leaders get nothing new:** they keep the Diary entries sent to them before it was archived (later edits to
+  those included), but one first sent afterwards reaches only the leaders of its author's other classes. Bringing
+  the class back opens those too.
+- **"My leaders" is offered only to someone who has one:** another live account leading a class of theirs that
+  isn't archived (`hasLeaders` in `/api/me`). It is a matter of what the app offers (`offersLeaders`); the server
+  refuses nothing, since sharing sends the entry first. It stays on an entry already sent to leaders, and on a
+  shared one with comments, where it is the only way to stop sharing.
+- **Deleting is for a class made by mistake:** SYS_ADMINs only, and only while nothing is written in it, drafts
+  included (409 `class_not_empty`), so it never destroys anyone's writing.
+
+**Later, with onboarding (separate work):** how people join classes, and class admins setting up a class that is
+staged before it opens. The Classes screens may be replaced then.
 
 ### 8.8 Android fallback (only if D10 says so)
 
@@ -1445,6 +1598,35 @@ Built before Phase E's recordings (slices 29–30), which are set aside for now.
     account's name shows; people shown with their current role; the seed's former leader becomes a deleted
     account (docs/DEVELOPING.md).
 
+### Phase M: signing in without passwords (D50–D52, agreed 2026-12-27; not started)
+
+Each slice is a separate deploy, after a backup (§8.19).
+
+47. **Names and usernames:** the upgrade test starts from 0023 and checks that an existing session still works,
+    opens the same entries and has the right permissions; Name required for new accounts; random usernames; admin
+    screens show and search names.
+48. **The SYS_ADMIN switch:** `is_sys_admin`, the policy and every check that follows it, the migration of existing
+    SYS_ADMINs to TA + SYS_ADMIN, at least two SYS_ADMINs, the 14-character password rules, the CLI and the seed.
+49. **Contacts:** confirming an email, phone numbers with a country code and `phone_lookup`, a banner asking
+    signed-in people to confirm theirs, and the admin list of who hasn't. Everyone still signs in as before.
+50. **Email codes**, beside passwords. Check QQ and 163 delivery first.
+51. **Issued and device codes:** issuing by class admins and SYS_ADMINs, the notice to the person, activity
+    events, Add a device.
+52. **Passwords retired for members:** a member's password is cleared after their first sign-in with a code, then for
+    everyone once the admin list shows nobody without a confirmed contact; the username sign-in for members, Forgot password and the
+    reset list are removed.
+
+### Phase N: several classes (D53, agreed 2026-12-27; built 2026-12-27)
+
+53. **Community and the server:** the new name and icons; `0024_classes`; roles per class in the policy; `classId` on the
+    class's lists and writes; the management endpoints; sample data with two classes.
+54. **Tabs:** Community's tabs with their unread counts, the who-can-read choice and both editors naming the class, and
+    what each person may do following their role in that class.
+55. **Managing classes:** Classes under Users for SYS_ADMINs, Members in each tab for its leaders and TAs, the class
+    choice for a new account.
+
+Phase M's slice 47 upgrade test then starts from 0024.
+
 ### Phase C: production
 
 18. **Ops:** deploy to Hong Kong with TLS, backup/restore, key rotation, RUNBOOK, SECURITY.md, PRIVACY.md,
@@ -1473,7 +1655,7 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D8 | App title | **Agreed**: 修行日記 |
 | D9 | Hosting region | **A future question** (D45, 2026-12-10; users are worldwide, likely Australia). Was: Hong Kong (no ICP filing needed, low latency to the mainland) |
 | D10 | Is the Android wrapper needed? | Open: decide after testing install on users' actual phones |
-| D11 | Courses | **Dropped for now**: one global COURSE_LEADER role. Several classes are designed in D46, built when a second class exists |
+| D11 | Courses | **Dropped at first**, for one global COURSE_LEADER role; several classes were built as D53 |
 | D12 | Second factor | **Agreed**: TOTP required for SYS_ADMIN, optional for others |
 | D13 | 报数 scope | **Agreed**: app-wide |
 | D14 | Show owners who read their entry | **Agreed: no**. The read audit stays internal |
@@ -1506,8 +1688,12 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D43 | Where you write decides the audience; one entry a day | **Agreed** (2026-12-10): Diary entries are private by default (may be sent to leaders or shared); an entry written in Class is for the class, with no who-can-read choice. Per day: one Diary entry (private or shared) and one entry per class (written there, or a Diary entry shared with it; unavailable classes greyed out); homework responses don't count; leaders and TAs alike. + New / + Write become Today's entry once used. A Class draft not posted on its day is carried into the next Today's entry, to continue or erase; a leader's unshare sends a Class entry back to its author as a draft, and Publish changes shares it again. The create cap goes; `submit` 10. §8.18 |
 | D44 | Who comments | **Agreed** (2026-12-10): everyone who can read a sent entry may write one comment, editable, and its author any number; no replies to comments (no chains, so no public back-and-forth); class admins can unpublish a comment back to its writer. One set of rules for every comment, leaders' included: no photos, 1,000 characters, 30 a day (warning 15). Class admins differ only in announcements, unpublishing and unsharing; leaders read entries sent to leaders. Replaces leaders-only comments, chosen earlier for simpler administration. §8.18 |
 | D45 | A global audience | **Agreed** (2026-12-10): the device's time zone decides the writer's day, which starts at 04:00 local; it sets entry dates, one-a-day, daily caps and 報數 dates; readers see times in their own zone. English becomes the default language. 報數's auto-submit runs at each user's 02:00, built when the page returns. Future questions: D9 hosting, D27's mailbox and push. §8.18 |
-| D46 | Several classes | **Agreed in principle** (2026-12-10; built with the second class): sending to leaders reaches every leader of the author's classes once and asks nothing; sharing names a class only when there's a choice; `classes`, `class_members` (role per class), `document_shares` replacing `access = course`. §8.18 |
+| D46 | Several classes | **Built as D53, which changes the stored data** (agreed in principle 2026-12-10): sending to leaders reaches every leader of the author's classes once and asks nothing; sharing names a class only when there's a choice; `classes`, `class_members` (role per class), `document_shares` replacing `access = course`. §8.18 |
 | D47 | Deleted accounts | **Agreed** (2026-12-10): an account is never removed. Deleting marks it (`users.deleted_at`): it can't sign in, and everything it wrote stays, under the same ID, its name greyed and marked Former. Tools to remove a deleted account's writing may come later. People are shown with their current role; Former is only for deleted accounts. §8.18 |
 | D48 | Less to count | **Agreed** (2026-12-10): homework responses take **no comments** (anyone wanting a conversation writes a new entry), and the student sees only **Sent**, never Reviewed, to keep counting, grading and attachment low. **To do** holds only upcoming prompts, for everyone: due today or later, or posted in the last two weeks if undated; older ones stay answerable in the class stream, so a new student doesn't inherit the class's history. Class admins keep who-has-responded and seen-by counts (never shown to students); comments on shared entries stay as D44. Licences move from Me to an About page. §8.16, §8.17 |
 | D49 | One name, one contact | **Agreed** (2026-12-10): the profile has **one Name** field, written as the person wants their class to see it, in place of family and given names (the app ordered those itself and got Vietnamese names wrong: Nguyễn + Văn An showed as “Văn An Nguyễn”). **One preferred contact**: Email (the default) or Phone (`profile.contact`), only the chosen one shown; on the account page Name and that contact are **required**. The other contact, if given before, is **kept**, so switching back needs no retyping (alerts still go to a SYS_ADMIN's email if there is one; one choosing Phone with no email is told they get none). An admin's user form may leave both empty. **No address.** Without a photo, an avatar shows the name's initials (built in; an avatar library was declined as a runtime dependency). FRONTEND.md §4.6, §4.8 |
+| D50 | SYS_ADMIN is a switch | **Agreed** (2026-12-27; Phase M): SYS_ADMIN is added to a TA's or leader's account, so each maintainer has one account; usually a TA. The switch gives no access to diaries, only the class role does. **At least two** SYS_ADMINs must remain (was: the last one can't go). Replaces "one role per account". §8.19 |
+| D51 | Signing in without passwords | **Agreed** (2026-12-27; Phase M): members, TAs and leaders sign in with an email or phone number and a one-time code: emailed, issued by a class admin (students with no email only) or a SYS_ADMIN and passed on by hand, or shown on another signed-in device. **SYS_ADMINs keep a password**, now at least 14 characters and checked for strength, plus the authenticator (D12); no code works for them. No SMS or WeChat login. Remembered devices unchanged: 90 days, renewed by use (30 for class admins and SYS_ADMINs). §8.19 |
+| D52 | Usernames | **Agreed** (2026-12-27; Phase M): kept internally, random for new accounts, never made from a name or email; Name required. §8.19 |
+| D53 | Several classes and Everyone | **Agreed and built** (2026-12-27): Class is renamed Community, with a tab for each of my classes and one for Everyone (announcements and entries, no homework, run by all leaders and TAs). SYS_ADMINs create classes and assign leaders and TAs; a class's admins add its students. Roles belong to a class. An entry is in one place at a time (`documents.class_id` instead of D46's `document_shares`). §8.20 |
 | F1–F6 | Frontend decisions | **Agreed**: see FRONTEND.md §11 |

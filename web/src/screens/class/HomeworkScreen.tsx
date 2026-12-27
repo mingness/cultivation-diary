@@ -6,10 +6,10 @@
  * already says which homework they answer.
  */
 import { Link, useParams } from 'react-router';
-import { isClassAdmin, type MyHomeworkResponse } from '@diary/shared';
+import type { MyHomeworkResponse } from '@diary/shared';
 import { useAnnouncement, useHomeworkResponses } from '../../api/announcements.js';
 import { useEntry, useSharedResponses } from '../../api/diary.js';
-import { useMe } from '../../api/session.js';
+import { useClasses } from '../../api/session.js';
 import { buttonClass } from '../../components/Button.js';
 import { Chip } from '../../components/Chip.js';
 import { DetailHeader } from '../../components/DetailHeader.js';
@@ -21,28 +21,32 @@ import { WhenNear } from '../diary/EntryFeed.js';
 import styles from '../diary/lists.module.css';
 import { AnnouncementCard } from './AnnouncementCard.js';
 import classStyles from './class.module.css';
-import { FROM_PROMPT, respondPath } from './paths.js';
+import { classPath, FROM_PROMPT, respondPath } from './paths.js';
+import { useRuns } from './places.js';
 
 export function HomeworkScreen() {
   const { t } = useI18n();
   const { id = '' } = useParams();
-  const me = useMe();
-  const admin = isClassAdmin(me.role);
   const prompt = useAnnouncement(id);
+  const admin = useRuns(prompt.data?.classId);
   // The prompt's author doesn't answer their own (D41); everyone else may, TAs included.
-  const answers = prompt.data !== undefined && !prompt.data.mine;
   const mine = prompt.data?.myResponse ?? null;
+  // An archived class takes no new answers (D53); one already written still shows.
+  const archived = useClasses().some((c) => c.id === prompt.data?.classId && c.archived);
+  const answers = prompt.data !== undefined && !prompt.data.mine && !(archived && mine === null);
   return (
     <div className={styles.page}>
-      <DetailHeader fallback="/class" />
+      <DetailHeader fallback={prompt.data ? classPath(prompt.data.classId) : '/class'} />
       <h1 className="visually-hidden">{t('homework.chip')}</h1>
       <AnnouncementCard id={id} unread={false} level={2} onPromptPage />
       {answers && <MyResponse homeworkId={id} mine={mine} />}
-      {admin ? (
-        <WhoResponded id={id} />
-      ) : (
-        <SharedResponses id={id} without={mine?.documentId ?? null} />
-      )}
+      {/* Which of the two depends on my role in the prompt's class, known once it has loaded. */}
+      {prompt.data &&
+        (admin ? (
+          <WhoResponded id={id} />
+        ) : (
+          <SharedResponses id={id} without={mine?.documentId ?? null} />
+        ))}
     </div>
   );
 }

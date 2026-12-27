@@ -148,6 +148,7 @@ function Announcements() {
             <tr>
               <th scope="col">{t('docs.titleCol')}</th>
               <th scope="col">{t('docs.owner')}</th>
+              <th scope="col">{t('classes.name')}</th>
               <th scope="col">{t('docs.state')}</th>
               <th scope="col">{t('docs.published')}</th>
               <th scope="col">{t('docs.replies')}</th>
@@ -184,6 +185,7 @@ function AnnouncementRow({ announcement: a }: { announcement: AdminAnnouncement 
     <tr>
       <td>{title}</td>
       <td>{a.authorUsername ?? t('person.former')}</td>
+      <td>{a.className}</td>
       <td>
         <span className={styles.actions}>
           {a.state === 'published' ? (

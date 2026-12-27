@@ -18,6 +18,7 @@ import {
   signedInAdmin,
   TEST_PASSWORD,
   type TestApp,
+  actorOf,
 } from '../helpers/app.js';
 
 const MARKERS = {
@@ -68,25 +69,30 @@ beforeAll(async () => {
     title: 'plain title',
     body: `<p>${MARKERS.draft}</p>`,
   });
-  await saveMyComment(t.ctx, leader, documentId, {
+  await saveMyComment(t.ctx, await actorOf(t, leader.id), documentId, {
     body: `<p>${MARKERS.comment}</p>`,
     state: 'submitted',
   });
-  const announcement = await createAnnouncement(t.ctx, leader, {
+  const announcement = await createAnnouncement(t.ctx, await actorOf(t, leader.id), {
     title: 'plain announcement title',
     body: `<p>${MARKERS.announcement}</p>`,
     state: 'published',
     pinned: true,
   });
   announcementId = announcement.announcement.id;
-  const draft = await createAnnouncement(t.ctx, leader, {
+  const draft = await createAnnouncement(t.ctx, await actorOf(t, leader.id), {
     title: 'draft announcement title',
     body: `<p>${MARKERS.announcementDraft}</p>`,
     state: 'draft',
     pinned: false,
   });
   draftAnnouncementId = draft.announcement.id;
-  const written = await createReply(t.ctx, owner, announcementId, MARKERS.reply);
+  const written = await createReply(
+    t.ctx,
+    await actorOf(t, owner.id),
+    announcementId,
+    MARKERS.reply,
+  );
   replyId = written.reply.id;
 });
 afterAll(async () => {
@@ -204,7 +210,7 @@ describe('SYS_ADMIN document management', () => {
     const { document } = await createDocument(t.ctx, ownerId, { title: 'to delete', body: '' });
     await submitDocument(t.ctx, ownerId, document.id, { title: 'to delete', body: '<p>1</p>' });
     await submitDocument(t.ctx, ownerId, document.id, { title: 'to delete', body: '<p>2</p>' });
-    await saveMyComment(t.ctx, { id: leaderId, role: 'COURSE_LEADER' }, document.id, {
+    await saveMyComment(t.ctx, await actorOf(t, leaderId), document.id, {
       body: '<p>c</p>',
       state: 'submitted',
     });

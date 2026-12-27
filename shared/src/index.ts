@@ -71,6 +71,12 @@ export const ErrorCode = {
    * same words don't simply go back up.
    */
   CommentUnpublished: 'comment_unpublished',
+  /** Another class already has this name (D53). */
+  ClassNameTaken: 'class_name_taken',
+  /** Already in the class with another role, which only a SYS_ADMIN may change (D53). */
+  AlreadyMember: 'already_member',
+  ClassArchived: 'class_archived',
+  ClassNotEmpty: 'class_not_empty',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
@@ -110,6 +116,7 @@ export * from './activity.js';
 export * from './limits.js';
 export * from './warning-levels.js';
 export * from './diary.js';
+export * from './classes.js';
 export * from './announcements.js';
 export * from './leader.js';
 export * from './translate.js';

@@ -17,11 +17,11 @@ import type { AppContext } from '../../context.js';
 import { documentAudio, documents } from '../../db/schema.js';
 import {
   canOnDocument,
-  documentFacts,
   documentView,
   DocumentAction,
   type Actor,
 } from '../../domain/authz/policy.js';
+import { loadFacts } from '../classes.js';
 import { open, seal } from '../../domain/crypto/aead.js';
 import { fieldAad } from '../../domain/crypto/contexts.js';
 import { audioMimeOf } from '../../domain/diary/audio.js';
@@ -33,8 +33,6 @@ import { consumeDaily, LimitReachedError, type Elevated, type Tx } from './usage
 type AudioRow = typeof documentAudio.$inferSelect;
 
 const audioNotFound = () => new HttpError(404, ErrorCode.NotFound, 'No such voice note');
-
-const factsOf = (row: DocumentRow) => documentFacts(row);
 
 /** Locks the entry, so uploads, removals and 提交/更新 on it happen one at a time (the cap counts rows). */
 async function lockDocument(tx: Tx, id: string): Promise<DocumentRow> {
@@ -87,7 +85,7 @@ export async function addAudio(
   let elevated: Elevated | null = null;
   const row = await ctx.db.transaction(async (tx) => {
     const doc = await lockDocument(tx, documentId);
-    const facts = factsOf(doc);
+    const facts = await loadFacts(tx, doc);
     if (documentView(actor, facts) === null) throw notFound();
     if (!canOnDocument(actor, DocumentAction.RecordAudio, facts)) throw forbidden();
     // Checked after the permission, so a student learns nothing about formats.
@@ -136,7 +134,7 @@ export async function removeAudio(
 ): Promise<void> {
   await ctx.db.transaction(async (tx) => {
     const doc = await lockDocument(tx, documentId);
-    const facts = factsOf(doc);
+    const facts = await loadFacts(tx, doc);
     if (documentView(actor, facts) === null) throw notFound();
     if (!canOnDocument(actor, DocumentAction.Edit, facts)) throw forbidden();
     const [note] = await tx
@@ -169,7 +167,7 @@ export async function playAudio(
 ): Promise<{ mime: AudioMime; file: Buffer }> {
   const [doc] = await ctx.db.select().from(documents).where(eq(documents.id, documentId)).limit(1);
   if (!doc) throw notFound();
-  const view = documentView(actor, factsOf(doc));
+  const view = documentView(actor, await loadFacts(ctx.db, doc));
   if (view === null || view === 'metadata') throw notFound();
   const [note] = await ctx.db
     .select()

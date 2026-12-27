@@ -159,7 +159,10 @@ test('a shared entry is in Class with its chip and a small Stop sharing, never u
   await expect(page.getByRole('listitem').filter({ hasText: entry.title })).toHaveCount(0);
   await page.goto(`/class?type=diaries&month=${thisMonth()}`);
   const item = await inFeed(page, entry.title);
-  await expect(item.getByText(t('chip.visibleClass'), { exact: true })).toBeVisible();
+  // This leader is in two classes, so the chip names the one it's shared with (D53).
+  await expect(
+    item.getByText(t('chip.visibleClassNamed', { name: 'Sunday class' }), { exact: true }),
+  ).toBeVisible();
   await item.getByRole('button', { name: t('unshare.button') }).click();
   const dialog = page.getByRole('dialog', { name: t('unshare.title') });
   await dialog.getByRole('button', { name: t('unshare.button') }).click();

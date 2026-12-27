@@ -10,14 +10,12 @@ import {
   ANNOUNCEMENT_LIMITS,
   DAILY_LIMITS,
   ErrorCode,
-  isClassAdmin,
   visibleCharCount,
   type AnnouncementView,
   type Reply,
 } from '@diary/shared';
 import { useDeleteReply, useEditReply, usePostReply } from '../../api/announcements.js';
 import { ApiError } from '../../api/client.js';
-import { useMe } from '../../api/session.js';
 import { Button } from '../../components/Button.js';
 import { Chip } from '../../components/Chip.js';
 import { Icon } from '../../components/Icon.js';
@@ -28,6 +26,7 @@ import { useI18n } from '../../i18n/index.js';
 import { formatDateTime, formatTime } from '../../lib/dates.js';
 import { useReportUnsaved } from '../../lib/unsaved.js';
 import { TranslateBlock } from '../diary/TranslateBlock.js';
+import { useRuns } from './places.js';
 import { replyCounter } from './rules.js';
 import styles from './class.module.css';
 
@@ -41,6 +40,7 @@ export function ReplyThread({
 }) {
   const { t } = useI18n();
   const post = usePostReply(announcement.id);
+  const moderates = useRuns(announcement.classId);
   const Heading = `h${level}` as const;
   const count = announcement.replies.length;
   const homework = announcement.kind === 'homework';
@@ -67,7 +67,12 @@ export function ReplyThread({
       {count > 0 && (
         <ul className={styles.replies}>
           {announcement.replies.map((reply) => (
-            <ReplyItem key={reply.id} announcementId={announcement.id} reply={reply} />
+            <ReplyItem
+              key={reply.id}
+              announcementId={announcement.id}
+              reply={reply}
+              moderates={moderates}
+            />
           ))}
         </ul>
       )}
@@ -84,13 +89,21 @@ export function ReplyThread({
   );
 }
 
-function ReplyItem({ announcementId, reply }: { announcementId: string; reply: Reply }) {
+function ReplyItem({
+  announcementId,
+  reply,
+  moderates,
+}: {
+  announcementId: string;
+  reply: Reply;
+  /** I run the announcement's class, so I may delete anyone's reply. */
+  moderates: boolean;
+}) {
   const { t, tError, lang } = useI18n();
-  const me = useMe();
   const edit = useEditReply(announcementId);
   const remove = useDeleteReply(announcementId);
   const [editing, setEditing] = useState(false);
-  const canDelete = reply.mine || isClassAdmin(me.role);
+  const canDelete = reply.mine || moderates;
   const error = remove.error instanceof ApiError ? remove.error : null;
 
   return (

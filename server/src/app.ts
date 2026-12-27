@@ -32,6 +32,7 @@ import { homeworkRoutes } from './routes/homework.js';
 import { adminDocumentRoutes } from './routes/admin-documents.js';
 import { adminUserRoutes } from './routes/admin-users.js';
 import { authRoutes, DEFAULT_AUTH_LIMITS, type AuthLimits } from './routes/auth.js';
+import { classRoutes } from './routes/classes.js';
 import { documentRoutes } from './routes/documents.js';
 import { leaderRoutes } from './routes/leader.js';
 import { countRoutes } from './routes/count.js';
@@ -175,6 +176,7 @@ export async function buildApp({
   adminActivityRoutes(app, ctx);
   adminDocumentRoutes(app, ctx);
   adminAnnouncementRoutes(app, ctx);
+  classRoutes(app, ctx);
   documentRoutes(app, ctx);
   announcementRoutes(app, ctx);
   homeworkRoutes(app, ctx);

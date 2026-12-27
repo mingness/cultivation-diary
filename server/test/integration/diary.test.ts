@@ -516,7 +516,7 @@ describe('one entry a day (D43)', () => {
     });
     // And the owner's view says so, for the who-can-read choice.
     const view = OwnerEntryView.parse((await read(w, diary.id)).json());
-    expect(view.classDayTakenBy).toBe(inClass.id);
+    expect(view.classesTaken).toEqual([inClass.classId]);
   });
 
   it('a leader’s unshare keeps the place and sends a Class entry back to its author until a change', async () => {

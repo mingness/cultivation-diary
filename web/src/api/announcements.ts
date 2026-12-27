@@ -24,17 +24,20 @@ export const UNREAD_POLL_MS = 60_000;
 
 export const announcementKeys = {
   all: ['announcements'] as const,
-  list: (month: string) => ['announcements', 'list', month] as const,
+  list: (classId: string, month: string) => ['announcements', 'list', classId, month] as const,
   unread: ['announcements', 'unread'] as const,
   one: (id: string) => ['announcements', 'one', id] as const,
+  /** Every class's; `openHomeworkIn` is one of them. */
   openHomework: ['homework', 'open'] as const,
+  openHomeworkIn: (classId: string) => ['homework', 'open', classId] as const,
 };
 
-/** Class's To do (D42): homework still waiting for me, not sent and not hidden. */
-export function useOpenHomework() {
+/** A class's To do (D42): homework still waiting for me, not sent and not hidden. */
+export function useOpenHomework(classId: string, enabled: boolean) {
   return useQuery({
-    queryKey: announcementKeys.openHomework,
-    queryFn: () => api<OpenHomeworkList>('GET', '/api/homework/open'),
+    enabled,
+    queryKey: announcementKeys.openHomeworkIn(classId),
+    queryFn: () => api<OpenHomeworkList>('GET', `/api/homework/open?classId=${classId}`),
   });
 }
 
@@ -57,20 +60,21 @@ export function useUnpinHomework() {
   });
 }
 
-export function useAnnouncements(month: string, enabled = true) {
+export function useAnnouncements(classId: string, month: string, enabled = true) {
   return useQuery({
     enabled,
-    queryKey: announcementKeys.list(month),
-    queryFn: () => api<AnnouncementListData>('GET', `/api/announcements?month=${month}`),
+    queryKey: announcementKeys.list(classId, month),
+    queryFn: () =>
+      api<AnnouncementListData>('GET', `/api/announcements?month=${month}&classId=${classId}`),
   });
 }
 
+/** Unread announcements in all my classes (the menu's badge), and in each (the tabs'). */
 export function useUnreadAnnouncements(enabled: boolean) {
   return useQuery({
     enabled,
     queryKey: announcementKeys.unread,
-    queryFn: async () =>
-      (await api<z.infer<typeof UnreadAnnouncements>>('GET', '/api/announcements/unread')).count,
+    queryFn: () => api<z.infer<typeof UnreadAnnouncements>>('GET', '/api/announcements/unread'),
     refetchInterval: UNREAD_POLL_MS,
   });
 }
@@ -111,8 +115,9 @@ export function storeAnnouncement(queryClient: QueryClient, view: AnnouncementVi
 }
 
 export const saveAnnouncement = {
-  create: (content: AnnouncementContent) =>
-    api<AnnouncementView>('POST', '/api/announcements', content),
+  /** In one class, for good (D53): an update can't move it. */
+  create: (classId: string, content: AnnouncementContent) =>
+    api<AnnouncementView>('POST', '/api/announcements', { ...content, classId }),
   update: (id: string, content: AnnouncementContent) =>
     api<AnnouncementView>('PUT', `/api/announcements/${id}`, content),
 };

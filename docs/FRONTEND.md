@@ -69,8 +69,8 @@ just hue.
 
 | Role | Phone (< 768 px): bottom tab bar | Desktop (≥ 1024 px): top bar |
 |---|---|---|
-| NORMAL_USER | 日記 · 班級 (badge) · 持誦 · 我的 | same four, as top links |
-| COURSE_LEADER, TA | 日記 · 班級 (badge) · 持誦 · 我的 | 我的日記 · 班級 (badge) · 持誦 · 我的 (they review in 班級, D42; landing there) |
+| NORMAL_USER | 日記 · 社群 (badge) · 持誦 · 我的 | same four, as top links |
+| COURSE_LEADER, TA | 日記 · 社群 (badge) · 持誦 · 我的 | 我的日記 · 社群 (badge) · 持誦 · 我的 (they review in 社群, D42; landing there) |
 | SYS_ADMIN | 注意 (badge) · 用戶 (badge) · 筆記 · 持誦 · 我的 | 注意 (badge) · 用戶 (badge) · 筆記管理 · 持誦 · 我的 (報數管理 is a link on 持誦; admins take part too) |
 
 
@@ -86,6 +86,9 @@ just hue.
   - **Back to 日記 (2026-12-09):** class writing (announcements, homework) moves to 班級, so the first tab is
     again 日記 / "Diary" / "Nhật ký" (我的日記 / "My diary" on the screen). One piece of writing stays
     **一篇筆記** / "an entry".
+  - **班級 becomes 社群 / "Community" / "Cộng đồng" (D53, 2026-12-27):** it holds several classes and Everyone, each a tab
+    (§4.9). Its icon is a group of people; 日記's is a book with writing. The addresses stay `/class…`, so old links
+    work.
 - The tab bar replaces the spec's My Diary / Open Diary toggle and its scattered header buttons (§6.2, §7.4).
   "Go Diary" from the count page is simply the 日記 tab.
 - The language switch (spec §10.1) sits top right on every screen and shows every offered language, the one in
@@ -101,6 +104,18 @@ just hue.
 Each screen lists what it needs from the API. The API column feeds the ARCHITECTURE.md revision.
 
 ### 4.1 Login, forgot password (all)
+
+> **To change in Phase M (D51, agreed 2026-12-27).** The list below is what runs today.
+>
+> - **Step 1:** one field, "Email or phone number" (a country picker, default +86, appears once it looks like a phone number), the CAPTCHA
+>   and "記住此裝置" (default on).
+> - **Step 2, email:** "If this email has an account, we've sent it a code", a 6-digit field, Send again after a
+>   minute, and "I have a code from my class admin or another device".
+> - **Step 2, phone:** a field for the issued or device code, and "No code? Ask your class admin."
+> - **SYS_ADMIN:** "Sign in with a password" under step 1, leading to email or phone number, password and CAPTCHA, then the authenticator code.
+>   It is offered to everyone, so the page never shows who is a SYS_ADMIN.
+> - Code fields ignore spaces and case, and use `autocomplete="one-time-code"`.
+> - Forgot password goes.
 
 - **Login fields:** username, password (show/hide), CAPTCHA image + 更新 + answer, "記住此裝置" (default
   on), 登入. Signing in lands on the role's diary home.
@@ -149,7 +164,8 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
   what the choice means. A choice takes effect at once: 導師 from 只有我 asks "交給導師閱讀？" and sends the
   writing as it stands; the class asks the share confirmation (and sends first if needed); back to 只有我
   asks "改回只有我？" and is disabled, with the reason, once someone else has commented; class → 導師 needs
-  no confirmation. After a leader stops sharing, the class choice is disabled with the reason until a
+  no confirmation. Someone with no leader now isn't offered 導師, unless the entry is already there or it is the
+  only way to stop sharing (ARCHITECTURE §8.20). After a leader stops sharing, the class choice is disabled with the reason until a
   發佈修改 that changes the entry. It is only in the editor (2026-12-10): the owner's entry view shows the
   chips by the date instead (§4.4), so the choice and the chips never repeat each other.
 - **Voice notes (leaders only, D35):** under the body, a 錄音 button (hidden for students) and the entry's
@@ -259,6 +275,9 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
   browsers can install).
 - **Rows:** change password (a sheet), 登出.
 - **SYS_ADMIN:** an authenticator section.
+- **Phase M (D51):** Add a device (shows a code, with its time left); a notice when a sign-in code was issued,
+  by whom, and which device used it; a changed email asks for the code sent to it. Change password only for a SYS_ADMIN;
+  the username is no longer shown.
 - **API:** `GET/PUT me` (including `fontSize`, `theme`), `POST me/password`, `GET/DELETE me/sessions`,
   `POST me/totp/*`.
 
@@ -308,6 +327,15 @@ and **my comment**. A shared entry shows its 已開放 chip with a small 取消�
   A new account's password is generated (8 characters, shown once in a dialog with a copy button, before
   anything else happens) or typed. An existing account has **帳戶安全** (設定密碼, 移除驗證器, 登出所有裝置,
   鎖定帳戶) and **刪除帳戶**; the actions on your own account that the server refuses aren't offered.
+- **Phase M (D50–D52):** the form has a class role and a separate SYS_ADMIN switch, with Name and a contact
+  required and no username or password to type; lists show the Name first; a filter shows who has no confirmed
+  way to sign in; 等待重設 becomes locked accounts. **Issue sign-in code** is on the user's row here, and for class admins in
+  a list of the students who have no email (names only), reached from Class; the code shows once with a copy button.
+- **班級 / Classes (D53):** a button on 用戶, since the menu has no room for a sixth tab. A list with each class's
+  leaders, TAs and students counted, and a field to create one. A class opens to its name (rename), Add someone (exact
+  username and role), and its members, each with a role choice and Remove (confirm). Below: Archive (confirm) or Bring back, and Delete (confirm; refused
+  once anything is written there). With several classes, a new
+  account's form asks which one they join, and an existing account's role is changed on the class's page.
 - **日記管理:** search by username and/or date; the table shows title, date, author and state; delete with
   confirm. Metadata only. A second table, 公告, lists announcements (title, author, state, published, replies)
   with delete (confirm), for a departed leader's or a mistaken post; never bodies or replies.
@@ -316,7 +344,20 @@ and **my comment**. A shared entry shows its 已開放 chip with a small 取消�
   entries (all, or a count-date range; confirm).
 - **API:** as in ARCHITECTURE §7.3. User rows need `role, status, totpEnabled, storageBytes, createdAt`.
 
-### 4.9 班級 (Class): announcements and shared diaries (D32, D33; added 2026-11-13, merged with D38's 班級 2026-12-01)
+### 4.9 社群 (Community): announcements and shared diaries (D32, D33; added 2026-11-13, merged with D38's 班級 2026-12-01; tabs D53)
+
+> "Class" below means the tab that is open.
+
+- **Tabs (D53, 2026-12-27):** under the title, one for each of my classes by name, then **Everyone**, each with its unread
+  announcements. They are links (`/class?class=:id`) in a row that scrolls sideways when the names don't fit. The menu
+  opens the tab last used on this device, or else the first. Everything below belongs to one tab: its feed, filters,
+  calendar, To do, Unread, drafts and + Write. What I may do follows my role **in that class**. Everyone has no Homework
+  or To leaders filter, no To do, and no Homework under + Write.
+- **Naming the class (D53):** someone in one class reads "your class" everywhere; with several, each is called by its
+  name. The who-can-read choice has one option per class and one for Everyone; a place that already has my entry for
+  that day is greyed out, with the reason. Post to …, and the announcement editor's "For …" line, name it too.
+- **Archive (D53):** the last tab, for those with an archived class: a list of them. One opens as a tab does, under a
+  note that it is archived, without + Write, To do or Respond.
 
 - **Review in Class (D42, 2026-12-09):** class admins see the feed's entries as in §4.7 (the other class admins'
   comments, my comment, 取消開放). Above the type filter, **Unread (n)** swaps the month for the paged list of
@@ -391,8 +432,7 @@ have shared, in one month feed.
   day's entry from me, the student's + Write and the admins' **Entry** read **Today's entry**; tapping either
   asks the server which entry to open. Like the who-can-read choice, the section is in the editor only. Writing
   opened from Class stays there: the Class tab stays selected and Back returns to Class even when the editor
-  was opened directly (Edit on my own entry in Class opens the same Class editor). With one class nothing names the class; once there are
-  several, the editor will say which one.
+  was opened directly (Edit on my own entry in Class opens the same Class editor). The button names the class (D53).
 - **Class admins write announcements** in the announcement editor: the diary editor
   (same toolbar, limits and counters), a title (needed to publish), 置頂 checkbox, and a bottom bar with 暫存
   (secondary) and 發布 (primary; reads **更新** once published). Drafts appear only to their author, in a
@@ -443,7 +483,7 @@ snapshot at 360 px and 1280 px.
 - Every string lives in `web/src/i18n/{zh-Hant,en,vi}.ts` (alert emails, written by the server, use
   `server/src/i18n/`; ARCHITECTURE §8.10). Dates use `Intl.DateTimeFormat` with the active locale
   (10月14日 週三 / Wed 14 Oct / Thứ 4, 14 thg 10).
-- 班級 is "Class" / *Lớp* (D38); 公告 is "Announcement" / *Thông báo*; 回覆 is "Reply" / *Trả lời*.
+- 社群 is "Community" / *Cộng đồng* (D53) and 班級 is "Class" / *Lớp* (D38), one of its tabs; 所有人 is "Everyone" / *Mọi người*; 公告 is "Announcement" / *Thông báo*; 回覆 is "Reply" / *Trả lời*.
 - Vietnamese (draft, for review): 修行日記 Nhật ký tu tập; 大悲咒 Chú Đại Bi, a recitation one *biến*; 批注
   *lời phê*; course leader *người hướng dẫn*; student *học viên*; 我的筆記 *Ghi chép của tôi*; 班級 *Lớp*; an entry *bài*; 批閱 *Duyệt bài*.
 

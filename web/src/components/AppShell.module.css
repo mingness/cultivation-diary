@@ -48,8 +48,9 @@
   list-style: none;
 }
 
+/* As wide as each label needs, so a long one (Community) isn't broken mid-word on a phone. */
 .tabs li {
-  flex: 1;
+  flex: 1 1 auto;
 }
 
 .tab {

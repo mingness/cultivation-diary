@@ -11,6 +11,8 @@
 > no self-registration and no COUNT_USER role; diary members keep 報數 inside the diary, as a separate tally.
 > **Revised 2026-12-01:** course announcements (公告) from class admins, which the class reads and replies to, share
 > the Class (班級) page with the shared diaries (D32).
+> **Revised 2026-12-27:** members sign in with an email or phone number and a one-time code, without a password; only SYS_ADMINs
+> keep one. SYS_ADMIN becomes a permission added to a TA or leader (D50–D52).
 > App title: **修行日記** (English: **Cultivation Diary**) · Languages: English (default since 2026-12-10, D45) / 繁體中文 / Tiếng Việt (added 2026-11-13, offered once its wording is reviewed), switchable everywhere.
 
 ---
@@ -19,18 +21,18 @@
 
 This is a private diary platform with a supervision workflow:
 
-1. **Users write diaries** privately. Content is encrypted at rest, and the administrators who manage accounts (SYS_ADMIN) can never read it.
+1. **Users write diaries** privately. Content is encrypted at rest, and being an administrator who manages accounts (SYS_ADMIN) gives no access to it (D50).
 2. **Course leaders (COURSE_LEADER)** — one or more — can read every *submitted* diary and attach **comments (批注)** to them. A user's unsubmitted drafts are never visible to leaders. A comment is invisible to the user until its writer submits it.
    **Everyone who can read an entry may comment on it** (revised 2026-12-10, D44): leaders, TAs and, on shared entries, classmates; one comment each, with no replies to comments, so there are no chains of back-and-forth. The author may comment on their own entry any number of times.
 3. **Users may choose to share** a diary with their class. No approval is needed, to keep leaders' work light; once shared, everyone in the class can read that diary's content and submitted comments, and write their own comment. Any course leader can stop sharing an entry, and its author can share it again only after updating it.
 4. Separately, everyone participates in a collective **报数 (daily count)** of their **Great Compassion Mantra (大悲咒)** recitations: each user reports how many times they recited it that day, contributing to a shared goal of 10,000,000 recitations, with an optional automatic daily submission. The page is titled 大悲咒共修報數, and its tab reads 大悲咒 / Mantra (2026-10-15).
    Diary users are curated: they are invited outside the app and their accounts are created by a SYS_ADMIN. (The wider community counts in a separate app, 大悲咒共修報數, since 2026-11-16.)
-5. **Class admins post announcements (公告)** to the whole class (recordings and transcription are planned, D33). Diary members read them and reply in one thread the whole class sees. Announcements and shared diaries live together on the **Class (班級)** page.
+5. **Class admins post announcements (公告)** to the whole class (recordings and transcription are planned, D33). Diary members read them and reply in one thread the whole class sees. Announcements and shared diaries live together on the **Community (社群)** page, which has a tab for each class a member is in and one for **Everyone** (D53).
 6. A **web app** serves all of this and can be **installed on a phone's home screen** (web app manifest). An Android wrapper app is a fallback, built only if installing the web app proves impractical for the users (§9).
 
 **Golden rules:**
 - Every modification resumes from what is already saved in the database — never from a blank state.
-- Only the person who owns the data (or a course leader, for submitted diaries) may read it in plaintext. SYS_ADMIN manages accounts and metadata but must **never** see diary content or comments.
+- Only the person who owns the data (or a course leader, for submitted diaries) may read it in plaintext. Being a SYS_ADMIN covers accounts and metadata and must **never** by itself give access to diary content or comments; only a class role does (D50).
 - When changing the app, touch only the feature in question — never disturb already-tested functionality.
 
 ## 2. Users & Roles
@@ -40,20 +42,23 @@ This is a private diary platform with a supervision workflow:
 | NORMAL_USER | any | Write diaries, read open diaries and comment on them (D44), read and reply to announcements, report counts |
 | TA | any | Help run the class like a leader (comments, unpublishing comments, stop sharing, announcements, 持誦 settings) but read only *shared* diaries, never ones sent to leaders only; may keep their own diary (D41) |
 | COURSE_LEADER | one or more | Read all submitted diaries, write comments, unpublish comments, stop sharing, post announcements; may keep their own diary |
-| SYS_ADMIN | one or more (the last one cannot be deleted or demoted) | Manage users & documents (metadata only), reset passwords, administer 报数 |
+| + SYS_ADMIN (added to a TA or COURSE_LEADER, D50) | two or more | Manage users & documents (metadata only), issue sign-in codes, recover other SYS_ADMINs, administer 报数. Reads only what the class role reads |
 
-- Each account has exactly one role. A COURSE_LEADER may also keep their own diary, exactly like a NORMAL_USER. Leaders treat it like anyone's: other leaders may comment on it and stop sharing it. Leaders and TAs have the same one-entry-a-day rule (§5.5).
+- **Roles belong to a class** (D53): someone can lead one class and be a student in another. An account's own role is the highest it has in any class. SYS_ADMINs create classes and assign their leaders and TAs; a class's leaders and TAs will add its students (until onboarding is built, a SYS_ADMIN does). A finished class is archived: its members still read it, but nothing new is posted and its leaders receive no new diary entries. A SYS_ADMIN can delete a class made by mistake, while it is empty. Everyone in every class also belongs to the **Everyone** group, which all leaders and TAs run.
+- An account's class role is NORMAL_USER, TA or COURSE_LEADER. **SYS_ADMIN is a switch on top of a class admin's role**, so a maintainer needs one account. The usual maintainer is a TA + SYS_ADMIN, who reads shared entries and homework responses like any TA; a leader + SYS_ADMIN is possible but rare, and reads what a leader reads.
+- **At least two SYS_ADMINs.** Deleting one or switching one off is refused if fewer than two would remain. While there is only one (a new server), the management screens show a warning until a second is added. Locking a hijacked SYS_ADMIN is allowed as long as another can still sign in.
+- A COURSE_LEADER may also keep their own diary, exactly like a NORMAL_USER. Leaders treat it like anyone's: other leaders may comment on it and stop sharing it. Leaders and TAs have the same one-entry-a-day rule (§5.5).
 - A TA's own diary is read by the leaders, like a student's; other TAs never see what a TA sends to leaders only.
-- SYS_ADMIN accounts must log in with a second factor (authenticator app, TOTP).
+- SYS_ADMIN accounts must log in with a strong password and a second factor (authenticator app, TOTP). Turning the switch on signs the person out everywhere and gives them a password; they set up the authenticator at their next sign-in.
 - **Production starts empty.** The first SYS_ADMIN is created with a server command-line tool. SYS_ADMINs then create other accounts and assign roles. Nobody registers (§4.2).
 - **Test environments** are seeded with sample accounts and diaries (§11). The seed must refuse to run against production.
 - Courses (separate, isolated groups of users each with their own leaders) are **out of scope** for now; the whole app behaves as a single course. The design should not make adding them later unduly hard.
 
 ## 3. Data Concepts & Security Requirements
 
-**user profile** — username (immutable), password, one preferred contact (email or phone; D49), photo (auto-resized to 300×300 on selection; initials without one), one name as the person wants it shown (D49), preferred font size; whether the account is deleted (D47: a deleted account is kept, can't sign in, and everything it wrote stays, marked Former).
+**user profile** — username (immutable; random for new accounts, D52), a password for SYS_ADMINs only (D51), one preferred contact (email or phone; D49), also used to sign in, photo (auto-resized to 300×300 on selection; initials without one), one name as the person wants it shown (D49), preferred font size; whether the account is deleted (D47: a deleted account is kept, can't sign in, and everything it wrote stays, marked Former).
 
-**document (diary)** — title (stored in plaintext), content (**encrypted**), date (the writer's own day on which the entry was **created**: their device's local date, with each day starting at 04:00, set by the server; a user starts **one Diary entry per day, and has one entry per class per day** (D43), and can never choose or change the date), submitted flag (never submitted / submitted), current unsubmitted draft (**encrypted**), sharing level (`Private` / `Class` / `Everyone`; only `Private` and `Class` are offered while there is one class), whether a leader stopped sharing it since its last update, and up to **3 submitted history versions** (**encrypted**).
+**document (diary)** — title (stored in plaintext), content (**encrypted**), date (the writer's own day on which the entry was **created**: their device's local date, with each day starting at 04:00, set by the server; a user starts **one Diary entry per day, and has one entry per class per day** (D43), and can never choose or change the date), submitted flag (never submitted / submitted), current unsubmitted draft (**encrypted**), sharing (private, or shared with one class or the Everyone group; D53), whether a leader stopped sharing it since its last update, and up to **3 submitted history versions** (**encrypted**).
 
 **comment** — belongs to one document and one reader of it (anyone who may read it, D44); text (**encrypted**); state (draft / submitted); whether a class admin unpublished it. Each reader has at most one comment per document, which they may edit and resubmit; the document's author may write any number. Comments have no replies.
 
@@ -69,34 +74,59 @@ This is a private diary platform with a supervision workflow:
 - Diary content, drafts, history versions, comments, announcement bodies, recordings and replies are encrypted with **AES-256-GCM**, with a unique random nonce per encryption.
 - Every document and every announcement has its own random data key (DEK).
 - Each DEK is stored wrapped (encrypted) by a **server-held diary key** that lives in server-side secrets, never in the database or the repository. Key versions are recorded so the diary key can be rotated by re-wrapping DEKs.
-- Profile fields (name, phone, photo) are encrypted the same way, with their own per-user DEK wrapped by a separate server-held profile key. Username and email stay plaintext (needed for login and uniqueness); titles stay plaintext.
-- Passwords are used **only to authenticate** and are stored as a slow hash (argon2id). Password changes and resets never affect encrypted data: users always keep access to their old diaries.
-- Who can read what is enforced by the server's permission checks on every request. Code paths that serve SYS_ADMIN must never decrypt diary content, comments, announcements or replies.
-- A locked-out user awaiting a password reset is marked `RESET_PENDING`.
+- Profile fields (name, phone, photo) are encrypted the same way, with their own per-user DEK wrapped by a separate server-held profile key. Username and email stay plaintext (needed for login and uniqueness); a phone number is found through a keyed hash (HMAC) held beside its encrypted value; titles stay plaintext.
+- Passwords (SYS_ADMINs only, D51) and sign-in codes are used **only to authenticate**. Passwords are stored as a slow hash (argon2id), codes as a keyed hash; neither is ever logged. Password changes, resets and codes never affect encrypted data: users always keep access to their old diaries.
+- Who can read what is enforced by the server's permission checks on every request. Code paths that serve the SYS_ADMIN screens must never decrypt diary content, comments, announcements or replies.
+- A locked account is marked `RESET_PENDING`: nothing signs it in until a SYS_ADMIN unlocks it.
 - Consequence to design for: losing the server-held diary key loses every diary. Its backup and rotation are operational requirements (see §12.3 of the engineering standards).
 
 ## 4. Authentication & Account Flows
 
-### 4.1 Login
-- Username + password + **human verification** (CAPTCHA). CAPTCHA failure refreshes the question automatically. SYS_ADMIN additionally enters a 6-digit authenticator code.
+### 4.1 Signing in
+> Agreed 2026-12-27 (D50–D52), built in the steps of ARCHITECTURE.md Phase M. Until a step ships, the app keeps username + password + CAPTCHA for everyone, and Forgot password.
+
+- **Members, TAs and leaders have no password.** They enter their **email or phone number**, then a **one-time code**. Nobody needs to know a username.
+- **A code comes from one of three places:**
+
+| Code | Who | How it arrives | Valid |
+|---|---|---|---|
+| Email code | Anyone with a confirmed email (or a new account, §4.2), except a SYS_ADMIN | Emailed when they ask for it at sign-in: 6 digits | 10 minutes, one use, 5 wrong tries |
+| Issued code | Someone with a phone number and no email (common in mainland China) | A class admin or SYS_ADMIN issues it and passes it on outside the app, e.g. over WeChat: 10 characters, no look-alikes | 3 days, one use |
+| Device code | Anyone already signed in on another device, except a SYS_ADMIN | "Add a device" on the account page shows it: 8 characters, no look-alikes | 10 minutes, one use |
+
+- Codes, never links: a link tapped in WeChat opens in its built-in browser, and would sign the person in there instead of in their own browser or the installed app.
+- **A SYS_ADMIN signs in with email or phone number, password and a 6-digit authenticator code** (§4.3). No sign-in code of any kind works for an account that is a SYS_ADMIN.
+- Asking for an email code, and signing in with a password, need a **human verification** (CAPTCHA). CAPTCHA failure refreshes the question automatically.
 - CAPTCHA = a distorted image of a simple **addition or subtraction** question (never ×/÷). Image styling: gradient background, ~200 random colored noise dots, per-character random rotation/skew/color, 5 Bézier interference curves, 15 faint decoy characters. A "更新" refresh button sits beside it. The answer must never be sent to the client in readable form.
-- Login lands on the role home (COURSE_LEADER or TA → leader home, SYS_ADMIN → management home, else user home); 报数 is one tab away.
-- A **"remember this device"** option keeps the user logged in on that device (browser or installed app) for up to 90 days of inactivity, without storing the password. Devices are listed on the account page and can be signed out individually.
-- Rate-limit login attempts per IP and per username.
+- The sign-in page answers the same way whether or not an account exists. It tells people with no email to ask their class admin for a code.
+- Login lands on the role home (COURSE_LEADER or TA → leader home, else user home); a SYS_ADMIN also has the management screens. 报数 is one tab away.
+- A **"remember this device"** option keeps the user logged in on that device (browser or installed app) for up to 90 days of inactivity, renewed by every use (30 days for leaders, TAs and SYS_ADMINs). Devices are listed on the account page and can be signed out individually.
+- Rate-limit sign-in attempts and code requests per IP and per account.
 
-### 4.2 Registration (none, since 2026-11-16)
+### 4.2 Accounts and contacts (no registration, since 2026-11-16)
 - Nobody registers: SYS_ADMINs create every account (§6.5). Self-registration for 報數 lives in the separate mantra app (D39).
-- Phone numbers in profiles are free text: an optional leading `+`, digits, spaces, hyphens and brackets, 6–20 digits.
+- A new account needs a **Name** and an **email or phone number**. Its username is generated at random (e.g. `m-7k3qx9`), never made from the name or email, and is shown only to SYS_ADMINs. Accounts from before keep their usernames.
+- An email signs someone in only once its owner has **confirmed** it by entering a code sent there. The one exception is a new account's first sign-in: the account is still empty, so the email a SYS_ADMIN typed is used, and that code confirms it. When someone changes their email, the old one keeps working until the new one is confirmed.
+- A phone number is stored with its country code (picker, default +86) and belongs to one account. The app never sends anything to it: it only identifies the person. Family members who share a number need an email, or a number of their own, for the second account.
 
-### 4.3 Forgot password
-1. User submits username → account is marked `RESET_PENDING` and the user cannot log in.
-2. Message shown: "已經提交給管理員" (submitted to the admin) — shown whether or not the username exists.
-3. SYS_ADMIN sees the pending-reset list, with each user's email and phone so they can pass the new password on, and issues a new password — a generated random 8-character password (ambiguity-free alphabet) or a manually typed one. The new password is shown once to the admin. All of the user's existing sessions are signed out.
+### 4.3 Issued codes, and SYS_ADMIN passwords
+**Issued codes**
+1. A class admin (leader or TA) can issue a code only for a **student with no email**. A SYS_ADMIN can issue one for anyone who isn't a SYS_ADMIN, including someone who has lost their email.
+2. The code is shown once to the issuer, who must be sure they are talking to the right person. A new code replaces the last one.
+3. The person's signed-in devices show who issued a code and when, and then which device used it. The activity log records both.
+4. Why the limits: whoever issues a code could use it to sign in as that person and read their diary. The limits keep that to the few who need it, and the notice makes misuse visible; neither can fully prevent it.
+
+**SYS_ADMIN passwords**
+- **At least 14 characters**, and refused if it is a commonly used password, contains the person's name, username or email, or is mostly repeated characters or a simple sequence. Generated by default; a typed one must pass the same rules. A SYS_ADMIN whose older password doesn't pass must change it at their next sign-in.
+- There is no Forgot password. **Another SYS_ADMIN** issues a new generated password (shown once) or resets the authenticator; the server command-line tool is the last resort. Either signs the account out everywhere and alerts the other SYS_ADMINs.
+- **At least two SYS_ADMINs**, so one can always recover the other (§2).
 
 ### 4.4 Account page (all roles)
-- View/edit profile (username read-only); photo picked from local files and resized to 300×300.
+- View/edit profile; photo picked from local files and resized to 300×300.
 - Text size: 標準 / 大 / 特大 / 超大 (16 / 18 / 20 / 22 px), default 大 (18 px). Many users are older; every page must stay usable at the largest size.
-- Change password: current password + new password + confirm; mismatch → "两次密码输入不同", nothing changes. Other sessions are signed out.
+- Add a device: shows a device code (§4.1). Not for a SYS_ADMIN.
+- Any notice that a sign-in code was issued for the account, by whom, and which device used it (§4.3).
+- Change password (SYS_ADMIN only; the rules in §4.3): current password + new password + confirm; mismatch → "两次密码输入不同", nothing changes. Other sessions are signed out.
 - Signed-in devices, each with a sign-out button.
 - Storage used: the total size of the user's entries (including drafts and history versions) and profile photo. Shown for information only; there is no storage limit (§5.5).
 - Theme: light / dark / follow the device.
@@ -126,6 +156,7 @@ a reader (leader, TA or, if shared, classmate) → writes comment draft (invisib
   as 只有我 and may stay so for good: the practice matters most. Choosing 導師 sends the entry (the old 提交)
   after a confirmation; leaders then read and comment. Choosing the class also shares it (§5.3). Going back
   to 只有我 is allowed until someone else has sent a comment; once there is a comment it is a conversation.
+  導師 isn't offered to someone who has no leader at the moment.
   Going back unshares; what was sent becomes the author's draft again.
 - Bottom buttons:
   - Before the entry is sent: **儲存 | 历史版本**. Saving is all there is, since only the author sees it.
@@ -236,22 +267,22 @@ Both sets of values are constants, each in its own file so they're easy to find 
 - A shared document has a 取消開放 (stop sharing) button with a confirm dialog.
 
 ### 6.5 SYS_ADMIN home (sequential sections)
-1. **User management** — list users, filtered by role; fuzzy search by username with `?` / `*`; add a user (username + password + role required, others optional; a generated password is shown once); edit everything except username, including role; delete a user (confirm) — the account is closed and marked deleted, and **everything it wrote stays**, marked Former (D47); batch delete of normal users does the same. The last SYS_ADMIN cannot be deleted or demoted.
+1. **User management** — list users, filtered by role; fuzzy search by name, email or username with `?` / `*`; add a user (Name, email or phone, and role required, §4.2); edit everything except username, including role and the SYS_ADMIN switch; see who has no confirmed way to sign in; issue a sign-in code (§4.3); delete a user (confirm) — the account is closed and marked deleted, and **everything it wrote stays**, marked Former (D47); batch delete of normal users does the same. At least two SYS_ADMINs must remain (§2). Lists, logs and alerts on screen show the Name, with the username beside it.
 2. **Document management** — search by username and/or date, delete documents; only metadata is shown (title, date, owner, state) — never content or comments. The same for announcements: a list of title, author, state, publish time and reply count, with delete (for a departed leader's or a mistaken post); never bodies, recordings or replies.
 3. **报数 admin list** — shows **all** users; per-row toggle of the user's auto-submit flag; per-row button to delete a user's count entries, all of them or those in a count-date range (confirm); status of the last auto-submit run, and a button to run it now.
-4. **Pending password resets** — the `RESET_PENDING` list with the generate/manual password flow (§4.3).
+4. **Locked accounts** — the `RESET_PENDING` list, with unlock. Recovering another SYS_ADMIN: a new password, or an authenticator reset (§4.3).
 5. **Attention and activity** — for spotting a hijacked account. Everything here is **metadata only**; no diary content, comments or profile fields.
-   - **Activity log:** per user and time — entry created / submitted / updated, count entry, limit reached, login, failed login, new device, password changed. Kept 90 days. Never shown to the user it describes.
+   - **Activity log:** per user and time — entry created / submitted / updated, count entry, limit reached, login, failed login, new device, password changed, sign-in code issued (by whom) and used, email or phone changed. Kept 90 days. Never shown to the user it describes.
    - **Activity summary:** per-user totals for today and the last 7 days (entries, submissions, updates, count entries, storage used), sortable, so spikes stand out.
    - **Attention list** (badge with a count): accounts flagged by simple rules — reached a daily cap, reached a warning level (§5.5), a burst of failed logins, several new devices in a day. A SYS_ADMIN marks an item as handled.
-   - **Response actions:** sign the user out of all devices; lock the account (marks it `RESET_PENDING`, so it needs a new password from a SYS_ADMIN, §4.3); delete count entries by date range.
+   - **Response actions:** sign the user out of all devices; lock the account (marks it `RESET_PENDING`, so nothing signs it in until a SYS_ADMIN unlocks it, §4.3); delete count entries by date range.
    - **Alerts:** the Attention list in the app is always on and is the full record. When email is configured, each new flag is also emailed to every SYS_ADMIN's account email (at most one email per flagged user per hour, plus a daily summary), so the alert reaches their phone. Emails contain usernames and event types only. The screen shows whether email alerts are on.
 
 ### 6.6 SYS_ADMIN user-profile editor
-- Role, one preferred contact (email, unique, or phone; D49), name, optional new password (shown once after save), photo upload/delete; delete-user button.
+- Role and the SYS_ADMIN switch, one preferred contact (email or phone, each unique; D49), name (required), issue a sign-in code; for another SYS_ADMIN, a new password (shown once after save); photo upload/delete; delete-user button.
 
-### 6.7 班級 (Class): announcements and shared diaries (added 2026-11-13)
-One page, 班級 / Class, holds the class's shared life: the class admins' announcements (公告; leaders and TAs, D41) and the diaries members have shared (開放日記, §5.3).
+### 6.7 社群 (Community): announcements and shared diaries (added 2026-11-13; several classes 2026-12-27, D53)
+One page, 社群 / Community, has a tab for each class a member is in and one for Everyone. Everyone has announcements and shared entries but no homework. Each tab holds that class's shared life: the class admins' announcements (公告; leaders and TAs, D41) and the diaries members have shared (開放日記, §5.3).
 
 - **The feed:** one month at a time, newest first, announcements (by publish time) and shared diaries (by when they were first submitted) mixed, each read in full as it comes into view. A filter chooses 全部 (all) / 公告 (announcements) / 開放日記 (shared diaries), beside the existing day and author filters. The calendar marks announcement days and shared-diary days with dots of different colours, under every type; picking a day narrows both. **Pinned** announcements sit above the feed whatever the month or day.
 - **Announcement card:** a 公告 label (so it never reads as a diary), title, leader's name (greyed, with Former, for a deleted account), publish time (and 已編輯 with the time once edited), the body, a play button if it was recorded, translate, the reply count, then the replies.
@@ -349,18 +380,18 @@ Build this only if testing on the users' actual phones shows the installable web
 
 ## 11. Acceptance Checklist
 
-- [ ] Login: captcha (+/− only) verified; failure refreshes image; RESET_PENDING user blocked; SYS_ADMIN needs an authenticator code; mode radio (default 报数) routes correctly per role; "remember this device" keeps the user logged in and can be revoked.
+- [ ] Login: captcha (+/− only) verified; failure refreshes image; RESET_PENDING user blocked; a member signs in with an email code, an issued code or a device code, each used once and refused when expired; none of them works for a SYS_ADMIN, who needs a password of 14+ characters and an authenticator code; a class admin can issue a code only for a student with no email, and the student sees who issued it; mode radio (default 报数) routes correctly per role; "remember this device" keeps the user logged in and can be revoked.
 - [ ] Diary: create → draft (manual + 5-min auto) → submit → button reads 更新 → update (max 3 history versions) → cannot update until changed; content never lost; large phone photos are downscaled automatically with a notice.
 - [ ] Limits: entry date is set by the server and cannot be changed; one Diary entry and one entry per class per day (+ New / + Write read Today's entry once used; an unposted Class draft carries into the next day's), 10 first submissions and 50 updates per day; 2 photos and 5,000 characters per entry (drafts over the limit still save); every limit enforced by the server, with a clear message and no lost text.
 - [ ] Deleting: users have no delete action; only a SYS_ADMIN deletes entries. Storage used is shown on the account page.
 - [ ] Leaders: a never-submitted diary is invisible to course leaders; after submitting, leaders see the submitted version, not later drafts.
 - [ ] Sharing: the author shares after a confirm dialog; shared diary + submitted comments readable by another user; uncheck returns to Private; a leader can stop sharing, after which the author can share again only after an update; nobody but the author can share.
 - [ ] Comments: everyone who can read a sent diary comments once (the author any number), with no replies; one set of limits for all (no photos, 1,000 characters, 30 a day); a draft is invisible to everyone but its writer; submitted comments are visible with the writer's name; a class admin unpublishes one back to its writer; no caret jump; translations render as plain text.
-- [ ] SYS_ADMIN: can search/add/edit/delete users and change roles, reset passwords, query/delete documents — but receives no plaintext content or comments from any endpoint; the last SYS_ADMIN cannot be removed. Deleting a user closes the account and keeps everything it wrote, marked Former.
+- [ ] SYS_ADMIN: can search/add/edit/delete users and change roles and the SYS_ADMIN switch, issue sign-in codes, query/delete documents — but the management screens' endpoints return no plaintext content or comments, and the switch adds nothing to what the class role reads; fewer than two SYS_ADMINs can never be left by a deletion or a switch-off. Deleting a user closes the account and keeps everything it wrote, marked Former.
 - [ ] 班級: a class admin (leader or TA) drafts (invisible to others), publishes, edits (shows 已編輯), pins and deletes announcements; members read them, reply, edit and delete their own replies; leaders delete any reply; the unread badge counts unopened announcements and new replies; leaders see a seen count, not names; a SYS_ADMIN sees announcement metadata only and can delete one.
 - [ ] COURSE_LEADER: sees today's submitted documents immediately after login; calendar/user navigation reaches the comment editor; can stop sharing an entry.
-- [ ] Password change and admin reset both keep the user's old documents readable by the user.
+- [ ] Password changes, recoveries and sign-in codes all keep the user's old documents readable by the user.
 - [ ] 报数: clamped 1–5000 input (client and server); count date today or up to 4 days back; a leader or SYS_ADMIN sets what is recited and the goal (or none), and can start counting again from 0 without losing any data; a later report replaces that date's number; at most 20 manual reports per count date; manual submit updates everything; auto-submit toggle persists; admin list shows all users with toggle + delete-entries (all or by date range) + last-run status; auto job runs at 02:00 Beijing.
 - [ ] Attention: reaching a limit, failed-login bursts and new-device bursts flag the account in the SYS_ADMIN Attention list; with email configured, SYS_ADMINs also get a throttled email; activity views and emails contain no content; sign-out-all and lock work.
 - [ ] Installable: the app can be added to the home screen on Android and iPhone, opens standalone, stays logged in, picks up new versions, and never caches diary content.
-- [ ] Seed data (test environments only): 2 SYS_ADMINs, 2 COURSE_LEADERs, several NORMAL_USERs with encrypted sample diaries (including three shared, one a leader stopped sharing, one never-submitted draft, one submitted diary with a later unsubmitted draft, and comments in draft and submitted state from different leaders), plus announcements from both leaders (one pinned, one draft) with replies.
+- [ ] Seed data (test environments only): 2 TAs who are SYS_ADMINs, 2 COURSE_LEADERs, several NORMAL_USERs with encrypted sample diaries (including three shared, one a leader stopped sharing, one never-submitted draft, one submitted diary with a later unsubmitted draft, and comments in draft and submitted state from different leaders), plus announcements from both leaders (one pinned, one draft) with replies.

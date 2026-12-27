@@ -9,11 +9,14 @@ import styles from './FilterLayout.module.css';
 
 export function FilterLayout({
   title,
+  tabs,
   summary,
   filters,
   children,
 }: {
   title: string;
+  /** Between the title and the filters: which feed this is (Community's classes). */
+  tabs?: ReactNode;
   /** What the feed shows right now, e.g. "2026 年 10 月 · 全部". */
   summary: string;
   filters: ReactNode;
@@ -24,7 +27,10 @@ export function FilterLayout({
   const panel = <div className={styles.filters}>{filters}</div>;
   return (
     <div className={styles.layout}>
-      <h1 className={styles.heading}>{title}</h1>
+      <div className={styles.heading}>
+        <h1>{title}</h1>
+        {tabs}
+      </div>
       {wide ? (
         <aside className={styles.side} aria-label={t('open.filters')}>
           {panel}

@@ -19,11 +19,11 @@ import type { AppContext } from '../../context.js';
 import { comments, documents } from '../../db/schema.js';
 import {
   canOnDocument,
-  documentFacts,
   documentView,
   DocumentAction,
   type Actor,
 } from '../../domain/authz/policy.js';
+import { loadFacts } from '../classes.js';
 import { openText, sealText } from '../../domain/crypto/aead.js';
 import { fieldAad } from '../../domain/crypto/contexts.js';
 import { inspectBody } from '../../domain/diary/sanitize.js';
@@ -187,13 +187,15 @@ async function lockForComment(
       firstSubmittedAt: documents.firstSubmittedAt,
       access: documents.access,
       homeworkId: documents.homeworkId,
+      origin: documents.origin,
+      classId: documents.classId,
       dekWrapped: documents.dekWrapped,
     })
     .from(documents)
     .where(eq(documents.id, documentId))
     .for('update');
   if (!doc) throw notFound();
-  const facts = documentFacts(doc);
+  const facts = await loadFacts(tx, doc);
   if (documentView(actor, facts) === null) throw notFound();
   if (!canOnDocument(actor, action, facts)) throw forbidden();
   return { doc, dek: documentKey(ctx, documentId, doc.dekWrapped) };

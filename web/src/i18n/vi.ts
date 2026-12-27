@@ -100,7 +100,7 @@ export const vi: Messages = {
   'about.back': 'Quay lại Tôi',
   'about.title': 'Giới thiệu',
   'about.what':
-    'Nhật ký tu tập là nhật ký riêng của lớp: viết mỗi ngày, chia sẻ với người hướng dẫn hoặc cả lớp, và tham gia Lớp học.',
+    'Nhật ký tu tập là nhật ký riêng của lớp: viết mỗi ngày, chia sẻ với người hướng dẫn hoặc cả lớp, và tham gia Cộng đồng.',
   'about.licences': 'Giấy phép',
   'about.openSource':
     'Ứng dụng được xây dựng bằng phần mềm mã nguồn mở. Các phần sau yêu cầu được ghi nhận ở đây:',
@@ -169,7 +169,7 @@ export const vi: Messages = {
     'Người hướng dẫn đã ngừng chia sẻ bài này. Bạn có thể chia sẻ lại với cả lớp sau khi đăng một thay đổi.',
   'share.confirmTitle': 'Chia sẻ bài này?',
   'share.confirmBody':
-    'Mọi người trong lớp sẽ đọc được bài này và các lời phê đã gửi. Bạn có thể ngừng chia sẻ bất cứ lúc nào, người hướng dẫn cũng vậy.',
+    'Mọi người trong {place} sẽ đọc được bài này và các lời phê đã gửi. Bạn có thể ngừng chia sẻ bất cứ lúc nào, người hướng dẫn cũng vậy.', // D53, for the reviewer
   'share.confirm': 'Chia sẻ',
   // Who can read an entry, save / publish (D37, 2026-11-16): drafted, for the reviewer.
   'audience.label': 'Ai đọc được bài này',
@@ -194,23 +194,24 @@ export const vi: Messages = {
     'Người hướng dẫn và các bạn cùng lớp sẽ không thấy bài này nữa, và bài sẽ bỏ ghim. Nội dung được giữ làm bản nháp; bạn có thể gửi lại sau.',
   'audience.back': 'Trở lại Chỉ mình tôi',
   'audience.backDone': 'Giờ chỉ bạn thấy được bài này.',
-  'audience.classDone': 'Đã chia sẻ với cả lớp.',
-  'audience.leadersDone': 'Không còn chia sẻ với cả lớp.',
+  'audience.classDone': 'Đã chia sẻ với {place}.', // D53, for the reviewer
+  'audience.leadersDone': 'Không còn chia sẻ với {place}.', // D53, for the reviewer
   // One entry a day and Class entries (D43, 2026-12-10): drafted, for the reviewer.
-  'audience.classTaken': 'Lớp đã có một bài của bạn cho ngày này.',
-  'post.button': 'Đăng lên lớp',
-  'post.unposted': 'Viết cho lớp. Chỉ bạn thấy được cho đến khi đăng.',
-  'post.posted': 'Đã đăng lên lớp: người hướng dẫn và các bạn cùng lớp đọc được và bình luận.',
+  'audience.classTaken': 'Bạn đã có một bài trong {place} cho ngày này.', // D53, for the reviewer
+  'post.button': 'Đăng lên {place}', // D53, for the reviewer
+  'post.unposted': 'Viết cho {place}. Chỉ bạn thấy được cho đến khi đăng.', // D53, for the reviewer
+  'post.posted':
+    'Đã đăng lên {place}: mọi người ở đó, kể cả người hướng dẫn, đọc được và bình luận.', // D53, for the reviewer
   'post.unshared':
-    'Người quản lý lớp đã ngừng chia sẻ bài này. Hãy đăng một thay đổi để đăng lại lên lớp.',
-  'post.confirmTitle': 'Đăng lên lớp?',
+    'Người quản lý lớp đã ngừng chia sẻ bài này. Hãy đăng một thay đổi để đăng lại lên {place}.', // D53, for the reviewer
+  'post.confirmTitle': 'Đăng lên {place}?', // D53, for the reviewer
   'post.confirmBody':
-    'Người hướng dẫn và mọi người trong lớp sẽ đọc được và bình luận. Bạn có thể rút lại cho đến khi có người bình luận.',
-  'post.done': 'Đã đăng lên lớp.',
+    'Mọi người trong {place}, kể cả người hướng dẫn, sẽ đọc được và bình luận. Bạn có thể rút lại cho đến khi có người bình luận.', // D53, for the reviewer
+  'post.done': 'Đã đăng lên {place}.', // D53, for the reviewer
   'post.takeBack': 'Rút lại',
   'post.takeBackTitle': 'Rút lại bài này?',
   'post.takeBackBody':
-    'Lớp và người hướng dẫn sẽ không còn thấy bài. Bài vẫn ở đây dưới dạng nháp, bạn có thể đăng lại.',
+    'Người khác sẽ không còn thấy bài. Bài vẫn ở đây dưới dạng nháp, bạn có thể đăng lại.', // D53, for the reviewer
   'post.takenBack': 'Đã rút lại. Giờ chỉ bạn thấy được.',
   'post.takeBackLocked': 'Bài đã có bình luận nên không thể rút lại.',
 
@@ -260,7 +261,7 @@ export const vi: Messages = {
   'editor.submittedLeader':
     'Đã gửi. Những người hướng dẫn khác giờ đã đọc được bài này; chia sẻ với cả lớp thì cả lớp cũng đọc được.',
   'editor.updatedLeader': 'Đã đăng thay đổi. Những người hướng dẫn khác giờ thấy bản mới.',
-  'editor.updatedShared': 'Đã đăng thay đổi. Người hướng dẫn và các bạn cùng lớp giờ thấy bản mới.',
+  'editor.updatedShared': 'Đã đăng thay đổi. Mọi người đọc được bài này giờ thấy bản mới.', // D53, for the reviewer
 
   // Voice notes (D35, 2026-11-15): drafted, for the reviewer.
   'voice.heading': 'Ghi âm',
@@ -340,9 +341,9 @@ export const vi: Messages = {
   'open.clear': 'Bỏ lọc',
 
   // For review (added 2026-11-14 with the 課堂 screens).
-  'nav.class': 'Lớp',
+  'nav.class': 'Cộng đồng', // 2026-12-27, for the reviewer (was Lớp)
   'nav.unread': '{n} chưa đọc',
-  'class.title': 'Lớp',
+  'class.title': 'Cộng đồng', // 2026-12-27, for the reviewer
   'class.type': 'Hiển thị',
   'class.typeAll': 'Tất cả',
   'class.typeAnnouncements': 'Thông báo',
@@ -371,11 +372,11 @@ export const vi: Messages = {
   'class.write': 'Viết', // D42, for the reviewer
   'class.writeTitle': 'Bạn muốn viết gì?', // D42, for the reviewer
   'class.writeAnnouncement': 'Thông báo', // D42, for the reviewer
-  'class.writeAnnouncementHint': 'Tin cho cả lớp.', // D42, for the reviewer
+  'class.writeAnnouncementHint': 'Tin cho mọi người ở đây.', // D53, for the reviewer
   'class.writeHomework': 'Bài tập', // D42, for the reviewer
   'class.writeHomeworkHint': 'Một đề bài để cả lớp trả lời, có thể đặt hạn nộp.', // D42, for the reviewer
   'class.writeEntry': 'Bài viết', // D42, for the reviewer
-  'class.writeEntryHint': 'Bài hôm nay của bạn, viết cho cả lớp.', // D43, for the reviewer
+  'class.writeEntryHint': 'Bài hôm nay của bạn, viết cho mọi người ở đây.', // D53, for the reviewer
   'announcement.chip': 'Thông báo',
   'announcement.edited': 'Đã sửa {time}',
   'announcement.seen': '{read}/{of} người đã đọc',
@@ -406,7 +407,7 @@ export const vi: Messages = {
   'announcementEditor.placeholder': 'Viết điều cả lớp cần biết…',
   'announcementEditor.titleHint': 'Cần có tiêu đề để đăng.',
   'announcementEditor.pin': 'Ghim lên đầu',
-  'announcementEditor.pinHint': 'Luôn hiện ở đầu trang Lớp mỗi tháng.',
+  'announcementEditor.pinHint': 'Luôn hiện ở đầu trang Cộng đồng mỗi tháng.',
   'announcementEditor.publish': 'Đăng',
   'announcementEditor.published': 'Đã đăng. Cả lớp đều thấy.',
   'announcementEditor.updated': 'Đã cập nhật thông báo.',
@@ -809,7 +810,7 @@ export const vi: Messages = {
   'announcementEditor.homeworkFixed': 'Không đổi được sau khi đăng.',
   'announcementEditor.dueOn': 'Hạn nộp',
   'announcementEditor.dueOnHint':
-    'Sau ngày này bài không còn được ghim trong Lớp. Học viên vẫn có thể trả lời.',
+    'Sau ngày này bài không còn được ghim trong Cộng đồng. Học viên vẫn có thể trả lời.',
   'homework.chip': 'Bài tập',
   'homework.due': 'Hạn: {date}',
   'homework.respond': 'Trả lời',
@@ -830,7 +831,7 @@ export const vi: Messages = {
   'homework.notFound': 'Không tìm thấy bài tập này.',
   'homework.hide': 'Ẩn', // D42, for the reviewer
   'homework.hideLabel': 'Ẩn {title}', // D42, for the reviewer
-  'homework.hidden': 'Đã ẩn. Bài đã về chỗ cũ trong Lớp.', // D42, for the reviewer
+  'homework.hidden': 'Đã ẩn. Bài đã về chỗ cũ trong Cộng đồng.', // D42, for the reviewer
   'homework.reviewed': 'Đã xem',
   'homework.state.notSent': 'Chưa trả lời', // 2026-12-10, for the reviewer
   'homework.state.sent': 'Đã trả lời', // 2026-12-10, for the reviewer
@@ -853,7 +854,7 @@ export const vi: Messages = {
   'error.has_comments': 'Bài này đã có lời phê nên không thể trở lại Chỉ mình tôi.',
   'error.homework_answered': 'Bạn đã trả lời bài tập này rồi, nên bài đã được mở.',
   'error.day_has_entry': 'Bạn đã có bài hôm nay, nên bài đã được mở.', // D43, for the reviewer
-  'error.day_has_shared_entry': 'Lớp đã có một bài của bạn cho ngày đó.', // D43, for the reviewer
+  'error.day_has_shared_entry': 'Bạn đã có một bài ở đó cho ngày đó.', // D53, for the reviewer
   'error.comment_unpublished': 'Người quản lý lớp đã gỡ lời phê này. Hãy sửa trước khi gửi lại.', // D44, for the reviewer
   'error.invalid_credentials':
     'Sai tên đăng nhập hoặc mật khẩu, hoặc tài khoản đang chờ đặt lại mật khẩu.',
@@ -873,4 +874,73 @@ export const vi: Messages = {
   'error.translation_failed': 'Dịch vụ dịch gặp lỗi. Vui lòng thử lại sau.',
   'error.translation_timeout': 'Dịch vụ dịch không phản hồi. Vui lòng thử lại sau.',
   'error.network_error': 'Không kết nối được máy chủ. Vui lòng kiểm tra kết nối.',
+
+  // Several classes and Everyone (D53, 2026-12-27): drafted, for the reviewer.
+  'class.tabs': 'Các lớp',
+  'class.everyone': 'Mọi người',
+  'place.mine': 'lớp của bạn',
+  'place.named': 'lớp {name}',
+  'place.everyone': 'tất cả các lớp',
+  'chip.classNamed': 'Người hướng dẫn và lớp {name}',
+  'chip.visibleClassNamed': 'Người hướng dẫn và lớp {name} xem được',
+  'chip.everyone': 'Mọi người',
+  'chip.visibleEveryone': 'Mọi người xem được',
+  'audience.everyoneHint': 'Mọi người ở tất cả các lớp đọc được bài này và các lời phê đã gửi.',
+  'announcementEditor.for': 'Gửi đến {place}.',
+  'members.count': 'Thành viên ({n})',
+  'members.none': 'Lớp này chưa có ai.',
+  'members.addAnyone': 'Thêm người',
+  'members.usernameHint': 'Đúng tên đăng nhập của họ. Họ phải có tài khoản rồi.',
+  'members.add': 'Thêm',
+  'members.added': '{name} đã ở trong lớp.',
+  'members.noUser': 'Không có tài khoản nào với tên đăng nhập này.',
+  'members.roleOf': 'Vai trò của {name}',
+  'members.roleSaved': 'Đã lưu vai trò.',
+  'members.remove': 'Xóa khỏi lớp',
+  'members.removeTitle': 'Xóa {name} khỏi lớp này?',
+  'members.removeBody':
+    'Họ vẫn giữ tài khoản và bài viết. Bài đã chia sẻ với lớp vẫn ở lại; người hướng dẫn của lớp sẽ không còn thấy bài chỉ gửi cho người hướng dẫn.',
+  'members.removed': '{name} không còn ở trong lớp.',
+  'classes.title': 'Lớp',
+  'classes.about':
+    'Tạo lớp ở đây, rồi mở từng lớp để chọn người hướng dẫn và trợ giảng. Họ tự thêm học viên của mình. “Mọi người” gồm tất cả thành viên nên không có trong danh sách.',
+  'classes.name': 'Lớp',
+  'classes.newName': 'Tên lớp mới',
+  'classes.create': 'Tạo lớp',
+  'classes.created': 'Đã tạo lớp. Mở lớp để thêm người hướng dẫn.',
+  'classes.none': 'Chưa có lớp nào.',
+  'classes.rename': 'Đổi tên',
+  'classes.renamed': 'Đã đổi tên lớp.',
+  'classes.leaders': 'Người hướng dẫn',
+  'classes.tas': 'Trợ giảng',
+  'classes.students': 'Học viên',
+  'userForm.rolePerClass': 'Vai trò thuộc về từng lớp. Hãy đổi ở trang của lớp:',
+  'userForm.noClass': 'Chưa vào lớp nào',
+  'userForm.classMissing': 'Hãy chọn lớp mà họ hướng dẫn hoặc trợ giảng.',
+  'error.class_name_taken': 'Đã có lớp khác dùng tên này.',
+  'error.already_member':
+    'Người này đã là người hướng dẫn hoặc trợ giảng của lớp. Chỉ quản trị viên mới đổi được.',
+  'class.archive': 'Lưu trữ',
+  'class.archiveTitle': 'Các lớp đã lưu trữ',
+  'class.archiveEmpty': 'Không có lớp nào đã lưu trữ.',
+  'class.archivedNote':
+    'Lớp {name} đã được lưu trữ. Bạn vẫn đọc và bình luận được, nhưng không đăng bài mới ở đây.',
+  'classes.archived': 'Đã lưu trữ',
+  'classes.finish': 'Lưu trữ hoặc xóa',
+  'classes.finishHint':
+    'Lưu trữ lớp đã kết thúc. Chỉ xóa lớp tạo nhầm: lớp đã có bài viết thì không xóa được.',
+  'classes.archive': 'Lưu trữ lớp',
+  'classes.archiveTitle': 'Lưu trữ lớp {name}?',
+  'classes.archiveBody':
+    'Lớp sẽ chuyển từ thẻ của các thành viên sang mục Lưu trữ. Họ vẫn đọc được nhưng không đăng bài mới, và người hướng dẫn của lớp không nhận nhật ký mới nữa. Bạn có thể khôi phục.',
+  'classes.archivedDone': 'Đã lưu trữ lớp.',
+  'classes.restore': 'Khôi phục',
+  'classes.restored': 'Đã khôi phục lớp.',
+  'classes.delete': 'Xóa lớp',
+  'classes.deleteTitle': 'Xóa lớp {name}?',
+  'classes.deleteBody':
+    'Không thể hoàn tác. Thành viên vẫn giữ tài khoản nhưng mất vai trò trong lớp này.',
+  'classes.deleted': 'Đã xóa lớp.',
+  'error.class_archived': 'Lớp này đã được lưu trữ nên không đăng bài mới được.',
+  'error.class_not_empty': 'Lớp này đã có bài viết nên không xóa được. Hãy lưu trữ lớp.',
 };

@@ -25,6 +25,7 @@ import {
   type SessionKind,
 } from '../domain/auth/sessions.js';
 import { csrfFailed, forbidden, totpRequired, unauthorized } from '../http-errors.js';
+import { actorFor } from '../services/classes.js';
 import { loadSession, type SessionRow } from '../services/sessions.js';
 import type { UserRow } from '../services/users.js';
 
@@ -82,7 +83,7 @@ export async function installAuth(app: FastifyInstance, ctx: AppContext): Promis
     }
     const { session } = loaded;
     const user = await keepTimeZone(ctx, loaded.user, request.headers[TIME_ZONE_HEADER]);
-    request.auth = { session, user, actor: { id: user.id, role: user.role } };
+    request.auth = { session, user, actor: await actorFor(ctx.db, user) };
     // Keep a remembered device's cookie in step with the sliding server-side expiry.
     if (session.kind === 'device') {
       setSessionCookie(reply, ctx, token, session.kind, user.role, session.mfa);

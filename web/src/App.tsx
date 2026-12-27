@@ -118,6 +118,13 @@ const diaryRoutes: RouteObject[] = [
     }),
   },
   {
+    path: '/class/archive',
+    ...wide,
+    lazy: async () => ({
+      Component: (await import('./screens/class/ArchiveScreen.js')).ArchiveScreen,
+    }),
+  },
+  {
     path: '/class/homework/:id',
     ...detail,
     lazy: async () => ({
@@ -178,6 +185,21 @@ const adminRoutes: RouteObject[] = [
     ...wide,
     lazy: async () => ({
       Component: (await import('./screens/admin/UsersScreen.js')).UsersScreen,
+    }),
+  },
+  // Classes sit under Users (D53): the menu has no room for another tab.
+  {
+    path: '/admin/users/classes',
+    ...detail,
+    lazy: async () => ({
+      Component: (await import('./screens/admin/ClassesScreen.js')).ClassesScreen,
+    }),
+  },
+  {
+    path: '/admin/users/classes/:id',
+    ...detail,
+    lazy: async () => ({
+      Component: (await import('./screens/admin/ClassEditScreen.js')).ClassEditScreen,
     }),
   },
   {

@@ -100,7 +100,11 @@ async function loadReply(ctx: AppContext, actor: Actor, id: string) {
   const announcement = await readable(ctx, actor, reply.announcementId).catch(() => {
     throw replyNotFound();
   });
-  return { reply, dek: announcementKey(ctx, announcement.id, announcement.dekWrapped) };
+  return {
+    reply,
+    dek: announcementKey(ctx, announcement.id, announcement.dekWrapped),
+    classId: announcement.classId,
+  };
 }
 
 async function authorOf(ctx: AppContext, id: string): Promise<Person | undefined> {
@@ -159,8 +163,8 @@ export async function editReply(
   id: string,
   body: string,
 ): Promise<Reply> {
-  const { reply, dek } = await loadReply(ctx, actor, id);
-  if (!canOnReply(actor, 'edit', reply)) throw forbidden();
+  const { reply, dek, classId } = await loadReply(ctx, actor, id);
+  if (!canOnReply(actor, 'edit', reply, classId)) throw forbidden();
   let row = reply;
   if (openReply(dek, reply) !== body) {
     const sealed = sealText(dek, body, fieldAad.announcementReply(reply.announcementId, id));
@@ -177,8 +181,8 @@ export async function editReply(
 
 /** Deletes a reply: its author's own, or any reply for a leader (moderation). */
 export async function deleteReply(ctx: AppContext, actor: Actor, id: string): Promise<void> {
-  const { reply } = await loadReply(ctx, actor, id);
-  if (!canOnReply(actor, 'delete', reply)) throw forbidden();
+  const { reply, classId } = await loadReply(ctx, actor, id);
+  if (!canOnReply(actor, 'delete', reply, classId)) throw forbidden();
   await ctx.db.delete(announcementReplies).where(eq(announcementReplies.id, id));
 }
 

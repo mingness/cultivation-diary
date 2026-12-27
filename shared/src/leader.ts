@@ -14,6 +14,8 @@ export const LeaderDocumentsQuery = z
     month: Month.optional(),
     audience: z.literal('leaders').optional(),
     unread: z.literal('true').optional(),
+    /** Which class (D53); the caller's only one if left out. */
+    classId: z.uuid().optional(),
     page: z.coerce.number().int().min(1).default(1),
     size: z.coerce.number().int().min(1).max(100).default(20),
   })

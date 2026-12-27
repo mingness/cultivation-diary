@@ -5,6 +5,7 @@
  */
 import type { Page } from '@playwright/test';
 import {
+  classIdOf,
   expect,
   expectNoAxeViolations,
   expectNoSidewaysScroll,
@@ -23,7 +24,13 @@ async function headers(page: Page) {
 async function setHomework(taPage: Page, title: string): Promise<string> {
   const res = await taPage.request.post('/api/announcements', {
     headers: await headers(taPage),
-    data: { title, body: '<p>寫下一個體會。</p>', state: 'published', kind: 'homework' },
+    data: {
+      title,
+      body: '<p>寫下一個體會。</p>',
+      state: 'published',
+      kind: 'homework',
+      classId: await classIdOf(taPage),
+    },
   });
   expect(res.ok()).toBe(true);
   return (await res.json()).id as string;
@@ -88,14 +95,15 @@ test('a student finds homework in To do, hides it, answers it privately, then fo
   await expect(page).toHaveURL(new RegExp(`/class/homework/${id}$`));
   await expect(mine.getByText(t('audience.homeworkAdmins'), { exact: true })).toBeVisible();
 
-  // The TA sees who has sent one, and reads it although it isn't shared: that reviews it.
+  // The TA reads it although it isn't shared, and that reviews it.
   await taPage.goto(`/class/homework/${id}`);
   const who = taPage.getByRole('region', { name: t('homework.whoTitle') });
-  await expect(who.getByText(t('homework.state.sent'), { exact: true }).first()).toBeVisible();
   const responses = taPage.getByRole('region', { name: t('homework.responsesTitle') });
   // Responses load as they come near the screen; this prompt has just the one.
   await responses.getByRole('listitem').first().scrollIntoViewIfNeeded();
   await expect(responses.getByText('Ten quiet minutes each morning.')).toBeVisible();
+  // Not checked as Responded first: it may load, and so be reviewed, before anyone could see that.
+  await expect(who.getByText(t('homework.reviewed'), { exact: true })).toBeVisible();
 
   // Being read isn't shown to the student (D48): just who can read it.
   await page.reload();
@@ -116,7 +124,10 @@ test(
   async ({ userPage: page, taPage, t }) => {
     // The seeded TA's prompt, whatever this project's student has done with it.
     const month = thisMonth();
-    const list = await (await page.request.get(`/api/announcements?month=${month}`)).json();
+    const sunday = await classIdOf(page);
+    const list = await (
+      await page.request.get(`/api/announcements?month=${month}&classId=${sunday}`)
+    ).json();
     const seeded = (list.pinned as { id: string; kind: string }[]).find(
       (a) => a.kind === 'homework',
     );

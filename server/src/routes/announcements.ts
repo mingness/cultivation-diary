@@ -50,7 +50,8 @@ export function announcementRoutes(app: FastifyInstance, ctx: AppContext): void 
         response: { 200: AnnouncementList },
       },
     },
-    async (request) => listAnnouncements(ctx, authOf(request).actor, request.query.month),
+    async (request) =>
+      listAnnouncements(ctx, authOf(request).actor, request.query.month, request.query.classId),
   );
 
   routes.get(
@@ -65,7 +66,7 @@ export function announcementRoutes(app: FastifyInstance, ctx: AppContext): void 
         response: { 200: UnreadAnnouncements },
       },
     },
-    async (request) => ({ count: await unreadCount(ctx, authOf(request).actor) }),
+    async (request) => unreadCount(ctx, authOf(request).actor),
   );
 
   routes.get(

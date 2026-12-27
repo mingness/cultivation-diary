@@ -227,6 +227,48 @@ export const jobRuns = pgTable(
 );
 
 // ---------------------------------------------------------------------------------------------------------
+// Classes (D53, docs/ARCHITECTURE.md §8.20): the tabs of Community.
+
+export const classRoleEnum = pgEnum('class_role', ['student', 'ta', 'leader']);
+
+/** Migration 0024 inserts the Everyone group (fixed ID, `EVERYONE_CLASS_ID`) and the class everybody was in. */
+export const classes = pgTable(
+  'classes',
+  {
+    id: uuid('id').primaryKey(),
+    name: text('name').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    /** Finished: still read, from Community's Archive, but nothing new is posted. Never set on Everyone. */
+    archivedAt: timestamptz('archived_at'),
+  },
+  (t) => [uniqueIndex('classes_name_lower_key').on(sql`lower(${t.name})`)],
+);
+
+/**
+ * Who is in which class, and as what. Everyone has no rows: every diary member is in it. `users.role` is the
+ * highest role someone has in any class (services/classes.ts keeps it so). A deleted account (D47) keeps its rows, so
+ * its class's leaders can still read what it sent them.
+ */
+export const classMembers = pgTable(
+  'class_members',
+  {
+    classId: uuid('class_id')
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: classRoleEnum('role').notNull(),
+    /** Announcements from before this aren't unread for them. */
+    joinedAt: timestamptz('joined_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.classId, t.userId] }),
+    index('class_members_user_idx').on(t.userId),
+  ],
+);
+
+// ---------------------------------------------------------------------------------------------------------
 // Diary entries (spec §5, docs/ARCHITECTURE.md §5). Content, drafts, versions and comments are encrypted with
 // the entry's own DEK, which is wrapped by DIARY_KEYRING. Only server/src/services/diary/ handles them.
 
@@ -280,6 +322,11 @@ export const documents = pgTable(
      * always shared, unless a leader stopped sharing it (then it waits for its author's next change).
      */
     origin: originEnum('origin').notNull().default('diary'),
+    /**
+     * The class it is for (D53): where a Class entry was written, a response's prompt's, or the one a Diary entry
+     * is shared with. A leader's unshare leaves it, so the entry keeps its day's place there.
+     */
+    classId: uuid('class_id').references(() => classes.id),
     dekWrapped: bytea('dek_wrapped').notNull(),
     /** Copy of the wrapped key's version, so key rotation can find old ones with an index. */
     keyVersion: integer('key_version').notNull(),
@@ -293,17 +340,18 @@ export const documents = pgTable(
       .where(sql`${t.firstSubmittedAt} IS NOT NULL`),
     index('documents_access_idx').on(t.access),
     index('documents_key_version_idx').on(t.keyVersion),
-    // One entry a day (D43, docs/ARCHITECTURE.md §8.18), per writer and their day: one Diary entry, one Class
-    // entry (posted or not), and one entry for the class however it got there. An entry a leader stopped sharing
+    index('documents_class_idx').on(t.classId, t.firstSubmittedAt),
+    // One entry a day (D43, docs/ARCHITECTURE.md §8.18), per writer and their day: one Diary entry, and in each
+    // class one Class entry (posted or not) and one entry however it got there. An entry a leader stopped sharing
     // keeps its place, so writing another can't get round the leader. Homework responses never count.
     uniqueIndex('documents_owner_day_diary_key')
       .on(t.ownerId, t.diaryDate)
       .where(sql`${t.origin} = 'diary'`),
     uniqueIndex('documents_owner_day_class_key')
-      .on(t.ownerId, t.diaryDate)
+      .on(t.ownerId, t.classId, t.diaryDate)
       .where(sql`${t.origin} = 'class'`),
     uniqueIndex('documents_owner_day_shared_key')
-      .on(t.ownerId, t.diaryDate)
+      .on(t.ownerId, t.classId, t.diaryDate)
       .where(
         sql`${t.origin} <> 'homework' AND (${t.access} = 'course' OR ${t.unsharedByLeaderAt} IS NOT NULL)`,
       ),
@@ -320,6 +368,10 @@ export const documents = pgTable(
     check(
       'documents_class_entry_shared',
       sql`${t.origin} <> 'class' OR ${t.firstSubmittedAt} IS NULL OR ${t.access} = 'course' OR ${t.unsharedByLeaderAt} IS NOT NULL`,
+    ),
+    check(
+      'documents_class_known',
+      sql`${t.classId} IS NOT NULL OR (${t.origin} <> 'class' AND ${t.access} = 'private' AND ${t.unsharedByLeaderAt} IS NULL)`,
     ),
     check(
       'documents_only_submitted_shared',
@@ -484,6 +536,10 @@ export const announcements = pgTable(
     id: uuid('id').primaryKey(),
     /** Null once the leader's account is deleted: the announcement then shows as from a former leader. */
     authorId: uuid('author_id').references(() => users.id, { onDelete: 'set null' }),
+    /** The class it is posted to (D53), fixed at creation. */
+    classId: uuid('class_id')
+      .notNull()
+      .references(() => classes.id),
     title: text('title').notNull(),
     bodyCt: bytea('body_ct').notNull(),
     bodyNonce: bytea('body_nonce').notNull(),
@@ -504,6 +560,7 @@ export const announcements = pgTable(
   },
   (t) => [
     index('announcements_state_pinned_published_idx').on(t.state, t.pinned, t.publishedAt),
+    index('announcements_class_idx').on(t.classId, t.publishedAt),
     index('announcements_author_idx').on(t.authorId),
     index('announcements_key_version_idx').on(t.keyVersion),
     check(

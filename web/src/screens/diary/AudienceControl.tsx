@@ -1,28 +1,38 @@
 /**
  * 誰可以閱讀 (D37): one choice for who reads an entry, in the editor and on the owner's entry. 只有我 keeps it to
- * the author; 導師 sends it (the first 提交), so leaders read and comment; 導師和同班學員 also shares it with the
- * class (spec §5.3). Each change takes effect at once. The class is greyed out when it already has another of
- * the author's entries for this entry's day (D43). Sending, sharing and going back to 只有我 ask first;
- * going back is refused once someone else has commented, since it is a conversation by then.
+ * the author; 導師 sends it (the first 提交), so leaders read and comment; 導師和同班學員 also shares it with a
+ * class, or with Everyone (spec §5.3, D53): one choice for each, and one place at a time. Each change takes effect
+ * at once. A place is greyed out when it already has another of the author's entries for this entry's day (D43). Sending, sharing and going back to 只有我 ask first;
+ * going back is refused once someone else has commented, since it is a conversation by then. Someone with no leader
+ * now isn't offered 導師 (`offersLeaders`).
  */
 import { useId, useState } from 'react';
-import type { Access } from '@diary/shared';
+import { EVERYONE_CLASS_ID, type Access } from '@diary/shared';
 import { useAccessChangeOf, useWithdraw } from '../../api/diary.js';
 import { useSession } from '../../api/session.js';
 import { Button } from '../../components/Button.js';
 import { ConfirmDialog } from '../../components/Dialog.js';
 import { useToast } from '../../components/Toast.js';
 import { useT, type MessageKey } from '../../i18n/index.js';
+import { usePlaceNames } from '../class/places.js';
 import styles from './AudienceControl.module.css';
+import { offersLeaders } from './rules.js';
 
-export type Audience = 'me' | 'leaders' | 'class';
+/** Who reads it: only me, my leaders, or a class (by ID) and the leaders. */
+type Audience =
+  | { readonly kind: 'me' }
+  | { readonly kind: 'leaders' }
+  | { readonly kind: 'class'; readonly classId: string | null };
 
-export function audienceOf(sent: boolean, access: Access): Audience {
-  if (!sent) return 'me';
-  return access === 'private' ? 'leaders' : 'class';
-}
+const ME: Audience = { kind: 'me' };
+const LEADERS: Audience = { kind: 'leaders' };
 
-type Confirming = 'send' | 'sendShare' | 'share' | 'back' | null;
+const keyOf = (a: Audience) => (a.kind === 'class' ? `class:${a.classId}` : a.kind);
+
+type Confirming =
+  | { readonly what: 'send' | 'back' }
+  | { readonly what: 'sendShare' | 'share'; readonly classId: string }
+  | null;
 
 export function AudienceControl({
   documentId,
@@ -30,7 +40,9 @@ export function AudienceControl({
   access,
   unsharedByLeader,
   hasComments,
-  classTaken = false,
+  classId,
+  places,
+  taken,
   canSend,
   send,
   homework = false,
@@ -43,8 +55,12 @@ export function AudienceControl({
   unsharedByLeader: boolean;
   /** Someone else has sent a comment, so it can't go back to 只有我. */
   hasComments: boolean;
-  /** The class already has another of my entries for this entry's day (D43), so it can't be shared. */
-  classTaken?: boolean;
+  /** The class it's shared with, or was until a leader stopped it; null otherwise. */
+  classId: string | null;
+  /** The classes it can be shared with: mine and Everyone, or a homework response's own. */
+  places: readonly string[];
+  /** Those that already have another of my entries for this entry's day (D43). */
+  taken: readonly string[];
   /** Whether the writing can be sent now (e.g. within the length limit). */
   canSend: boolean;
   /**
@@ -57,6 +73,7 @@ export function AudienceControl({
 }) {
   const t = useT();
   const toast = useToast();
+  const names = usePlaceNames();
   const name = useId();
   const { data: session } = useSession();
   const isLeader = session?.status === 'ready' && session.me.role === 'COURSE_LEADER';
@@ -68,31 +85,39 @@ export function AudienceControl({
   const [pending, setPending] = useState<Audience | null>(null);
   const busy = accessChange.isPending || withdraw.isPending || pending !== null;
 
-  const current = audienceOf(sent, access);
+  const current: Audience = !sent
+    ? ME
+    : access === 'private'
+      ? LEADERS
+      : { kind: 'class', classId };
   const shown = pending ?? current;
   const settle = () => setPending(null);
 
-  const share = (entryId: string) =>
+  const share = (entryId: string, to: string) =>
     accessChange.mutate(
-      { id: entryId, change: { action: 'share', scope: 'course' } },
+      { id: entryId, change: { action: 'share', scope: 'course', classId: to } },
       {
-        onSuccess: () => toast.show(t('audience.classDone')),
+        onSuccess: () => toast.show(t('audience.classDone', { place: names.phrase(to) })),
         onError: toast.showError,
         onSettled: settle,
       },
     );
 
   function choose(target: Audience) {
-    if (target === current || busy) return;
-    if (target === 'me') return setConfirming('back');
-    if (target === 'class') return setConfirming(current === 'me' ? 'sendShare' : 'share');
-    if (current === 'me') return setConfirming('send');
+    if (keyOf(target) === keyOf(current) || busy) return;
+    if (target.kind === 'me') return setConfirming({ what: 'back' });
+    if (target.kind === 'class') {
+      if (target.classId === null) return;
+      const what = current.kind === 'me' ? 'sendShare' : 'share';
+      return setConfirming({ what, classId: target.classId });
+    }
+    if (current.kind === 'me') return setConfirming({ what: 'send' });
     // From the class back to leaders only: nothing to confirm, as with unticking the old share box.
-    setPending('leaders');
+    setPending(LEADERS);
     accessChange.mutate(
       { id, change: { action: 'unshare' } },
       {
-        onSuccess: () => toast.show(t('audience.leadersDone')),
+        onSuccess: () => toast.show(t('audience.leadersDone', { place: names.phrase(classId) })),
         onError: toast.showError,
         onSettled: settle,
       },
@@ -100,20 +125,25 @@ export function AudienceControl({
   }
 
   async function confirm() {
-    const what = confirming;
+    if (!confirming) return;
+    const chosen = confirming;
     setConfirming(null);
-    if (what === 'send' || what === 'sendShare') {
-      setPending(what === 'send' ? 'leaders' : 'class');
-      const newId = await send({ quiet: what === 'sendShare' });
-      if (newId && what === 'sendShare') return share(newId);
+    if (chosen.what === 'send') {
+      setPending(LEADERS);
+      await send({ quiet: false });
       return settle();
     }
-    if (what === 'share') {
-      setPending('class');
-      return share(id);
+    if (chosen.what === 'sendShare') {
+      setPending({ kind: 'class', classId: chosen.classId });
+      const newId = await send({ quiet: true });
+      return newId ? share(newId, chosen.classId) : settle();
     }
-    if (what === 'back') {
-      setPending('me');
+    if (chosen.what === 'share') {
+      setPending({ kind: 'class', classId: chosen.classId });
+      return share(id, chosen.classId);
+    }
+    if (chosen.what === 'back') {
+      setPending(ME);
       withdraw.mutate(undefined, {
         onSuccess: () => toast.show(t('audience.backDone')),
         onError: toast.showError,
@@ -122,31 +152,52 @@ export function AudienceControl({
     }
   }
 
-  const options: { value: Audience; label: MessageKey; disabled: boolean }[] = [
-    { value: 'me', label: 'audience.me', disabled: sent && hasComments },
-    {
-      value: 'leaders',
-      label: homework
-        ? 'audience.homeworkAdmins'
-        : isLeader
-          ? 'audience.otherLeaders'
-          : 'audience.leaders',
-      disabled: current === 'me' && !canSend,
-    },
-    {
-      value: 'class',
-      label: homework ? 'audience.homeworkClass' : 'audience.class',
+  const inClass = current.kind === 'class';
+  // Shared with a class I've since left, or one now archived: it still shows where it is, though it can't go back there.
+  const left = current.kind === 'class' && (classId === null || !places.includes(classId));
+  const leadersOffered = offersLeaders({
+    hasLeaders: session?.status === 'ready' && session.hasLeaders,
+    homework,
+    shown: shown.kind,
+    hasComments,
+  });
+  const options: { value: Audience; label: string; disabled: boolean }[] = [
+    { value: ME, label: t('audience.me'), disabled: sent && hasComments },
+    ...(leadersOffered
+      ? [
+          {
+            value: LEADERS,
+            label: t(
+              homework
+                ? 'audience.homeworkAdmins'
+                : isLeader
+                  ? 'audience.otherLeaders'
+                  : 'audience.leaders',
+            ),
+            disabled: !sent && !canSend,
+          },
+        ]
+      : []),
+    ...places.map((place) => ({
+      value: { kind: 'class', classId: place } as const,
+      label: homework ? t('audience.homeworkClass') : names.readers(place, 'choice'),
       disabled:
-        (current === 'me' && !canSend) ||
-        (unsharedByLeader && current !== 'class') ||
-        (classTaken && current !== 'class'),
-    },
+        (!sent && !canSend) ||
+        (unsharedByLeader && !inClass) ||
+        (taken.includes(place) && place !== classId),
+    })),
+    ...(left ? [{ value: current, label: names.readers(classId, 'choice'), disabled: false }] : []),
   ];
+  const blocked = taken.filter(
+    (place) => places.includes(place) && !(inClass && place === classId),
+  );
   const hint: MessageKey =
-    shown === 'me'
+    shown.kind === 'me'
       ? 'audience.meHint'
-      : shown === 'class'
-        ? 'audience.classHint'
+      : shown.kind === 'class'
+        ? shown.classId === EVERYONE_CLASS_ID
+          ? 'audience.everyoneHint'
+          : 'audience.classHint'
         : homework
           ? 'audience.homeworkAdminsHint'
           : isLeader
@@ -155,7 +206,7 @@ export function AudienceControl({
   const hintId = `${name}-hint`;
 
   const dialog: Record<
-    Exclude<Confirming, null>,
+    Exclude<Confirming, null>['what'],
     { title: MessageKey; body: MessageKey; ok: MessageKey }
   > = {
     send: {
@@ -171,7 +222,8 @@ export function AudienceControl({
     share: { title: 'share.confirmTitle', body: 'share.confirmBody', ok: 'share.confirm' },
     back: { title: 'audience.backTitle', body: 'audience.backBody', ok: 'audience.back' },
   };
-  const open = confirming ? dialog[confirming] : null;
+  const open = confirming ? dialog[confirming.what] : null;
+  const place = names.phrase(confirming && 'classId' in confirming ? confirming.classId : null);
 
   return (
     <>
@@ -179,24 +231,26 @@ export function AudienceControl({
         <legend className={styles.legend}>{t('audience.label')}</legend>
         <div className={styles.options}>
           {options.map((option) => (
-            <label key={option.value} className={styles.option}>
+            <label key={keyOf(option.value)} className={styles.option}>
               <input
                 type="radio"
                 name={name}
-                value={option.value}
-                checked={shown === option.value}
+                value={keyOf(option.value)}
+                checked={keyOf(shown) === keyOf(option.value)}
                 disabled={option.disabled || busy}
                 onChange={() => choose(option.value)}
               />
-              <span>{t(option.label)}</span>
+              <span>{option.label}</span>
             </label>
           ))}
         </div>
         <div id={hintId} className={styles.hints}>
           <span>{t(hint)}</span>
           {sent && hasComments && <span>{t('audience.meLocked')}</span>}
-          {unsharedByLeader && current !== 'class' && <span>{t('share.unsharedByLeader')}</span>}
-          {classTaken && current !== 'class' && <span>{t('audience.classTaken')}</span>}
+          {unsharedByLeader && !inClass && <span>{t('share.unsharedByLeader')}</span>}
+          {blocked.map((id) => (
+            <span key={id}>{t('audience.classTaken', { place: names.phrase(id) })}</span>
+          ))}
         </div>
       </fieldset>
       <ConfirmDialog
@@ -212,7 +266,7 @@ export function AudienceControl({
           </>
         }
       >
-        {open && <p>{t(open.body)}</p>}
+        {open && <p>{t(open.body, { place })}</p>}
       </ConfirmDialog>
     </>
   );

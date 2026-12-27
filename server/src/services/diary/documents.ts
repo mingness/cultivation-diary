@@ -28,6 +28,7 @@ import {
 } from '../../db/schema.js';
 import { openText, sealText } from '../../domain/crypto/aead.js';
 import { fieldAad } from '../../domain/crypto/contexts.js';
+import { classFor, classToPostIn } from '../classes.js';
 import { monthSpan, todayOf } from '../day.js';
 import { inspectBody, type InspectedBody } from '../../domain/diary/sanitize.js';
 import { HttpError } from '../../http-errors.js';
@@ -112,6 +113,7 @@ export function toOwnDocument(
     state: stateOf(row, pendingAudio),
     origin: row.origin,
     access: row.access,
+    classId: row.classId,
     unsharedByLeader: row.unsharedByLeaderAt !== null,
     homeworkId: row.homeworkId,
     submitted,
@@ -147,6 +149,7 @@ export async function classPlaceHolder(
   db: Pick<Tx, 'select'>,
   ownerId: string,
   date: string,
+  classId: string,
   exceptId?: string,
 ): Promise<string | null> {
   const [row] = await db
@@ -155,6 +158,7 @@ export async function classPlaceHolder(
     .where(
       and(
         countsTowardDay(ownerId, date),
+        eq(documents.classId, classId),
         or(eq(documents.access, 'course'), sql`${documents.unsharedByLeaderAt} IS NOT NULL`),
         exceptId ? ne(documents.id, exceptId) : undefined,
       ),
@@ -163,17 +167,24 @@ export async function classPlaceHolder(
   return row?.id ?? null;
 }
 
-/** The writer's entry written in the Diary, or in Class, on `date` (posted or not). */
+/** The writer's entry written on `date` in the Diary, or in `classId` (posted or not). */
 async function writtenOn(
   db: Pick<Tx, 'select'>,
   ownerId: string,
   date: string,
-  origin: WriteOrigin,
+  classId: string | null,
 ): Promise<string | null> {
   const [row] = await db
     .select({ id: documents.id })
     .from(documents)
-    .where(and(countsTowardDay(ownerId, date), eq(documents.origin, origin)))
+    .where(
+      and(
+        countsTowardDay(ownerId, date),
+        classId === null
+          ? eq(documents.origin, 'diary')
+          : and(eq(documents.origin, 'class'), eq(documents.classId, classId)),
+      ),
+    )
     .limit(1);
   return row?.id ?? null;
 }
@@ -199,14 +210,14 @@ async function lockOwn(tx: Tx, ownerId: string, id: string): Promise<DocumentRow
 }
 
 /**
- * A homework response (D41) needs a published prompt and none of the owner's own yet: 404 otherwise, or 409
+ * The prompt's class, which its response belongs to (D53). A response (D41) needs a published prompt there and none of the owner's own yet: 404 otherwise, or 409
  * homework_answered naming the existing response. The owner's row is locked, so two first taps on Respond
  * can't both pass; the unique index backs this up.
  */
-async function checkCanAnswer(tx: Tx, ownerId: string, homeworkId: string): Promise<void> {
+async function checkCanAnswer(tx: Tx, ownerId: string, homeworkId: string): Promise<string> {
   await tx.select({ id: users.id }).from(users).where(eq(users.id, ownerId)).for('update');
   const [prompt] = await tx
-    .select({ id: announcements.id })
+    .select({ id: announcements.id, classId: announcements.classId })
     .from(announcements)
     .where(
       and(
@@ -216,6 +227,7 @@ async function checkCanAnswer(tx: Tx, ownerId: string, homeworkId: string): Prom
       ),
     );
   if (!prompt) throw new HttpError(404, ErrorCode.NotFound, 'No such homework');
+  await classToPostIn(tx, ownerId, prompt.classId);
   const [existing] = await tx
     .select({ id: documents.id })
     .from(documents)
@@ -225,6 +237,7 @@ async function checkCanAnswer(tx: Tx, ownerId: string, homeworkId: string): Prom
       documentId: existing.id,
     });
   }
+  return prompt.classId;
 }
 
 /**
@@ -236,7 +249,13 @@ async function checkCanAnswer(tx: Tx, ownerId: string, homeworkId: string): Prom
 export async function createDocument(
   ctx: AppContext,
   ownerId: string,
-  input: { title: string; body: string; homeworkId?: string | undefined; origin?: WriteOrigin },
+  input: {
+    title: string;
+    body: string;
+    homeworkId?: string | undefined;
+    origin?: WriteOrigin;
+    classId?: string | undefined;
+  },
 ): Promise<Written> {
   const body = inspectBody(input.body);
   checkSize(body);
@@ -244,13 +263,17 @@ export async function createDocument(
   const origin: Origin = homeworkId ? 'homework' : (input.origin ?? 'diary');
   const row = await ctx.db.transaction(async (tx) => {
     await lockWriter(tx, ownerId);
-    if (homeworkId) await checkCanAnswer(tx, ownerId, homeworkId);
+    const classId = homeworkId
+      ? await checkCanAnswer(tx, ownerId, homeworkId)
+      : origin === 'class'
+        ? await classToPostIn(tx, ownerId, input.classId)
+        : null;
     const now = ctx.clock();
     const { day } = await todayOf(ctx, tx, ownerId);
     if (origin !== 'homework') {
-      const existing = await writtenOn(tx, ownerId, day, origin);
+      const existing = await writtenOn(tx, ownerId, day, classId);
       if (existing) throw dayHasEntry(existing);
-      const holder = origin === 'class' ? await classPlaceHolder(tx, ownerId, day) : null;
+      const holder = classId ? await classPlaceHolder(tx, ownerId, day, classId) : null;
       if (holder) throw dayHasSharedEntry(holder);
     }
     const id = randomUUID();
@@ -269,6 +292,7 @@ export async function createDocument(
         draftSavedAt: now,
         homeworkId,
         origin,
+        classId,
         dekWrapped,
         keyVersion,
         createdAt: now,
@@ -281,13 +305,18 @@ export async function createDocument(
   return { document: toOwnDocument(ctx, row, false), activity: 'entry_created', elevated: null };
 }
 
-/** My entries for my day so far (D43), for + New and + Write: the Diary's, and the class's from me. */
-export async function todayEntries(ctx: AppContext, ownerId: string): Promise<TodayEntries> {
+/** My entries for my day so far (D43), for + New and + Write: the Diary's, and one class's from me. */
+export async function todayEntries(
+  ctx: AppContext,
+  ownerId: string,
+  asked?: string,
+): Promise<TodayEntries> {
+  const classId = await classFor(ctx.db, ownerId, asked);
   const { day } = await todayOf(ctx, ctx.db, ownerId);
   const [diary, shared, written] = await Promise.all([
-    writtenOn(ctx.db, ownerId, day, 'diary'),
-    classPlaceHolder(ctx.db, ownerId, day),
-    writtenOn(ctx.db, ownerId, day, 'class'),
+    writtenOn(ctx.db, ownerId, day, null),
+    classPlaceHolder(ctx.db, ownerId, day, classId),
+    writtenOn(ctx.db, ownerId, day, classId),
   ]);
   // A Diary entry shared today is the class's entry even if a Class draft waits behind it.
   return { date: day, diary, class: shared ?? written };
@@ -298,12 +327,18 @@ export async function todayEntries(ctx: AppContext, ownerId: string): Promise<To
  * posted (one taken back was seen, and keeps its date), which moves to today, text and all, so I carry on with it (only a never-posted Class draft's date
  * may move: nobody has seen it); otherwise null, and the app starts a new one.
  */
-export async function openTodayInClass(ctx: AppContext, ownerId: string): Promise<string | null> {
+export async function openTodayInClass(
+  ctx: AppContext,
+  ownerId: string,
+  asked?: string,
+): Promise<string | null> {
   return ctx.db.transaction(async (tx) => {
     await lockWriter(tx, ownerId);
+    const classId = await classToPostIn(tx, ownerId, asked);
     const { day } = await todayOf(ctx, tx, ownerId);
     const today =
-      (await classPlaceHolder(tx, ownerId, day)) ?? (await writtenOn(tx, ownerId, day, 'class'));
+      (await classPlaceHolder(tx, ownerId, day, classId)) ??
+      (await writtenOn(tx, ownerId, day, classId));
     if (today) return today;
     const [waiting] = await tx
       .select({ id: documents.id })
@@ -312,6 +347,7 @@ export async function openTodayInClass(ctx: AppContext, ownerId: string): Promis
         and(
           eq(documents.ownerId, ownerId),
           eq(documents.origin, 'class'),
+          eq(documents.classId, classId),
           isNull(documents.firstSubmittedAt),
           // Never posted: posting sets this, and taking back leaves it, so an entry once seen keeps its date.
           isNull(documents.accessDecidedAt),
@@ -331,12 +367,22 @@ export async function openTodayInClass(ctx: AppContext, ownerId: string): Promis
 }
 
 /**
- * Who else of the writer's has the class's place on this entry's day (D43), for the owner's who-can-read
- * choice; null for Class entries and homework responses, which that choice doesn't offer.
+ * The classes where another entry of the writer's has the place on this entry's day (D43), for the owner's
+ * who-can-read choice; none for Class entries and homework responses, which that choice doesn't offer.
  */
-export async function classDayTakenBy(ctx: AppContext, row: DocumentRow): Promise<string | null> {
-  if (row.origin !== 'diary') return null;
-  return classPlaceHolder(ctx.db, row.ownerId, row.diaryDate, row.id);
+export async function classesTaken(ctx: AppContext, row: DocumentRow): Promise<string[]> {
+  if (row.origin !== 'diary') return [];
+  const rows = await ctx.db
+    .selectDistinct({ classId: documents.classId })
+    .from(documents)
+    .where(
+      and(
+        countsTowardDay(row.ownerId, row.diaryDate),
+        or(eq(documents.access, 'course'), sql`${documents.unsharedByLeaderAt} IS NOT NULL`),
+        ne(documents.id, row.id),
+      ),
+    );
+  return rows.flatMap((r) => (r.classId ? [r.classId] : []));
 }
 
 /**
@@ -415,8 +461,13 @@ export async function submitDocument(
     // A Class entry (D43) is posted to the class: the first 提交 shares it, and so does the next change after a
     // leader stopped sharing it. Posting needs the class's place for its day.
     const classEntry = current.origin === 'class';
-    if (classEntry && !current.firstSubmittedAt) {
-      const holder = await classPlaceHolder(tx, ownerId, current.diaryDate, id);
+    const firstAnswer = current.origin === 'homework' && !current.firstSubmittedAt;
+    if (((classEntry && current.access !== 'course') || firstAnswer) && current.classId) {
+      // Posting needs its author still in the class, and the class not archived.
+      await classToPostIn(tx, ownerId, current.classId);
+    }
+    if (classEntry && !current.firstSubmittedAt && current.classId) {
+      const holder = await classPlaceHolder(tx, ownerId, current.diaryDate, current.classId, id);
       if (holder) throw dayHasSharedEntry(holder);
     }
     const posting =
@@ -466,6 +517,8 @@ export async function submitDocument(
         // An update with a change (text or voice notes) is what a leader's unshare waits for (an unchanged
         // 更新 returned above).
         unsharedByLeaderAt: null,
+        // That also frees the place a Diary entry held in the class it was taken out of.
+        ...(current.origin === 'diary' && current.access === 'private' ? { classId: null } : {}),
         ...posting,
         ...clearDraft,
         updatedAt: now,
@@ -547,6 +600,7 @@ export async function withdrawDocument(
         firstSubmittedAt: null,
         lastSubmittedAt: null,
         access: 'private',
+        ...(current.origin === 'diary' && !current.unsharedByLeaderAt ? { classId: null } : {}),
         accessDecidedBy: ownerId,
         accessDecidedAt: now,
         updatedAt: now,
@@ -603,6 +657,7 @@ export async function listOwnMonth(ctx: AppContext, ownerId: string, month: stri
       hasDraft: sql<boolean>`${documents.draftCt} IS NOT NULL OR ${pendingAudioExists}`,
       access: documents.access,
       origin: documents.origin,
+      classId: documents.classId,
       commentCount: sql<number>`(count(${comments.id}) FILTER (WHERE ${comments.state} = 'submitted'))::int`,
       unseen: sql<number>`(count(${comments.id}) FILTER (WHERE ${comments.state} = 'submitted' AND ${comments.seenByOwnerAt} IS NULL))::int`,
     })
@@ -623,6 +678,7 @@ export async function listOwnMonth(ctx: AppContext, ownerId: string, month: stri
           : ('submitted' as const),
       access: r.access,
       origin: r.origin,
+      classId: r.classId,
       commentCount: r.commentCount,
       hasUnseenComment: r.unseen > 0,
     })),

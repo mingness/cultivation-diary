@@ -1,5 +1,6 @@
 /**
- * Class (班級; FRONTEND.md §4.9, spec §6.7, D42): announcements, homework prompts and the entries members shared,
+ * Community (社群; FRONTEND.md §4.9, spec §6.7, D42): a tab for each of my classes and one for Everyone (D53). A tab
+ * holds its announcements, homework prompts and the entries members shared,
  * one month at a time as one feed. Pinned announcements sit above it in every month; a class admin's own
  * announcement drafts above that, and above everything the homework I still have to do (To do, D42), which
  * shows nowhere else until I answer or hide it.
@@ -8,22 +9,27 @@
  * comments, my comment and Stop sharing; Unread lists what they haven't read yet, paged, in place of the month;
  * and a COURSE_LEADER has To leaders, the month's entries sent to leaders alone, which show nowhere else.
  *
- * The filters live in the address, so a filtered view can be shared or returned to. The calendar shows under
+ * What someone may do in a tab follows their role in that class, not their highest one. Everyone has no homework,
+ * so no To do, and nothing is sent to its leaders alone.
+ *
+ * The tab and filters live in the address, so a filtered view can be shared or returned to. The calendar shows under
  * every type, with a dot of its own colour for each kind; the day narrows announcements and entries alike, the
  * author entries only. Pinned announcements stay above whatever the day, so they get no dot.
  */
+import { useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { isClassAdmin, type AnnouncementSummary } from '@diary/shared';
+import type { AnnouncementSummary, MyClass } from '@diary/shared';
 import { useAnnouncements, useOpenHomework } from '../../api/announcements.js';
 import { useOpenDocuments } from '../../api/diary.js';
 import { useLeaderDocuments, useUnreadCount } from '../../api/leader.js';
-import { useMe } from '../../api/session.js';
+import { useFreshSession } from '../../api/session.js';
 import { Button } from '../../components/Button.js';
 import { Calendar } from '../../components/Calendar.js';
 import { Chip } from '../../components/Chip.js';
 import { SegmentedControl } from '../../components/Field.js';
 import { FilterLayout } from '../../components/FilterLayout.js';
 import { Icon } from '../../components/Icon.js';
+import { Notice } from '../../components/Notice.js';
 import { Pagination } from '../../components/Pagination.js';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.js';
 import { changes, UnsavedGuard } from '../../components/UnsavedGuard.js';
@@ -31,8 +37,12 @@ import { useI18n } from '../../i18n/index.js';
 import { formatDiaryDate, formatMonth, parseMonth, userDay, userMonth } from '../../lib/dates.js';
 import { EntryFeed, FeedEntry, WhenNear } from '../diary/EntryFeed.js';
 import feedStyles from '../diary/EntryFeed.module.css';
+import { writePref } from '../../lib/storage.js';
 import { applyFilter, authorsOf, dayCounts, type Author } from '../diary/openFilter.js';
-import { AnnouncementCard, editPath } from './AnnouncementCard.js';
+import { AnnouncementCard } from './AnnouncementCard.js';
+import { ClassTabs } from './ClassTabs.js';
+import { announcementEditPath } from './paths.js';
+import { runs, TAB_PREF, usePlaceNames, useTab } from './places.js';
 import { ToDo } from './ToDo.js';
 import { WriteInClass } from './WriteInClass.js';
 import {
@@ -90,22 +100,36 @@ function parsePositive(value: string | null, fallback: number, max: number): num
 }
 
 export function ClassScreen() {
-  const me = useMe();
-  const admin = isClassAdmin(me.role);
   const [params] = useSearchParams();
-  const unread = admin && params.get('unread') === 'true';
+  const tab = useTab(params.get('class'));
+  // Someone added to a class since the app was opened sees its tab.
+  useFreshSession();
+  useEffect(() => {
+    if (!tab.archived) writePref(TAB_PREF, tab.id);
+  }, [tab]);
+  const unread = runs(tab) && params.get('unread') === 'true';
   return (
     // Changing what the feed shows unmounts its comment editors: ask first if one has unsaved changes.
-    <UnsavedGuard leaves={changes('type', 'date', 'user', 'month', 'unread', 'page', 'size')}>
-      {unread ? <UnreadClass /> : <MonthClass />}
+    <UnsavedGuard
+      leaves={changes('class', 'type', 'date', 'user', 'month', 'unread', 'page', 'size')}
+    >
+      {unread ? <UnreadClass tab={tab} /> : <MonthClass tab={tab} />}
     </UnsavedGuard>
   );
 }
 
 /** Class admins' Unread button: the count, and pressing it again while showing it refreshes the list. */
-function UnreadButton({ active, onClick }: { active: boolean; onClick: () => void }) {
+function UnreadButton({
+  tab,
+  active,
+  onClick,
+}: {
+  tab: MyClass;
+  active: boolean;
+  onClick: () => void;
+}) {
   const { t } = useI18n();
-  const count = useUnreadCount().data;
+  const count = useUnreadCount(tab.id).data;
   return (
     <div className={styles.quickFilters}>
       <Button
@@ -121,15 +145,15 @@ function UnreadButton({ active, onClick }: { active: boolean; onClick: () => voi
 }
 
 /** What this class admin hasn't read since it was last submitted (90 days), paged, in review. */
-function UnreadClass() {
+function UnreadClass({ tab }: { tab: MyClass }) {
   const { t } = useI18n();
   const [params, setParams] = useSearchParams();
   const page = parsePositive(params.get('page'), 1, 10_000);
   const size = parsePositive(params.get('size'), DEFAULT_SIZE, 100);
-  const list = useLeaderDocuments({ unread: 'true', page, size });
+  const list = useLeaderDocuments({ classId: tab.id, unread: 'true', page, size });
   const show = (next: { page: number; size: number }) =>
     setParams(
-      { unread: 'true', page: String(next.page), size: String(next.size) },
+      { class: tab.id, unread: 'true', page: String(next.page), size: String(next.size) },
       { replace: true },
     );
   const rows = list.data?.documents;
@@ -137,18 +161,24 @@ function UnreadClass() {
   const filters = (
     <>
       <UnreadButton
+        tab={tab}
         active
         // Again while showing it: refresh, since the unread list holds still while reading.
         onClick={() => void list.refetch()}
       />
-      <Button small variant="quiet" onClick={() => setParams({}, { replace: true })}>
+      <Button small variant="quiet" onClick={() => setParams({ class: tab.id }, { replace: true })}>
         {t('class.backToMonth')}
       </Button>
     </>
   );
 
   return (
-    <FilterLayout title={t('class.title')} summary={t('review.unreadHeading')} filters={filters}>
+    <FilterLayout
+      title={t('class.title')}
+      tabs={<ClassTabs current={tab} />}
+      summary={t('review.unreadHeading')}
+      filters={filters}
+    >
       <h2>{t('review.unreadHeading')}</h2>
       <p className={styles.muted}>{t('review.unreadHint')}</p>
       {list.isPending ? (
@@ -176,23 +206,25 @@ function UnreadClass() {
   );
 }
 
-function MonthClass() {
+function MonthClass({ tab }: { tab: MyClass }) {
   const { t, lang } = useI18n();
-  const me = useMe();
-  const admin = isClassAdmin(me.role);
-  const leader = me.role === 'COURSE_LEADER';
+  const names = usePlaceNames();
+  const admin = runs(tab);
   const [params, setParams] = useSearchParams();
   const month = parseMonth(params.get('month')) ?? userMonth(new Date());
-  const type = parseClassType(params.get('type'), leader);
+  const type = parseClassType(params.get('type'), tab);
   const shows = typeShows(type);
   const date = params.get('date')?.startsWith(month) ? params.get('date') : null;
   const user = shows.announcements && !shows.shared ? null : params.get('user');
 
-  const shared = useOpenDocuments(month, shows.shared);
-  const toLeaders = useLeaderDocuments({ month, audience: 'leaders' }, shows.leaders);
-  const announcements = useAnnouncements(month, shows.announcements);
+  const shared = useOpenDocuments(tab.id, month, shows.shared);
+  const toLeaders = useLeaderDocuments(
+    { classId: tab.id, month, audience: 'leaders' },
+    shows.leaders,
+  );
+  const announcements = useAnnouncements(tab.id, month, shows.announcements);
   // Homework I still have to do sits in To do alone until answered or hidden (D42).
-  const todo = useOpenHomework();
+  const todo = useOpenHomework(tab.id, !tab.everyone && !tab.archived);
   const todoItems = type === 'all' || type === 'homework' ? (todo.data?.homework ?? []) : [];
   const entryQuery = shows.leaders ? toLeaders : shared;
   const rows: readonly ClassEntryRow[] = shows.leaders
@@ -235,10 +267,10 @@ function MonthClass() {
     unread?: boolean;
   }) {
     if (next.unread) {
-      setParams({ unread: 'true' }, { replace: true });
+      setParams({ class: tab.id, unread: 'true' }, { replace: true });
       return;
     }
-    const values: Record<string, string> = { month: next.month ?? month };
+    const values: Record<string, string> = { class: tab.id, month: next.month ?? month };
     const nextType = next.type ?? type;
     const nextDate = next.date === undefined ? date : next.date;
     const nextUser = next.user === undefined ? user : next.user;
@@ -250,6 +282,7 @@ function MonthClass() {
 
   const filtered = date !== null || author !== null;
   const summary = [
+    names.tab(tab),
     formatMonth(month, lang),
     t(TYPE_LABEL[type]),
     date ? formatDiaryDate(date, lang) : null,
@@ -261,11 +294,11 @@ function MonthClass() {
   const withEntries = shows.shared || shows.leaders;
   const filters = (
     <>
-      {admin && <UnreadButton active={false} onClick={() => set({ unread: true })} />}
+      {admin && <UnreadButton tab={tab} active={false} onClick={() => set({ unread: true })} />}
       <SegmentedControl<ClassType>
         legend={t('class.type')}
         name="class-type"
-        options={classTypesFor(leader).map((value) => ({
+        options={classTypesFor(tab).map((value) => ({
           value,
           label: t(TYPE_LABEL[value]),
         }))}
@@ -304,7 +337,7 @@ function MonthClass() {
 
   const pending =
     (withEntries && entryQuery.isPending) ||
-    (shows.announcements && (announcements.isPending || todo.isPending));
+    (shows.announcements && (announcements.isPending || todo.isLoading));
   const failed =
     withEntries && entryQuery.isError
       ? entryQuery
@@ -360,10 +393,18 @@ function MonthClass() {
   }
 
   return (
-    <FilterLayout title={t('class.title')} summary={summary} filters={filters}>
-      <div className={styles.top}>
-        <WriteInClass admin={admin} />
-      </div>
+    <FilterLayout
+      title={t('class.title')}
+      tabs={<ClassTabs current={tab} />}
+      summary={summary}
+      filters={filters}
+    >
+      {tab.archived && <Notice kind="info">{t('class.archivedNote', { name: tab.name })}</Notice>}
+      {!tab.archived && (
+        <div className={styles.top}>
+          <WriteInClass tab={tab} />
+        </div>
+      )}
       {content}
     </FilterLayout>
   );
@@ -398,7 +439,7 @@ function Drafts({ drafts }: { drafts: readonly AnnouncementSummary[] }) {
         {drafts.map((d) => (
           <li key={d.id} className={styles.draft}>
             <Chip tone="amber">{t('class.draftChip')}</Chip>
-            <Link to={editPath(d.id)}>{d.title || t('entry.untitled')}</Link>
+            <Link to={announcementEditPath(d.id)}>{d.title || t('entry.untitled')}</Link>
           </li>
         ))}
       </ul>

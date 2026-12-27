@@ -30,6 +30,7 @@ import {
   SaveDocumentRequest,
   TodayClassEntry,
   TodayEntries,
+  TodayQuery,
 } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { Capability } from '../domain/authz/policy.js';
@@ -141,10 +142,11 @@ export function documentRoutes(app: FastifyInstance, ctx: AppContext): void {
         summary:
           'My entries for my day so far (D43): today’s Diary entry, and the entry the class has from me today ' +
           '(written in Class, or a Diary entry shared with it). Null where there is none yet.',
+        querystring: TodayQuery,
         response: { 200: TodayEntries },
       },
     },
-    async (request) => todayEntries(ctx, authOf(request).user.id),
+    async (request) => todayEntries(ctx, authOf(request).user.id, request.query.classId),
   );
 
   routes.post(
@@ -156,10 +158,13 @@ export function documentRoutes(app: FastifyInstance, ctx: AppContext): void {
         summary:
           'The entry to open as today’s in Class (D43): today’s, or else my newest Class draft never posted, ' +
           'which moves to today so I can carry on with it; null when there is neither, so the app starts one.',
+        querystring: TodayQuery,
         response: { 200: TodayClassEntry },
       },
     },
-    async (request) => ({ id: await openTodayInClass(ctx, authOf(request).user.id) }),
+    async (request) => ({
+      id: await openTodayInClass(ctx, authOf(request).user.id, request.query.classId),
+    }),
   );
 
   routes.get(
@@ -473,7 +478,7 @@ export function documentRoutes(app: FastifyInstance, ctx: AppContext): void {
         authOf(request).actor,
         request.params.id,
         request.body.action === 'share'
-          ? { kind: 'share', scope: request.body.scope }
+          ? { kind: 'share', scope: request.body.scope, classId: request.body.classId }
           : { kind: 'unshare' },
       ),
     }),
