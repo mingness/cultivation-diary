@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "palette" text DEFAULT 'paper' NOT NULL;

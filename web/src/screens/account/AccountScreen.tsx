@@ -19,7 +19,14 @@ import { DevicesSection } from './DevicesSection.js';
 import { PasswordButton } from './PasswordSheet.js';
 import { ProfileSection } from './ProfileSection.js';
 import { TotpChangeButton } from './TotpChangeSheet.js';
-import { FONT_SIZES, type Appearance, type FontSize, type Theme } from '../../lib/appearance.js';
+import {
+  FONT_SIZES,
+  PALETTES,
+  type Appearance,
+  type FontSize,
+  type Palette,
+  type Theme,
+} from '../../lib/appearance.js';
 import { useLogout } from './useLogout.js';
 import styles from './AccountScreen.module.css';
 
@@ -154,6 +161,16 @@ function AppearanceSection() {
           { value: 'dark', label: t('account.themeDark') },
           { value: 'system', label: t('account.themeSystem') },
         ]}
+      />
+      <SegmentedControl<Palette>
+        legend={t('account.palette')}
+        name="palette"
+        value={picked.palette ?? me.palette}
+        onChange={(palette) => change({ palette })}
+        options={PALETTES.map((palette) => ({
+          value: palette,
+          label: t(`account.palette.${palette}`),
+        }))}
       />
     </section>
   );

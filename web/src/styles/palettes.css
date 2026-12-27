@@ -1,0 +1,99 @@
+/*
+ * Colour palettes (D54, FRONTEND.md §2.1): each changes the backgrounds, borders, secondary text and main accent of
+ * tokens.css, whose own values are the default, Paper. Status and leader colours carry meaning, so no palette
+ * changes them. Dark values appear twice, as in tokens.css: for a device in dark mode, and for a user who chose
+ * dark. web/test/palettes.test.ts checks that the two agree and that every palette stays readable.
+ */
+
+:root[data-palette='lotus'] {
+  --bg: #f8f1f2;
+  --surface-2: #f2e6e8;
+  --muted: #695a5e;
+  --border: #dfcacf;
+  --primary: #8a4560;
+  --primary-soft: #f5e3e8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-palette='lotus']:not([data-theme='light']) {
+    --bg: #1b1517;
+    --surface: #261e21;
+    --surface-2: #32282b;
+    --muted: #baa7ac;
+    --border: #453539;
+    --primary: #e0a0b4;
+    --primary-soft: #3d2a31;
+  }
+}
+
+:root[data-palette='lotus'][data-theme='dark'] {
+  --bg: #1b1517;
+  --surface: #261e21;
+  --surface-2: #32282b;
+  --muted: #baa7ac;
+  --border: #453539;
+  --primary: #e0a0b4;
+  --primary-soft: #3d2a31;
+}
+
+:root[data-palette='bamboo'] {
+  --bg: #f2f4ec;
+  --surface-2: #e7ebde;
+  --muted: #59604f;
+  --border: #cad2bd;
+  --primary: #4d6232;
+  --primary-soft: #e5ecd8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-palette='bamboo']:not([data-theme='light']) {
+    --bg: #151812;
+    --surface: #1e221a;
+    --surface-2: #292e23;
+    --muted: #a9b29c;
+    --border: #383f30;
+    --primary: #b3c98a;
+    --primary-soft: #2c3522;
+  }
+}
+
+:root[data-palette='bamboo'][data-theme='dark'] {
+  --bg: #151812;
+  --surface: #1e221a;
+  --surface-2: #292e23;
+  --muted: #a9b29c;
+  --border: #383f30;
+  --primary: #b3c98a;
+  --primary-soft: #2c3522;
+}
+
+:root[data-palette='lake'] {
+  --bg: #eff3f6;
+  --surface-2: #e3eaef;
+  --muted: #545f69;
+  --border: #c5d0d9;
+  --primary: #36607a;
+  --primary-soft: #dfeaf1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-palette='lake']:not([data-theme='light']) {
+    --bg: #13171a;
+    --surface: #1c2126;
+    --surface-2: #272d33;
+    --muted: #a2afba;
+    --border: #353e46;
+    --primary: #93bcd6;
+    --primary-soft: #233340;
+  }
+}
+
+:root[data-palette='lake'][data-theme='dark'] {
+  --bg: #13171a;
+  --surface: #1c2126;
+  --surface-2: #272d33;
+  --muted: #a2afba;
+  --border: #353e46;
+  --primary: #93bcd6;
+  --primary-soft: #233340;
+}

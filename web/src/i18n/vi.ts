@@ -111,6 +111,12 @@ export const vi: Messages = {
   'account.themeLight': 'Sáng',
   'account.themeDark': 'Tối',
   'account.themeSystem': 'Theo thiết bị',
+  // For the reviewer: the four colour palettes (D54), named after things in nature.
+  'account.palette': 'Màu sắc',
+  'account.palette.paper': 'Giấy',
+  'account.palette.lotus': 'Hoa sen',
+  'account.palette.bamboo': 'Tre',
+  'account.palette.lake': 'Hồ',
   'account.logout': 'Đăng xuất',
 
   // Screen names (D38, 2026-11-16; the diary's back to its name 2026-12-09): drafted, for the reviewer.

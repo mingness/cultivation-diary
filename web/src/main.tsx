@@ -8,6 +8,7 @@ import { applyAppearance, cachedAppearance } from './lib/appearance.js';
 import { captureInstallOffer } from './lib/install.js';
 import { createQueryClient } from './lib/query.js';
 import './styles/tokens.css';
+import './styles/palettes.css';
 import './styles/base.css';
 
 // Before the first render, so the page never flashes at the wrong size or in the wrong theme.

@@ -1,6 +1,6 @@
 /** The account page (spec §4.4): profile, appearance, password and signed-in devices. */
 import { z } from 'zod';
-import { Email, FontSize, Password, Profile, Theme } from './auth.js';
+import { Email, FontSize, Palette, Password, Profile, Theme } from './auth.js';
 
 /** Any of these may be sent; what's left out stays as it is. The username never changes. */
 export const UpdateMeRequest = z.object({
@@ -8,6 +8,7 @@ export const UpdateMeRequest = z.object({
   profile: Profile.optional(),
   fontSize: FontSize.optional(),
   theme: Theme.optional(),
+  palette: Palette.optional(),
 });
 
 /** The client checks the confirmation too (spec §4.4: "两次密码输入不同"); the server refuses a mismatch anyway. */

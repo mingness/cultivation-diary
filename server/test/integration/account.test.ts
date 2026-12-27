@@ -64,11 +64,13 @@ describe('profile and appearance', () => {
       email: 'lin@example.com',
       fontSize: 18,
       theme: 'system',
+      palette: 'paper',
     });
 
     const res = await call(me, 'PUT', '/api/me', {
       fontSize: 22,
       theme: 'dark',
+      palette: 'lake',
       role: 'SYS_ADMIN',
       username: 'renamed',
     });
@@ -77,6 +79,7 @@ describe('profile and appearance', () => {
       role: 'NORMAL_USER',
       fontSize: 22,
       theme: 'dark',
+      palette: 'lake',
       profile,
       email: 'lin@example.com',
     });

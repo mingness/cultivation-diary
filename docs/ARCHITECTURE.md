@@ -123,7 +123,8 @@ users
   reset_pending BOOL                      -- §4.3 lock-out: login refused, old hash kept until an admin resets
   totp_secret_ct/nonce NULL, totp_enabled_at NULL    -- secret encrypted with the profile DEK; required for SYS_ADMIN
   totp_last_step NULL                     -- last accepted code's time step, so a code can't be replayed
-  font_size SMALLINT DEFAULT 18, theme ENUM(light, dark, system) DEFAULT system
+  font_size SMALLINT DEFAULT 18, theme ENUM(light, dark, system) DEFAULT system,
+  palette TEXT DEFAULT 'paper'   -- D54; the list is `Palette` in shared/, the colours are in the web app's CSS
   time_zone NULL                          -- D45; the device's IANA zone, latest seen, for jobs and email
   deleted_at NULL                         -- D47; a deleted account is never removed: it can't sign in, its writing stays
   profile_ct, profile_nonce, profile_dek_wrapped     -- {name, phone, contact, photo} (D49)
@@ -1696,4 +1697,5 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D51 | Signing in without passwords | **Agreed** (2026-12-27; Phase M): members, TAs and leaders sign in with an email or phone number and a one-time code: emailed, issued by a class admin (students with no email only) or a SYS_ADMIN and passed on by hand, or shown on another signed-in device. **SYS_ADMINs keep a password**, now at least 14 characters and checked for strength, plus the authenticator (D12); no code works for them. No SMS or WeChat login. Remembered devices unchanged: 90 days, renewed by use (30 for class admins and SYS_ADMINs). §8.19 |
 | D52 | Usernames | **Agreed** (2026-12-27; Phase M): kept internally, random for new accounts, never made from a name or email; Name required. §8.19 |
 | D53 | Several classes and Everyone | **Agreed and built** (2026-12-27): Class is renamed Community, with a tab for each of my classes and one for Everyone (announcements and entries, no homework, run by all leaders and TAs). SYS_ADMINs create classes and assign leaders and TAs; a class's admins add its students. Roles belong to a class. An entry is in one place at a time (`documents.class_id` instead of D46's `document_shares`). §8.20 |
+| D54 | Colour palettes | **Agreed and built** (2026-12-27): four named palettes (Paper, the default; Lotus; Bamboo; Lake), saved per user beside the theme, each with a light and a dark version. No free colour picker: every pair is checked for contrast. Status and leader colours never change. FRONTEND.md §2.1 |
 | F1–F6 | Frontend decisions | **Agreed**: see FRONTEND.md §11 |

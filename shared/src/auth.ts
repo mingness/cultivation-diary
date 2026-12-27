@@ -54,6 +54,9 @@ export type Profile = z.infer<typeof Profile>;
 
 export const Theme = z.enum(['light', 'dark', 'system']);
 export type Theme = z.infer<typeof Theme>;
+/** The app's colours (D54), each with a light and a dark version; `paper` is the default. */
+export const Palette = z.enum(['paper', 'lotus', 'bamboo', 'lake']);
+export type Palette = z.infer<typeof Palette>;
 export const FontSize = z.union([z.literal(16), z.literal(18), z.literal(20), z.literal(22)]);
 
 export const CaptchaAnswer = z.object({
@@ -81,6 +84,7 @@ export const SessionUser = z.object({
   role: Role,
   fontSize: FontSize,
   theme: Theme,
+  palette: Palette,
 });
 export type SessionUser = z.infer<typeof SessionUser>;
 

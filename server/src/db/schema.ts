@@ -69,6 +69,8 @@ export const users = pgTable(
     totpPendingNonce: bytea('totp_pending_nonce'),
     fontSize: smallint('font_size').notNull().default(18),
     theme: themeEnum('theme').notNull().default('system'),
+    /** A `Palette` key (D54); text, so adding one to shared/ and the CSS needs no migration. */
+    palette: text('palette').notNull().default('paper'),
     /**
      * The IANA time zone the user's device last sent (D45), canonical. Their day, which dates entries and resets
      * daily limits, is computed in it; null until a device has sent one (then UTC is used).
