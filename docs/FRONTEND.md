@@ -89,9 +89,8 @@ meaning. Light / dark:
 
 
 - **The menu names the page (2026-12-27):** the current item is highlighted (tinted, bold, with an edge), and the
-  screens that are menu destinations show no title row of their own, which gives the space to their content. On
-  phones the page's name takes the app name's place in the top bar; the app name shows on desktop and the
-  sign-in pages. Each screen keeps its `h1` for screen readers (`visually-hidden`). A visible title stays where it says
+  screens that are menu destinations show no title row of their own, which gives the space to their content. The
+  app name stays in the top bar on every page. Each screen keeps its `h1` for screen readers (`visually-hidden`). A visible title stays where it says
   more than the menu: what is recited on 持誦, and sub-pages such as Classes or Activity.
 - **持誦 only when switched on (2026-12-09):** the tab, `/count` and `/admin/count` exist only while the
   server has `RECITATION_ENABLED=true` (ARCHITECTURE.md §8.5); it is off for now.
@@ -146,7 +145,7 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 
 ### 4.2 My diary (users and leaders)
 
-- **Top:** the 撰寫日記 button, full width, then the **Show** filter, then month navigation (« ‹ 2026 年 10 月 › »,
+- **Top:** the 撰寫日記 button ("Write a diary entry"; 編輯今天的日記 once today's exists), full width, then the **Show** filter, then month navigation (« ‹ 2026 年 10 月 › »,
   year jumps at the ends).
 - **Show (D42, 2026-12-09):** **Diary entries** (default) or **All my writing**, which adds my Class entries
   and homework responses (`?show=all`). Announcements and prompts are class upkeep and never appear here; homework still to

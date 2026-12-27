@@ -132,7 +132,8 @@ export const vi: Messages = {
   'month.nextYear': 'Năm sau',
 
   'diary.title': 'Nhật ký của tôi',
-  'diary.write': 'Viết bài',
+  'diary.write': 'Viết nhật ký', // 2026-12-27, for the reviewer (was Viết bài)
+  'diary.editToday': 'Sửa nhật ký hôm nay', // for the reviewer
   'diary.today': 'Bài hôm nay', // D43, for the reviewer
   'diary.empty': 'Tháng này chưa có bài nào',
   'diary.emptyAll': 'Tháng này bạn chưa viết gì', // D42, for the reviewer

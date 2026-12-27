@@ -1,11 +1,11 @@
 /**
- * The signed-in frame (FRONTEND.md §3): the page's name (on desktop the app's) and language toggle on top, and the
+ * The signed-in frame (FRONTEND.md §3): the app name and language toggle on top, and the
  * role's few destinations, always visible with an icon and a label. The menu names the page, so a screen that is a
  * destination keeps its own heading for screen readers only. A bottom tab bar on phones and tablets; the same
  * links in the top bar from 1024 px.
  */
 import type { ReactNode } from 'react';
-import { NavLink, useLocation, useMatches } from 'react-router';
+import { NavLink, useMatches } from 'react-router';
 import { useAlertStatus, useWaitingResets } from '../api/admin.js';
 import { useUnreadAnnouncements } from '../api/announcements.js';
 import type { Role } from '@diary/shared';
@@ -97,21 +97,11 @@ export function AppShell({
   const items = recitation ? NAV[role] : NAV[role].filter((item) => item !== COUNT);
   const isDetail = useRouteFlag('detail');
   const isWide = useRouteFlag('wide');
-  const { pathname } = useLocation();
-  const current = items.find((item) => pathname === item.to || pathname.startsWith(`${item.to}/`));
   return (
     <>
       <InstallSuggestion />
       <header className={styles.header}>
-        <span className={`${styles.brand} ${current ? styles.wideOnly : ''}`}>
-          {t('app.title')}
-        </span>
-        {current && (
-          // Phones have the menu at the bottom, so its choice is named here too. Screen readers get the heading.
-          <span className={`${styles.brand} ${styles.pageName}`} aria-hidden="true">
-            {t(current.label)}
-          </span>
-        )}
+        <span className={styles.brand}>{t('app.title')}</span>
         <nav
           className={`${styles.nav} ${isDetail ? styles.navDetail : ''}`}
           aria-label={t('nav.label')}

@@ -105,7 +105,7 @@ test('write and save, send to the leaders, then publish changes with the earlier
   await item.scrollIntoViewIfNeeded();
   await expect(item).toContainText(t('chip.visibleLeaders'));
   // One Diary entry a day (D43): the write button now opens this one.
-  await page.getByRole('link', { name: t('diary.today') }).click();
+  await page.getByRole('link', { name: t('diary.editToday') }).click();
   await expect(page).toHaveURL(SAVED);
   await expect(page.getByLabel(t('editor.title'))).toHaveValue(title);
 });

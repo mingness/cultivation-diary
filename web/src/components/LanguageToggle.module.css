@@ -28,3 +28,10 @@
 .option:focus-visible {
   outline-offset: -3px;
 }
+
+/* Narrow phones: leave the app's name beside it enough room for its longest word at the largest text size. */
+@media (max-width: 400px) {
+  .option {
+    padding: 0 var(--space-2);
+  }
+}

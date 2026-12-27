@@ -120,7 +120,8 @@ export const en: Messages = {
   'month.nextYear': 'Next year',
 
   'diary.title': 'My diary',
-  'diary.write': 'Write an entry',
+  'diary.write': 'Write a diary entry',
+  'diary.editToday': 'Edit today’s diary entry',
   'diary.today': 'Today’s entry',
   'diary.empty': 'No entries this month yet',
   'diary.emptyAll': 'Nothing written this month yet',

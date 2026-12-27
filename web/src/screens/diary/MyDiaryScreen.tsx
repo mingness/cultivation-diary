@@ -66,7 +66,7 @@ export function MyDiaryScreen() {
         className={buttonClass('primary', { wide: true })}
       >
         <Icon name="pen" />
-        {t(todays ? 'diary.today' : 'diary.write')}
+        {t(todays ? 'diary.editToday' : 'diary.write')}
       </Link>
       <SegmentedControl<Show>
         legend={t('diary.show')}
