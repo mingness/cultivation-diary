@@ -130,6 +130,7 @@ This is a private diary platform with a supervision workflow:
 - Signed-in devices, each with a sign-out button.
 - Storage used: the total size of the user's entries (including drafts and history versions) and profile photo. Shown for information only; there is no storage limit (§5.5).
 - Theme: light / dark / follow the device.
+- Colours: Paper (default) / Lotus / Bamboo / Lake, each in light and dark. Status and leader colours stay the same in all of them.
 - SYS_ADMIN: set up / reset the authenticator app.
 - Logout.
 

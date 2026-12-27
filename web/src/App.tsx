@@ -65,7 +65,11 @@ function PrivateLayout() {
         if (session.status === 'enrol') return <EnrolScreen />;
         return (
           <>
-            <ApplyAppearance fontSize={session.me.fontSize} theme={session.me.theme} />
+            <ApplyAppearance
+              fontSize={session.me.fontSize}
+              theme={session.me.theme}
+              palette={session.me.palette}
+            />
             <AppShell role={session.me.role} recitation={session.features.recitation}>
               <Outlet />
             </AppShell>
@@ -76,9 +80,9 @@ function PrivateLayout() {
   );
 }
 
-/** Keeps the page in step with the signed-in user's saved text size and theme. */
-function ApplyAppearance({ fontSize, theme }: Parameters<typeof applyAppearance>[0]) {
-  useEffect(() => applyAppearance({ fontSize, theme }), [fontSize, theme]);
+/** Keeps the page in step with the signed-in user's saved text size, theme and palette. */
+function ApplyAppearance({ fontSize, theme, palette }: Parameters<typeof applyAppearance>[0]) {
+  useEffect(() => applyAppearance({ fontSize, theme, palette }), [fontSize, theme, palette]);
   return null;
 }
 

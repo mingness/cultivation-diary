@@ -43,11 +43,25 @@ just hue.
 | `--focus` | `#2F5D8C` | `#8DB4DE` | 3 px focus ring |
 | `--leader-0`…`5` | `#0F6B6B` `#6B3FA0` `#A3324F` `#2F5D8C` `#4A6A1A` `#9A4A12` | `#6FCFCF` `#C3A3EF` `#F19AB0` `#8DB4DE` `#A8CF73` `#F0A868` | each leader's own colour (D36): name, entry edge, comment cards; 5:1 or more as text on every surface |
 
+**Palettes (D54).** The table above is **Paper**, the default. A user can pick another under Me → Appearance; each has a
+light and a dark version, so it works with every theme choice. A palette changes only the tokens below
+(`styles/palettes.css`, switched by `[data-palette]`); status and leader colours never change, because they carry
+meaning. Light / dark:
+
+| Palette | `--bg` | `--surface` | `--surface-2` | `--muted` | `--border` | `--primary` | `--primary-soft` |
+|---|---|---|---|---|---|---|---|
+| Lotus | `#f8f1f2` / `#1b1517` | `#ffffff` / `#261e21` | `#f2e6e8` / `#32282b` | `#695a5e` / `#baa7ac` | `#dfcacf` / `#453539` | `#8a4560` / `#e0a0b4` | `#f5e3e8` / `#3d2a31` |
+| Bamboo | `#f2f4ec` / `#151812` | `#ffffff` / `#1e221a` | `#e7ebde` / `#292e23` | `#59604f` / `#a9b29c` | `#cad2bd` / `#383f30` | `#4d6232` / `#b3c98a` | `#e5ecd8` / `#2c3522` |
+| Lake | `#eff3f6` / `#13171a` | `#ffffff` / `#1c2126` | `#e3eaef` / `#272d33` | `#545f69` / `#a2afba` | `#c5d0d9` / `#353e46` | `#36607a` / `#93bcd6` | `#dfeaf1` / `#233340` |
+
+`web/test/palettes.test.ts` checks the contrast of every palette in both themes.
+
 ### 2.2 Type
 
 - **Fonts are system fonts only.** CJK web fonts run to megabytes and can't come from a CDN (§12.4).
   - UI: `"PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", system-ui, sans-serif`.
   - Diary and comment text: `"Songti TC", "Noto Serif TC", "Noto Serif CJK TC", "PMingLiU", serif`.
+  - The app's name in the header is in the UI face, bold (a serif until 2026-12-27: it looked too traditional).
   - Linux names its Noto fonts "CJK", hence both names.
   - **In English the Latin system fonts come first** (Segoe UI, Roboto, Noto Sans, Helvetica, Arial… and
     Georgia, Times New Roman, Noto Serif… for diary text), then the Chinese ones for any Chinese characters. A
@@ -269,7 +283,8 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
   Email (default) / Phone, showing only that field; Name and that field are required. The other contact, if
   given before, is kept as saved, so switching back needs no retyping (a SYS_ADMIN choosing Phone with no
   email is told alerts are emailed). Then 儲存.
-- **Appearance:** text size (with a live preview) and theme (淺色 / 深色 / 跟隨裝置).
+- **Appearance:** text size (with a live preview) theme (淺色 / 深色 / 跟隨裝置) and
+  colours (素紙 / 蓮花 / 竹林 / 湖水, D54).
 - **Storage used:** one information line under the name and username ("已使用 12.4 MB"), no limit or warning.
 - **Signed-in devices:** device name from the user agent, "this device" marker, last used, and 登出 for each; below them "如何加到手機主畫面" (opens the install how-to, with which
   browsers can install).
@@ -278,7 +293,7 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 - **Phase M (D51):** Add a device (shows a code, with its time left); a notice when a sign-in code was issued,
   by whom, and which device used it; a changed email asks for the code sent to it. Change password only for a SYS_ADMIN;
   the username is no longer shown.
-- **API:** `GET/PUT me` (including `fontSize`, `theme`), `POST me/password`, `GET/DELETE me/sessions`,
+- **API:** `GET/PUT me` (including `fontSize`, `theme`, `palette`), `POST me/password`, `GET/DELETE me/sessions`,
   `POST me/totp/*`.
 
 ### 4.7 Leader review: 批閱 (revised 2026-10-15; merged into 班級 2026-12-09, D42)
@@ -466,7 +481,7 @@ snapshot at 360 px and 1280 px.
    comment chip and replaces client-side diffing for the 有新批注 toast.
 2. **Leader list fields:** `myCommentState` and `otherLeaderCommented` per entry, computed in the list query.
 3. **Calendar counts:** a month → per-day count endpoint for submitted entries.
-4. **User preferences:** `users.theme` (`light | dark | system`) next to `font_size`.
+4. **User preferences:** `users.theme` (`light | dark | system`) and `users.palette` (D54) next to `font_size`.
 5. **Device labels:** derived from the user agent at login. No IP geolocation (it would need another
    dependency); the mockup's location text will be dropped.
 6. **Monthly counts per user** for the leader's 學員 list.

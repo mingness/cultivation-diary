@@ -4,7 +4,7 @@
  * request body.
  */
 import { and, eq, gt, isNull } from 'drizzle-orm';
-import { ErrorCode, type Profile, type Theme } from '@diary/shared';
+import { ErrorCode, type Palette, type Profile, type Theme } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { sessions, users } from '../db/schema.js';
 import { hashPassword, verifyPassword } from '../domain/auth/passwords.js';
@@ -20,6 +20,7 @@ export interface MeChanges {
   readonly profile?: Profile | undefined;
   readonly fontSize?: 16 | 18 | 20 | 22 | undefined;
   readonly theme?: Theme | undefined;
+  readonly palette?: Palette | undefined;
 }
 
 /** Saves whichever fields were sent and returns the updated row. */
@@ -38,6 +39,7 @@ export async function updateMe(
         ...(changes.email !== undefined ? { email: changes.email } : {}),
         ...(changes.fontSize !== undefined ? { fontSize: changes.fontSize } : {}),
         ...(changes.theme !== undefined ? { theme: changes.theme } : {}),
+        ...(changes.palette !== undefined ? { palette: changes.palette } : {}),
         ...sealed,
         updatedAt: ctx.clock(),
       })

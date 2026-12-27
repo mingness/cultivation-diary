@@ -14,6 +14,7 @@ import {
   LoginRequest,
   LoginResponse,
   OkResponse,
+  Palette,
   TotpCode,
   type SessionUser,
 } from '@diary/shared';
@@ -75,6 +76,8 @@ export function toSessionUser(user: UserRow): SessionUser {
     role: user.role,
     fontSize: user.fontSize as SessionUser['fontSize'],
     theme: user.theme,
+    // One that no longer exists falls back to the default rather than failing the sign-in.
+    palette: Palette.catch('paper').parse(user.palette),
   };
 }
 

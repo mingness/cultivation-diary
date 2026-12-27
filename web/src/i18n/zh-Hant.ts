@@ -98,6 +98,11 @@ export const zhHant = {
   'account.themeLight': '淺色',
   'account.themeDark': '深色',
   'account.themeSystem': '跟隨裝置',
+  'account.palette': '配色',
+  'account.palette.paper': '素紙',
+  'account.palette.lotus': '蓮花',
+  'account.palette.bamboo': '竹林',
+  'account.palette.lake': '湖水',
   'account.logout': '登出',
 
   'nav.diary': '日記',

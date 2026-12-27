@@ -183,6 +183,13 @@
       "when": 1798368152924,
       "tag": "0025_archived_classes",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798381536900,
+      "tag": "0026_palettes",
+      "breakpoints": true
     }
   ]
 }

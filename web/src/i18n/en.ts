@@ -101,6 +101,11 @@ export const en: Messages = {
   'account.themeLight': 'Light',
   'account.themeDark': 'Dark',
   'account.themeSystem': 'Follow device',
+  'account.palette': 'Colours',
+  'account.palette.paper': 'Paper',
+  'account.palette.lotus': 'Lotus',
+  'account.palette.bamboo': 'Bamboo',
+  'account.palette.lake': 'Lake',
   'account.logout': 'Sign out',
 
   'nav.diary': 'Diary',

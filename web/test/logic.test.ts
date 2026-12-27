@@ -8,9 +8,21 @@ import { secretFromUri } from '../src/screens/auth/EnrolScreen.js';
 
 describe('parseAppearance', () => {
   it('keeps valid cached values and replaces anything else with the defaults', () => {
-    expect(parseAppearance('22', 'dark')).toEqual({ fontSize: 22, theme: 'dark' });
-    expect(parseAppearance('19', 'blue')).toEqual({ fontSize: 18, theme: 'system' });
-    expect(parseAppearance(null, null)).toEqual({ fontSize: 18, theme: 'system' });
+    expect(parseAppearance('22', 'dark', 'lake')).toEqual({
+      fontSize: 22,
+      theme: 'dark',
+      palette: 'lake',
+    });
+    expect(parseAppearance('19', 'blue', 'neon')).toEqual({
+      fontSize: 18,
+      theme: 'system',
+      palette: 'paper',
+    });
+    expect(parseAppearance(null, null, null)).toEqual({
+      fontSize: 18,
+      theme: 'system',
+      palette: 'paper',
+    });
   });
 });
 
@@ -32,6 +44,7 @@ describe('sessionFromMe', () => {
       role,
       fontSize: 18,
       theme: 'system',
+      palette: 'paper',
       email: null,
       profile: { name: '', phone: '', photo: null, contact: 'email' },
       totpEnabled,

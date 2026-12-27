@@ -69,7 +69,7 @@ test(
   },
 );
 
-test('text size and theme are saved to the account and applied at once', async ({
+test('text size, theme and colours are saved to the account and applied at once', async ({
   userPage,
   t,
 }) => {
@@ -77,22 +77,28 @@ test('text size and theme are saved to the account and applied at once', async (
   const html = userPage.locator('html');
   await userPage.getByRole('radio', { name: t('account.size22'), exact: true }).check();
   await userPage.getByRole('radio', { name: t('account.themeDark'), exact: true }).check();
+  await userPage.getByRole('radio', { name: t('account.palette.lake'), exact: true }).check();
   await expect(html).toHaveCSS('font-size', '22px');
   await expect(html).toHaveAttribute('data-theme', 'dark');
+  // The page itself takes Lake's dark background, so the palette and the theme work together.
+  await expect(userPage.locator('body')).toHaveCSS('background-color', 'rgb(19, 23, 26)');
   await expectNoSidewaysScroll(userPage);
 
-  // Stored on the server: a device with nothing cached gets them back after sign-in. The two saves run one
+  // Stored on the server: a device with nothing cached gets them back after sign-in. The saves run one
   // after the other, so wait for them to finish before reloading.
   await userPage.waitForLoadState('networkidle');
   await userPage.evaluate(() => localStorage.clear());
   await userPage.reload();
   await expect(html).toHaveCSS('font-size', '22px');
   await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(html).toHaveAttribute('data-palette', 'lake');
 
   await userPage.getByRole('radio', { name: t('account.size18'), exact: true }).check();
   await userPage.getByRole('radio', { name: t('account.themeSystem'), exact: true }).check();
+  await userPage.getByRole('radio', { name: t('account.palette.paper'), exact: true }).check();
   await expect(html).toHaveCSS('font-size', '18px');
   await expect(html).not.toHaveAttribute('data-theme');
+  await expect(html).toHaveAttribute('data-palette', 'paper');
 });
 
 test('unknown addresses show "not found" inside the app', async ({ userPage, t }) => {

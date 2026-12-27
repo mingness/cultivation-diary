@@ -14,7 +14,6 @@
 .brand {
   font-weight: 700;
   font-size: var(--text-lg);
-  font-family: var(--font-serif);
   margin-right: auto;
 }
 

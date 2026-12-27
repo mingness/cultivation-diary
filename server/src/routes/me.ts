@@ -83,7 +83,7 @@ export function meRoutes(app: FastifyInstance, ctx: AppContext, throttles: AuthT
       schema: {
         tags: ME_TAG,
         summary:
-          'Save my email, profile (name, phone, photo), text size or theme; fields left out stay as they are. ' +
+          'Save my email, profile (name, phone, photo), text size, theme or colours; fields left out stay as they are. ' +
           'The username never changes.',
         body: UpdateMeRequest,
         response: { 200: MeResponse },
