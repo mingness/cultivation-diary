@@ -60,7 +60,7 @@ export function MyDiaryScreen() {
 
   return (
     <div className={styles.page}>
-      <h1>{t('diary.title')}</h1>
+      <h1 className="visually-hidden">{t('diary.title')}</h1>
       <Link
         to={todays ? `/diary/${todays}/edit` : '/diary/new/edit'}
         className={buttonClass('primary', { wide: true })}

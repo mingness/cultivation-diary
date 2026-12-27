@@ -28,7 +28,7 @@ export function FilterLayout({
   return (
     <div className={styles.layout}>
       <div className={styles.heading}>
-        <h1>{title}</h1>
+        <h1 className="visually-hidden">{title}</h1>
         {tabs}
       </div>
       {wide ? (

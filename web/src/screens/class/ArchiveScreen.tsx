@@ -12,7 +12,7 @@ export function ArchiveScreen() {
   const archived = useClasses().filter((c) => c.archived);
   return (
     <div className={styles.archive}>
-      <h1>{t('class.title')}</h1>
+      <h1 className="visually-hidden">{t('class.title')}</h1>
       <ClassTabs current="archive" />
       <h2>{t('class.archiveTitle')}</h2>
       {archived.length === 0 ? (
