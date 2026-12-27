@@ -9,16 +9,23 @@
  * stays under its name. A deleted account counts for nothing here, the last-admin rule included.
  */
 import { and, count, eq, inArray, isNotNull, isNull, ne, type SQL } from 'drizzle-orm';
-import { ErrorCode, type AdminUser, type Profile, type Role } from '@diary/shared';
+import {
+  ErrorCode,
+  type AdminUser,
+  type Profile,
+  type ProfileChange,
+  type Role,
+} from '@diary/shared';
 import type { AppContext } from '../context.js';
 import type { Db } from '../db/client.js';
 import { countSettings, users } from '../db/schema.js';
 import { generatePassword, hashPassword } from '../domain/auth/passwords.js';
 import { generateUsername } from '../domain/auth/usernames.js';
+import { accountRole } from '../domain/authz/roles.js';
 import { HttpError } from '../http-errors.js';
 import { placeUser } from './classes.js';
 import { idsMatching } from './people.js';
-import { displayName, openProfile, sealProfile } from './profiles.js';
+import { displayName, openProfile, resealProfile } from './profiles.js';
 import { revokeUserSessions } from './sessions.js';
 import { storageBytesByUser, storageBytesFor } from './storage.js';
 import {
@@ -44,7 +51,7 @@ export function toAdminUser(ctx: AppContext, row: UserRow, storageBytes: number)
   return {
     id: row.id,
     username: row.username,
-    role: row.role,
+    role: accountRole(row),
     status: row.deletedAt ? 'deleted' : row.resetPending ? 'reset_pending' : 'active',
     totpEnabled: row.totpEnabledAt !== null,
     email: row.email,
@@ -84,7 +91,10 @@ export interface UserSearch {
 export async function searchUsers(ctx: AppContext, search: UserSearch) {
   const conditions: SQL[] = [];
   if (search.q) conditions.push(inArray(users.id, await idsMatching(ctx, search.q)));
-  if (search.role) conditions.push(eq(users.role, search.role));
+  if (search.role === 'SYS_ADMIN') conditions.push(eq(users.isSysAdmin, true));
+  else if (search.role) {
+    conditions.push(eq(users.isSysAdmin, false), eq(users.highestRole, search.role));
+  }
   // Deleted accounts (D47) only when the filter asks for them.
   if (search.status === 'deleted') conditions.push(isNotNull(users.deletedAt));
   else {
@@ -176,7 +186,7 @@ async function lockAdmins(tx: Tx): Promise<number> {
   const rows = await tx
     .select({ id: users.id })
     .from(users)
-    .where(and(eq(users.role, 'SYS_ADMIN'), isNull(users.deletedAt)))
+    .where(and(eq(users.isSysAdmin, true), isNull(users.deletedAt)))
     .for('update');
   return rows.length;
 }
@@ -187,7 +197,7 @@ export async function adminUpdateUser(
   changes: {
     role?: Role | undefined;
     email?: string | null | undefined;
-    profile?: Profile | undefined;
+    profile?: ProfileChange | undefined;
   },
 ): Promise<AdminUser> {
   let roleChanged = false;
@@ -202,24 +212,28 @@ export async function adminUpdateUser(
         .for('update');
       if (!current) throw notFound();
       if (
-        current.role === 'SYS_ADMIN' &&
+        current.isSysAdmin &&
         changes.role !== undefined &&
         changes.role !== 'SYS_ADMIN' &&
         adminCount <= 1
       ) {
         throw lastAdmin();
       }
-      roleChanged = changes.role !== undefined && changes.role !== current.role;
-      if (changes.role !== undefined && roleChanged) {
+      roleChanged = changes.role !== undefined && changes.role !== accountRole(current);
+      // A new SYS_ADMIN keeps their places in classes, for when they stop being one.
+      if (changes.role !== undefined && changes.role !== 'SYS_ADMIN' && roleChanged) {
         await placeUser(tx, id, changes.role, ctx.clock());
       }
       const sealed = changes.profile
-        ? sealProfile(ctx.config.profileKeyring, id, changes.profile, current.profileDekWrapped)
+        ? resealProfile(ctx.config.profileKeyring, current, changes.profile)
         : {};
       const [row] = await tx
         .update(users)
         .set({
-          ...(changes.role !== undefined ? { role: changes.role } : {}),
+          ...(changes.role !== undefined ? { isSysAdmin: changes.role === 'SYS_ADMIN' } : {}),
+          ...(changes.role !== undefined && changes.role !== 'SYS_ADMIN'
+            ? { highestRole: changes.role }
+            : {}),
           ...(changes.email !== undefined ? { email: changes.email } : {}),
           ...sealed,
           updatedAt: ctx.clock(),
@@ -279,8 +293,8 @@ export async function adminResetTotp(ctx: AppContext, actorId: string, id: strin
 
 /**
  * Closes the accounts for good (D47) and keeps them: nothing they wrote is removed, and the username stays
- * taken. What could reach them goes: the password (replaced by a value no password matches), the
- * authenticator, the email (so no reset can find it) and automatic counting; the caller revokes sessions.
+ * taken. What could reach them goes: the password, the authenticator, the email and
+ * the phone lookup (so no sign-in or reset can find it) and automatic counting; the caller revokes sessions.
  */
 async function markDeleted(tx: Tx, ids: readonly string[], now: Date): Promise<string[]> {
   if (ids.length === 0) return [];
@@ -288,8 +302,11 @@ async function markDeleted(tx: Tx, ids: readonly string[], now: Date): Promise<s
     .update(users)
     .set({
       deletedAt: now,
-      passwordHash: '!deleted',
+      passwordHash: null,
       email: null,
+      emailVerifiedAt: null,
+      pendingEmail: null,
+      phoneLookup: null,
       resetPending: false,
       totpSecretCt: null,
       totpSecretNonce: null,
@@ -317,12 +334,12 @@ export async function adminDeleteUser(ctx: AppContext, actorId: string, id: stri
   await ctx.db.transaction(async (tx) => {
     const adminCount = await lockAdmins(tx);
     const [target] = await tx
-      .select({ role: users.role })
+      .select({ isSysAdmin: users.isSysAdmin })
       .from(users)
       .where(and(eq(users.id, id), isNull(users.deletedAt)))
       .for('update');
     if (!target) throw notFound();
-    if (target.role === 'SYS_ADMIN' && adminCount <= 1) throw lastAdmin();
+    if (target.isSysAdmin && adminCount <= 1) throw lastAdmin();
     await markDeleted(tx, [id], ctx.clock());
   });
   await revokeUserSessions(ctx, id);
@@ -339,7 +356,14 @@ export async function adminBatchDelete(
     const students = await tx
       .select({ id: users.id })
       .from(users)
-      .where(and(inArray(users.id, unique), eq(users.role, 'NORMAL_USER'), ne(users.id, actorId)))
+      .where(
+        and(
+          inArray(users.id, unique),
+          eq(users.highestRole, 'NORMAL_USER'),
+          eq(users.isSysAdmin, false),
+          ne(users.id, actorId),
+        ),
+      )
       .for('update');
     return markDeleted(
       tx,
@@ -375,12 +399,12 @@ export async function adminLock(ctx: AppContext, actorId: string, id: string): P
       .where(and(eq(users.id, id), isNull(users.deletedAt)))
       .for('update');
     if (!target) throw notFound();
-    if (target.role === 'SYS_ADMIN') {
+    if (target.isSysAdmin) {
       const [{ usable } = { usable: 0 }] = await tx
         .select({ usable: count() })
         .from(users)
         .where(
-          and(eq(users.role, 'SYS_ADMIN'), eq(users.resetPending, false), isNull(users.deletedAt)),
+          and(eq(users.isSysAdmin, true), eq(users.resetPending, false), isNull(users.deletedAt)),
         );
       if (usable <= 1 && !target.resetPending) throw lastAdmin();
     }

@@ -1,8 +1,8 @@
 /**
  * Encrypted profile fields (docs/ARCHITECTURE.md §6.3). Each user has a profile DEK, wrapped by
- * PROFILE_KEYRING, which encrypts {name, phone, photo} and the TOTP secret.
+ * PROFILE_KEYRING, which encrypts {name, city, phone, contact, photo} and the TOTP secret.
  */
-import { Profile, shownName } from '@diary/shared';
+import { Profile, shownName, type ProfileChange } from '@diary/shared';
 import { openText, sealText } from '../domain/crypto/aead.js';
 import { dekContext, fieldAad } from '../domain/crypto/contexts.js';
 import { generateDek, unwrapDek, wrapDek } from '../domain/crypto/dek.js';
@@ -10,6 +10,7 @@ import type { Keyring } from '../domain/crypto/keyring.js';
 
 export const EMPTY_PROFILE: Profile = {
   name: '',
+  city: '',
   phone: '',
   contact: 'email',
   photo: null,
@@ -34,6 +35,19 @@ export function sealProfile(
   const wrapped = existingWrappedDek ?? wrapDek(keyring, dek, dekContext.profile(userId));
   const sealed = sealText(dek, JSON.stringify(profile), fieldAad.profile(userId));
   return { profileCt: sealed.ciphertext, profileNonce: sealed.nonce, profileDekWrapped: wrapped };
+}
+
+/**
+ * Encrypts a profile sent to replace the stored one. An app installed before City existed doesn't send one (D56):
+ * the stored city stays, or saving from that app would erase it.
+ */
+export function resealProfile(
+  keyring: Keyring,
+  current: SealedProfile & { readonly id: string },
+  sent: ProfileChange,
+): SealedProfile {
+  const city = sent.city ?? openProfile(keyring, current.id, current).city;
+  return sealProfile(keyring, current.id, { ...sent, city }, current.profileDekWrapped);
 }
 
 export function openProfile(keyring: Keyring, userId: string, row: SealedProfile): Profile {

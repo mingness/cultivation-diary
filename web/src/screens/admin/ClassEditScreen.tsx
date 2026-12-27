@@ -237,7 +237,7 @@ function AddForm({ id }: { id: string }) {
 
 function MemberRow({
   classId,
-  member: { person, role },
+  member: { person, city, role },
 }: {
   classId: string;
   member: ClassMember;
@@ -255,7 +255,9 @@ function MemberRow({
       />
       <span className={styles.who}>
         <span>{name}</span>
-        {name !== person.username && <span className={adminStyles.muted}>{person.username}</span>}
+        <span className={adminStyles.muted}>
+          {[city, name !== person.username && person.username].filter(Boolean).join(' · ')}
+        </span>
       </span>
       <RoleSelect
         value={role}

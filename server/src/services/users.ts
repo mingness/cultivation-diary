@@ -53,7 +53,8 @@ export async function createUser(ctx: AppContext, input: NewUser): Promise<UserR
           id,
           username: input.username,
           email: input.email ?? null,
-          role: input.role,
+          highestRole: input.role === 'SYS_ADMIN' ? 'NORMAL_USER' : input.role,
+          isSysAdmin: input.role === 'SYS_ADMIN',
           passwordHash,
           ...sealed,
           createdAt: now,
@@ -61,7 +62,7 @@ export async function createUser(ctx: AppContext, input: NewUser): Promise<UserR
         })
         .returning();
       if (!row) throw new Error('insert returned no row');
-      await placeUser(tx, id, input.role, now, input.classId);
+      if (input.role !== 'SYS_ADMIN') await placeUser(tx, id, input.role, now, input.classId);
       return row;
     });
   } catch (err) {

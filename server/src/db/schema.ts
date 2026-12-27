@@ -25,6 +25,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type { HighestRole } from '../domain/authz/roles.js';
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
@@ -53,9 +54,18 @@ export const users = pgTable(
     /** As the user typed it; uniqueness and login are case-insensitive (see index). Immutable. */
     username: text('username').notNull(),
     email: text('email'),
-    role: roleEnum('role').notNull(),
-    /** argon2id PHC string; includes its own parameters so they can be raised later. */
-    passwordHash: text('password_hash').notNull(),
+    /** When its owner proved the email is theirs (D51); only then can it sign them in. Written from slice 50. */
+    emailVerifiedAt: timestamptz('email_verified_at'),
+    /** A changed email waiting for its owner to confirm it; `email` works until then. Written from slice 50. */
+    pendingEmail: text('pending_email'),
+    /** Keyed hash of the phone number, to find the account by it (D51). Written from slice 52. */
+    phoneLookup: bytea('phone_lookup'),
+    /** The highest role they have in any class (D53), never SYS_ADMIN. Use `accountRole` for what they are now. */
+    highestRole: roleEnum('role').$type<HighestRole>().notNull(),
+    /** A SYS_ADMIN (D50): kept apart from the class roles. */
+    isSysAdmin: boolean('is_sys_admin').notNull().default(false),
+    /** argon2id PHC string, with its own parameters so they can be raised later. Null: no password signs in. */
+    passwordHash: text('password_hash'),
     /** Forgot-password lock-out (spec §4.3): login is refused until a SYS_ADMIN sets a new password. */
     resetPending: boolean('reset_pending').notNull().default(false),
     /** TOTP secret, encrypted with the user's profile DEK. */
@@ -76,7 +86,7 @@ export const users = pgTable(
      * daily limits, is computed in it; null until a device has sent one (then UTC is used).
      */
     timeZone: text('time_zone'),
-    /** {name, phone, photo} as encrypted JSON. */
+    /** {name, city, phone, contact, photo} as encrypted JSON. */
     profileCt: bytea('profile_ct').notNull(),
     profileNonce: bytea('profile_nonce').notNull(),
     /** The user's profile DEK, wrapped by PROFILE_KEYRING. */
@@ -104,7 +114,9 @@ export const users = pgTable(
     uniqueIndex('users_email_lower_key')
       .on(sql`lower(${t.email})`)
       .where(sql`${t.email} IS NOT NULL`),
-    index('users_role_idx').on(t.role),
+    uniqueIndex('users_phone_lookup_key').on(t.phoneLookup),
+    index('users_role_idx').on(t.highestRole),
+    check('users_role_is_class_role', sql`${t.highestRole} <> 'SYS_ADMIN'`),
   ],
 );
 

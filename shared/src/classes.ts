@@ -45,7 +45,12 @@ export const AdminClassList = z.object({ classes: z.array(AdminClass) });
 export const SaveClassRequest = z.object({ name: ClassName });
 export const ArchiveClassRequest = z.object({ archived: z.boolean() });
 
-export const ClassMember = z.object({ person: EntryAuthor, role: ClassRole });
+export const ClassMember = z.object({
+  person: EntryAuthor,
+  /** '' when not given (D56). */
+  city: z.string(),
+  role: ClassRole,
+});
 export type ClassMember = z.infer<typeof ClassMember>;
 /** A class's members, for its admins and SYS_ADMINs: leaders, TAs, then students, by name. */
 export const ClassMemberList = z.object({

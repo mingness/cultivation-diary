@@ -13,7 +13,6 @@ import {
   type ClassMember,
   type ClassRole,
   type MyClass,
-  type Role,
 } from '@diary/shared';
 import { randomUUID } from 'node:crypto';
 import type { AppContext } from '../context.js';
@@ -26,6 +25,7 @@ import {
   type Actor,
   type DocumentFacts,
 } from '../domain/authz/policy.js';
+import { accountRole, type HighestRole } from '../domain/authz/roles.js';
 import { forbidden, HttpError } from '../http-errors.js';
 import { peopleByIds } from './people.js';
 import { revokeUserSessions } from './sessions.js';
@@ -38,13 +38,13 @@ const isArchived = sql<boolean>`${classes.archivedAt} IS NOT NULL`;
 
 const classNotFound = () => new HttpError(404, ErrorCode.NotFound, 'No such class');
 
-const CLASS_ROLE: Record<Exclude<Role, 'SYS_ADMIN'>, ClassRole> = {
+const CLASS_ROLE: Record<HighestRole, ClassRole> = {
   NORMAL_USER: 'student',
   TA: 'ta',
   COURSE_LEADER: 'leader',
 };
 const RANK: readonly ClassRole[] = ['student', 'ta', 'leader'];
-const ROLE_OF: Record<ClassRole, Role> = {
+const ROLE_OF: Record<ClassRole, HighestRole> = {
   student: 'NORMAL_USER',
   ta: 'TA',
   leader: 'COURSE_LEADER',
@@ -64,9 +64,9 @@ async function membershipsOf(db: Reader, userId: string): Promise<Map<string, Cl
 /** The user as the permission rules see them. */
 export async function actorFor(
   db: Reader,
-  user: { readonly id: string; readonly role: Role },
+  user: { readonly id: string } & Parameters<typeof accountRole>[0],
 ): Promise<Actor> {
-  return { id: user.id, role: user.role, classes: await membershipsOf(db, user.id) };
+  return { id: user.id, role: accountRole(user), classes: await membershipsOf(db, user.id) };
 }
 
 /** The classes whose Community tabs the actor has, Everyone last; none for a SYS_ADMIN. */
@@ -108,7 +108,7 @@ export async function hasLeaders(db: Reader, userId: string): Promise<boolean> {
         inArray(classMembers.classId, mine),
         eq(classMembers.role, 'leader'),
         ne(users.id, userId),
-        ne(users.role, 'SYS_ADMIN'),
+        eq(users.isSysAdmin, false),
         isNull(users.deletedAt),
       ),
     )
@@ -178,7 +178,10 @@ export async function loadFacts(
 // ---------------------------------------------------------------------------------------------------------
 // Roles
 
-/** Sets `users.role` to the highest role the user has in any class; true if that changed it. */
+/**
+ * Sets `users.role` to the highest role the user has in any class; true if that changed what they are now, which
+ * it doesn't for a SYS_ADMIN.
+ */
 async function syncRole(tx: Writer, userId: string, now: Date): Promise<boolean> {
   const roles = [...(await membershipsOf(tx, userId)).values()];
   const highest = roles.reduce<ClassRole>(
@@ -187,10 +190,10 @@ async function syncRole(tx: Writer, userId: string, now: Date): Promise<boolean>
   );
   const changed = await tx
     .update(users)
-    .set({ role: ROLE_OF[highest], updatedAt: now })
-    .where(and(eq(users.id, userId), ne(users.role, 'SYS_ADMIN'), ne(users.role, ROLE_OF[highest])))
-    .returning({ id: users.id });
-  return changed.length > 0;
+    .set({ highestRole: ROLE_OF[highest], updatedAt: now })
+    .where(and(eq(users.id, userId), ne(users.highestRole, ROLE_OF[highest])))
+    .returning({ isSysAdmin: users.isSysAdmin });
+  return changed.some((row) => !row.isSysAdmin);
 }
 
 async function putMember(
@@ -209,16 +212,15 @@ async function putMember(
 /**
  * Gives an account a role from the SYS_ADMIN's user form: in `classId` if given, else in the user's one class, or
  * the only class there is. A role in one of several is set on that class's page. A student needs no class: they
- * still have Everyone. A SYS_ADMIN's places are kept for when they stop being one.
+ * still have Everyone.
  */
 export async function placeUser(
   tx: Writer,
   userId: string,
-  role: Role,
+  role: HighestRole,
   now: Date,
   classId?: string,
 ): Promise<void> {
-  if (role === 'SYS_ADMIN') return;
   const target = CLASS_ROLE[role];
   const mine = await membershipsOf(tx, userId);
   let place = classId;
@@ -259,7 +261,7 @@ export async function listClasses(ctx: AppContext): Promise<AdminClass[]> {
       and(
         eq(users.id, classMembers.userId),
         sql`${users.deletedAt} IS NULL`,
-        ne(users.role, 'SYS_ADMIN'),
+        eq(users.isSysAdmin, false),
       ),
     )
     .where(ne(classes.id, EVERYONE_CLASS_ID))
@@ -372,7 +374,7 @@ export async function classMembersOf(ctx: AppContext, actor: Actor, id: string) 
       and(
         eq(classMembers.classId, id),
         sql`${users.deletedAt} IS NULL`,
-        ne(users.role, 'SYS_ADMIN'),
+        eq(users.isSysAdmin, false),
       ),
     );
   const people = await peopleByIds(
@@ -381,7 +383,7 @@ export async function classMembersOf(ctx: AppContext, actor: Actor, id: string) 
   );
   const members: ClassMember[] = found.flatMap((m) => {
     const person = people.get(m.userId);
-    return person ? [{ person, role: m.role }] : [];
+    return person ? [{ person, city: person.city, role: m.role }] : [];
   });
   members.sort(
     (a, b) =>
@@ -411,7 +413,7 @@ export async function addMember(
         and(
           sql`lower(${users.username}) = lower(${input.username})`,
           sql`${users.deletedAt} IS NULL`,
-          ne(users.role, 'SYS_ADMIN'),
+          eq(users.isSysAdmin, false),
         ),
       )
       .for('update');

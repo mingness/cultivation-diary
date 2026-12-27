@@ -153,6 +153,15 @@ describe('searching users', () => {
     expect(await names('findme@')).toEqual(['Quyên An']);
   });
 
+  it('lists a SYS_ADMIN under that role only, never among the students (D50)', async () => {
+    const ids = async (role: string) =>
+      AdminUserList.parse(
+        (await call('GET', `/api/admin/users?role=${role}&size=100`)).json(),
+      ).users.map((u) => u.id);
+    expect(await ids('SYS_ADMIN')).toContain(admin.id);
+    expect(await ids('NORMAL_USER')).not.toContain(admin.id);
+  });
+
   it('pages results and reports the total', async () => {
     for (let i = 0; i < 5; i++) await plainUser();
     const page1 = AdminUserList.parse(
@@ -473,7 +482,7 @@ describe('the last SYS_ADMIN', () => {
         const [{ admins } = { admins: 0 }] = await app.ctx.db
           .select({ admins: sql<number>`count(*)::int` })
           .from(users)
-          .where(eq(users.role, 'SYS_ADMIN'));
+          .where(eq(users.isSysAdmin, true));
         expect(admins, `round ${round}`).toBe(1);
         expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
         const refused = results.find((r) => r.status === 'rejected');

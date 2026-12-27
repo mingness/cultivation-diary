@@ -4,20 +4,20 @@
  * request body.
  */
 import { and, eq, gt, isNull } from 'drizzle-orm';
-import { ErrorCode, type Palette, type Profile, type Theme } from '@diary/shared';
+import { ErrorCode, type Palette, type ProfileChange, type Theme } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { sessions, users } from '../db/schema.js';
 import { hashPassword, verifyPassword } from '../domain/auth/passwords.js';
 import type { FailureThrottle } from '../domain/auth/throttle.js';
 import { HttpError, rateLimited } from '../http-errors.js';
-import { sealProfile } from './profiles.js';
+import { resealProfile } from './profiles.js';
 import { revokeSession, revokeUserSessions, type SessionRow } from './sessions.js';
 import { isUniqueViolation, type UserRow } from './users.js';
 
 /** Fields left out (or undefined) stay as they are. */
 export interface MeChanges {
   readonly email?: string | null | undefined;
-  readonly profile?: Profile | undefined;
+  readonly profile?: ProfileChange | undefined;
   readonly fontSize?: 16 | 18 | 20 | 22 | undefined;
   readonly theme?: Theme | undefined;
   readonly palette?: Palette | undefined;
@@ -30,7 +30,7 @@ export async function updateMe(
   changes: MeChanges,
 ): Promise<UserRow> {
   const sealed = changes.profile
-    ? sealProfile(ctx.config.profileKeyring, user.id, changes.profile, user.profileDekWrapped)
+    ? resealProfile(ctx.config.profileKeyring, user, changes.profile)
     : {};
   try {
     const [row] = await ctx.db

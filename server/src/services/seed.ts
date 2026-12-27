@@ -70,6 +70,7 @@ interface SeedUser {
 
 const person = (name: string, more: Partial<Profile> = {}): Profile => ({
   name,
+  city: '',
   phone: '',
   contact: 'email',
   photo: null,
@@ -92,13 +93,13 @@ export const SEED_USERS: readonly SeedUser[] = [
   {
     username: 'leader.voice',
     role: 'COURSE_LEADER',
-    profile: person('Grace Lin'),
+    profile: person('Grace Lin', { city: 'Melbourne' }),
     note: 'own entries with voice notes (shared, pending add/remove, draft); comments',
   },
   {
     username: 'leader.reviewer',
     role: 'COURSE_LEADER',
-    profile: person('黃志遠'),
+    profile: person('黃志遠', { city: '香港' }),
     note: 'no diary of their own; comments and unshares',
   },
   {
@@ -111,13 +112,13 @@ export const SEED_USERS: readonly SeedUser[] = [
   {
     username: 'ta.helper',
     role: 'TA',
-    profile: person('周靜宜'),
+    profile: person('周靜宜', { city: '廣州' }),
     note: 'a TA (D41): reviews shared entries only; own diary (one to leaders, one shared); comments; homework',
   },
   {
     username: 'leader.english',
     role: 'COURSE_LEADER',
-    profile: person('Alex Brown'),
+    profile: person('Alex Brown', { city: 'Sydney' }),
     note: 'a shared entry, comments, homework with no due date and not pinned',
   },
   {

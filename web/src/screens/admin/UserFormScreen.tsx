@@ -66,6 +66,7 @@ interface FormState {
   /** With several classes, the one a new account joins; '' for none. */
   classId: string;
   name: string;
+  city: string;
   photo: string | null;
   contact: Contact;
 }
@@ -82,6 +83,7 @@ function UserForm({ user }: { user: AdminUser | null }) {
     role: user?.role ?? 'NORMAL_USER',
     classId: '',
     name: user?.profile.name ?? '',
+    city: user?.profile.city ?? '',
     photo: user?.profile.photo ?? null,
     contact: contactOf(
       user?.email ?? null,
@@ -153,7 +155,13 @@ function UserForm({ user }: { user: AdminUser | null }) {
     const common = {
       role: form.role,
       email,
-      profile: { name: form.name.trim(), phone, photo: form.photo, contact: via },
+      profile: {
+        name: form.name.trim(),
+        city: form.city.trim(),
+        phone,
+        photo: form.photo,
+        contact: via,
+      },
     };
     if (user === null) {
       create.mutate(
@@ -279,6 +287,15 @@ function UserForm({ user }: { user: AdminUser | null }) {
           maxLength={100}
           value={form.name}
           onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+        />
+        <TextField
+          label={t('profile.city')}
+          hint={t('profile.cityHint')}
+          optional
+          autoComplete="off"
+          maxLength={100}
+          value={form.city}
+          onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))}
         />
         <ContactFields
           value={form.contact}

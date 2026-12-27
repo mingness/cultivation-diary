@@ -100,6 +100,8 @@ describe('passwords', () => {
 
   it('treat malformed or weaker hashes as needing an upgrade, never as a match', async () => {
     expect(await verifyPassword('not a hash', 'x')).toBe(false);
+    // An account without a password (D51): no typed one signs in, an empty one included.
+    expect(await verifyPassword(null, '')).toBe(false);
     expect(needsRehash('$2b$10$bcryptstyle')).toBe(true);
     expect(needsRehash('$argon2id$v=19$m=4096,t=3,p=1$salt$hash')).toBe(true);
   });

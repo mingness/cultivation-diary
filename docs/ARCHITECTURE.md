@@ -118,8 +118,10 @@ other entries' IDs by counting.
 ```
 users
   id, username UNIQUE (immutable), email UNIQUE NULL
-  role ENUM(NORMAL_USER, TA, COURSE_LEADER, SYS_ADMIN)   -- the highest in any class (D53); TA added by D41
-  password_hash                           -- argon2id PHC string (parameters inside, upgraded on login)
+  role ENUM(NORMAL_USER, TA, COURSE_LEADER)   -- the highest in any class (D53), never SYS_ADMIN; `highestRole` in the code
+  is_sys_admin BOOL                       -- D50; until slice 49 it replaces any class role (`accountRole`)
+  email_verified_at NULL, pending_email NULL, phone_lookup UNIQUE NULL   -- D51; written from slices 50 and 52
+  password_hash NULL                      -- argon2id PHC string (parameters inside, upgraded on login); NULL: no password signs in
   reset_pending BOOL                      -- §4.3 lock-out: login refused, old hash kept until an admin resets
   totp_secret_ct/nonce NULL, totp_enabled_at NULL    -- secret encrypted with the profile DEK; required for SYS_ADMIN
   totp_last_step NULL                     -- last accepted code's time step, so a code can't be replayed
@@ -127,7 +129,7 @@ users
   palette TEXT DEFAULT 'paper'   -- D54; the list is `Palette` in shared/, the colours are in the web app's CSS
   time_zone NULL                          -- D45; the device's IANA zone, latest seen, for jobs and email
   deleted_at NULL                         -- D47; a deleted account is never removed: it can't sign in, its writing stays
-  profile_ct, profile_nonce, profile_dek_wrapped     -- {name, phone, contact, photo} (D49)
+  profile_ct, profile_nonce, profile_dek_wrapped     -- {name, city, phone, contact, photo} (D49, D56)
   created_at, updated_at
 
 classes                                   -- D53, §8.20
@@ -291,7 +293,7 @@ entries one by one (D24).
 | `DIARY_KEYRING` | Server secret: `v2:<hex>,v1:<hex>`, current key first | Wraps each document DEK |
 | `PROFILE_KEYRING` | Server secret, same format | Wraps each profile DEK |
 | `SESSION_SECRET` | Server secret | CSRF token derivation |
-| `PHONE_LOOKUP_KEY` | Server secret, from slice 48 (D51) | Keyed hash of phone numbers, to find an account by phone |
+| `PHONE_LOOKUP_KEY` | Server secret, from slice 52 (D51) | Keyed hash of phone numbers, to find an account by phone |
 | `CRON_SECRET` | Server secret | Bearer token for `/internal/count/auto-run` |
 | `SMTP_URL` | Server secret, optional | Sending admin alert emails; holds the mailbox's SMTP authorization code (授权码), never its password |
 | DEK | 32 random bytes per document and per profile, stored wrapped | AES-256-GCM over content, drafts, versions, comments and profiles |
@@ -417,8 +419,9 @@ the caller's only class, and 400 with several. `GET`/`POST /api/admin/classes` a
 `GET`/`POST /api/classes/:id/members` and `DELETE …/:userId` are for SYS_ADMINs and the class's own admins, who
 may only add and remove students; anyone else gets 404.
 
-*(D50 replaces the next paragraph when slice 48 ships: SYS_ADMIN becomes a switch beside the class roles, §8.19. Slice 49 lets them have one.)*
-Because each account has exactly one role, separation of duties is automatic: a SYS_ADMIN account can never read
+*(D50, §8.19: SYS_ADMIN is stored as a switch beside the class roles since slice 48. Slice 49 lets a SYS_ADMIN have
+class roles too, and replaces the next paragraph.)*
+Because a SYS_ADMIN has no class role until then, separation of duties is automatic: a SYS_ADMIN account can never read
 diaries. A leader's own entries follow the owner rows and the leader rows alike: leaders may comment on and unshare
 any submitted entry, their own included, and the review lists include their own entries.
 
@@ -1648,6 +1651,9 @@ Each slice is a separate deploy, after a backup (§8.19).
     SYS_ADMINs, with the policy reading it and keeping today's rules, and `/api/me` still sending the old role to installed apps;
     `email_verified_at`, `pending_email`, `phone_lookup` and a `password_hash` that may be empty; `city` in the profile and on the
     account and user forms. New tables wait for the slice that uses them: adding an empty one later costs nothing.
+    *(Built 2026-12-27: migration `0027_account_shape`; `accountRole` in `domain/authz/roles.ts`. A profile sent
+    without a city keeps the saved one (`resealProfile`), as apps installed before it don't send one.
+    `PHONE_LOOKUP_KEY` waits for slice 52, the first to write a lookup.)*
 49. **SYS_ADMINs with class roles:** the switch on the user form, at least two SYS_ADMINs, the 14-character
     password rules, the CLI and the seed.
 50. **Email codes**, beside passwords: `sign_in_codes`, confirming an email, a banner asking signed-in people to

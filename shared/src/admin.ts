@@ -3,7 +3,7 @@
  * diary content.
  */
 import { z } from 'zod';
-import { Email, Password, Profile, Username } from './auth.js';
+import { Email, Password, Profile, ProfileChange, Username } from './auth.js';
 import { Role } from './roles.js';
 
 /** `deleted`: kept, but closed for good (D47); listed only when the filter asks for it. */
@@ -66,7 +66,7 @@ export const UpdateUserRequest = z
   .object({
     role: Role.optional(),
     email: Email.nullable().optional(),
-    profile: Profile.optional(),
+    profile: ProfileChange.optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
 
