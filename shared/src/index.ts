@@ -30,10 +30,12 @@ export const ErrorCode = {
   /** Missing or wrong X-CSRF-Token header on a request that changes something. */
   CsrfFailed: 'csrf_failed',
   RateLimited: 'rate_limited',
-  /** The change would leave no SYS_ADMIN (deleting or demoting the last one). */
+  /** The change would leave fewer than two SYS_ADMINs, or none who can sign in (D50). */
   LastAdmin: 'last_admin',
   /** The current password given to change it was wrong. Not 401: the session itself is fine. */
   WrongPassword: 'wrong_password',
+  /** Not strong enough for a SYS_ADMIN (`sysAdminPasswordProblem` says why). */
+  WeakPassword: 'weak_password',
   /** An admin action that can't be applied to one's own account (e.g. deleting it). */
   SelfAction: 'self_action',
   /** A usage limit (spec §5.5); `details` says which and, for daily limits, when it resets. */
@@ -110,6 +112,7 @@ export const REQUEST_ID_HEADER = 'x-request-id';
 export * from './roles.js';
 export * from './count.js';
 export * from './auth.js';
+export * from './sys-admin-password.js';
 export * from './account.js';
 export * from './admin.js';
 export * from './activity.js';

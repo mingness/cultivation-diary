@@ -316,9 +316,7 @@ describe('unread and seen', () => {
     const forLeader = view(await open(c.otherLeader, a.id));
     expect(forLeader.seenBy?.read).toBe(2);
     // Every diary member but the author, wherever they joined from.
-    const members = await t.testDb.database.pool.query(
-      `SELECT count(*)::int AS n FROM users WHERE NOT is_sys_admin`,
-    );
+    const members = await t.testDb.database.pool.query(`SELECT count(*)::int AS n FROM users`);
     expect(forLeader.seenBy?.of).toBe(members.rows[0].n - 1);
     expect(view(await open(c.student, a.id))).not.toHaveProperty('seenBy');
   });
@@ -391,25 +389,14 @@ describe('who else', () => {
     expect((await remove(ta, leaders.id)).statusCode).toBe(200);
   });
 
-  it('a SYS_ADMIN reaches none of it', async () => {
+  it('a SYS_ADMIN reaches none of it from outside the class (D50)', async () => {
     const c = await aClass();
     const a = view(await post(c.leader, published()));
     const admin = await signedInAdmin(t);
-    for (const who of [admin]) {
-      for (const res of [
-        await t.app.inject({
-          method: 'GET',
-          url: '/api/announcements?month=2026-10',
-          headers: as(who),
-        }),
-        await t.app.inject({ method: 'GET', url: '/api/announcements/unread', headers: as(who) }),
-        await open(who, a.id),
-        await post(who, published()),
-        await reply(who, a.id, 'x'),
-      ]) {
-        expect(res.statusCode).toBe(403);
-      }
-    }
+    expect((await open(admin, a.id)).statusCode).toBe(404);
+    expect((await reply(admin, a.id, 'x')).statusCode).toBe(404);
+    expect((await post(admin, published())).statusCode).toBe(403);
+    expect(await unread(admin)).toBe(0);
   });
 
   it('a SYS_ADMIN lists announcement metadata (never bodies or replies) and deletes one', async () => {

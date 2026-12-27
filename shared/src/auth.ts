@@ -2,7 +2,7 @@
  * Request and response shapes for login and the current user (spec §4).
  */
 import { z } from 'zod';
-import { Role } from './roles.js';
+import { HighestRole, Role } from './roles.js';
 import { MyClass } from './classes.js';
 
 /** 3–32 characters: letters, digits, dot, underscore, hyphen; starting with a letter or digit. */
@@ -87,7 +87,10 @@ export const LoginRequest = CaptchaAnswer.extend({
 export const SessionUser = z.object({
   id: z.uuid(),
   username: z.string(),
+  /** SYS_ADMIN for anyone with the switch: all that apps installed before slice 49 know. Use the next two. */
   role: Role,
+  highestRole: HighestRole,
+  isSysAdmin: z.boolean(),
   fontSize: FontSize,
   theme: Theme,
   palette: Palette,
@@ -129,8 +132,15 @@ export const MeResponse = z.object({
    * out (the recitation tab).
    */
   features: z.object({ translation: z.boolean(), recitation: z.boolean() }),
-  /** My Community tabs (D53): my classes by name, then Everyone. Empty for a SYS_ADMIN. */
+  /** My Community tabs (D53): my classes by name, then Everyone. */
   classes: z.array(MyClass),
+  /** What a SYS_ADMIN is asked to do (spec §2, §4.3); both false for anyone else. */
+  reminders: z.object({
+    /** The password last typed breaks the rules for a SYS_ADMIN's. */
+    strongerPassword: z.boolean(),
+    /** There is only one SYS_ADMIN, whom nobody could recover. */
+    secondSysAdmin: z.boolean(),
+  }),
   /** Someone else leads a class of mine that isn't archived, so "my leaders" reaches somebody (D53). */
   hasLeaders: z.boolean(),
   csrfToken: z.string(),

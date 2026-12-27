@@ -65,7 +65,7 @@ until a leader picks another.
 npm run seed -- --reset    # wipes all data, then creates the sample users and entries
 ```
 
-Every password is `password123`. With the development defaults, every CAPTCHA answer is **3**.
+Every password is `password123` (too weak for a SYS_ADMIN, so those two are reminded to change it). With the development defaults, every CAPTCHA answer is **3**.
 
 There are two classes (D53). Everyone is in the **Sunday class** with the role below. The **Weekday class** is led by
 `leader.reviewer`, with `leader.english` as its TA and `ta.helper`, `student.vietnamese` and `student.new` as students,
@@ -77,8 +77,8 @@ show (the seed command prints the same list; `server/src/services/seed.ts` has t
 
 | Username | Role | What it shows |
 | --- | --- | --- |
-| `admin.main` | SYS_ADMIN | Signs in through the form in e2e. Authenticator keys are printed by the seed command |
-| `admin.backup` | SYS_ADMIN | The e2e tests' shared admin session; sees the other admin's alerts |
+| `admin.main` | TA + SYS_ADMIN | A TA in the Sunday class with the SYS_ADMIN switch (D50). Signs in through the form in e2e. Authenticator keys are printed by the seed command |
+| `admin.backup` | TA + SYS_ADMIN | The same. The e2e tests' shared admin session; sees the other admin's alerts |
 | `leader.voice` | COURSE_LEADER | Own entries with voice notes: shared, pending add/remove, a draft with a note; comments |
 | `leader.reviewer` | COURSE_LEADER | No diary of their own (empty state); comments and unshares |
 | `ta.helper` | TA | Reviews shared entries only (D41): entries sent to leaders only never appear in their lists (no To leaders filter). Keeps a diary (one entry sent to leaders, one shared), comments, set the homework due soon, answered one, has a homework draft |

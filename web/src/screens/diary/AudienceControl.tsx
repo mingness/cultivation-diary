@@ -76,7 +76,7 @@ export function AudienceControl({
   const names = usePlaceNames();
   const name = useId();
   const { data: session } = useSession();
-  const isLeader = session?.status === 'ready' && session.me.role === 'COURSE_LEADER';
+  const isLeader = session?.status === 'ready' && session.me.highestRole === 'COURSE_LEADER';
   const id = documentId ?? '';
   const accessChange = useAccessChangeOf();
   const withdraw = useWithdraw(id);

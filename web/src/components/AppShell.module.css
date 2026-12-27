@@ -64,7 +64,8 @@
   padding: var(--space-1) var(--space-1);
   color: var(--muted);
   text-decoration: none;
-  font-size: var(--text-sm);
+  /* The largest text size would break a SYS_ADMIN's five labels mid-word on a phone: stop where they still fit. */
+  font-size: min(var(--text-sm), 4.4vw);
   text-align: center;
   line-height: 1.2;
 }

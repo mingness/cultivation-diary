@@ -13,17 +13,25 @@ import {
   ErrorCode,
   type AdminUser,
   type Profile,
+  type PasswordOwner,
   type ProfileChange,
   type Role,
+  type UpdatedUser,
 } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import type { Db } from '../db/client.js';
 import { countSettings, users } from '../db/schema.js';
-import { generatePassword, hashPassword } from '../domain/auth/passwords.js';
+import {
+  generatePassword,
+  hashPassword,
+  SYS_ADMIN_GENERATED_LENGTH,
+} from '../domain/auth/passwords.js';
 import { generateUsername } from '../domain/auth/usernames.js';
 import { accountRole } from '../domain/authz/roles.js';
 import { HttpError } from '../http-errors.js';
-import { placeUser } from './classes.js';
+import type { RoleChange } from './activity.js';
+import { passwordOwner, requireStrongPassword } from './admin-passwords.js';
+import { CLASS_ROLE, placeUser } from './classes.js';
 import { idsMatching } from './people.js';
 import { displayName, openProfile, resealProfile } from './profiles.js';
 import { revokeUserSessions } from './sessions.js';
@@ -40,8 +48,11 @@ import {
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 const notFound = () => new HttpError(404, ErrorCode.NotFound, 'No such user');
+/** So one can always recover the other (spec §2). */
+export const MIN_SYS_ADMINS = 2;
+
 const lastAdmin = () =>
-  new HttpError(409, ErrorCode.LastAdmin, 'The last SYS_ADMIN cannot be removed or demoted');
+  new HttpError(409, ErrorCode.LastAdmin, `At least ${MIN_SYS_ADMINS} SYS_ADMINs must remain`);
 const selfAction = (what: string) =>
   new HttpError(409, ErrorCode.SelfAction, `You cannot ${what} your own account here`);
 const emailTaken = () => new HttpError(409, ErrorCode.EmailTaken, 'Email already in use');
@@ -52,6 +63,8 @@ export function toAdminUser(ctx: AppContext, row: UserRow, storageBytes: number)
     id: row.id,
     username: row.username,
     role: accountRole(row),
+    highestRole: row.highestRole,
+    isSysAdmin: row.isSysAdmin,
     status: row.deletedAt ? 'deleted' : row.resetPending ? 'reset_pending' : 'active',
     totpEnabled: row.totpEnabledAt !== null,
     email: row.email,
@@ -91,10 +104,9 @@ export interface UserSearch {
 export async function searchUsers(ctx: AppContext, search: UserSearch) {
   const conditions: SQL[] = [];
   if (search.q) conditions.push(inArray(users.id, await idsMatching(ctx, search.q)));
+  // Someone with both is found under each.
   if (search.role === 'SYS_ADMIN') conditions.push(eq(users.isSysAdmin, true));
-  else if (search.role) {
-    conditions.push(eq(users.isSysAdmin, false), eq(users.highestRole, search.role));
-  }
+  else if (search.role) conditions.push(eq(users.highestRole, search.role));
   // Deleted accounts (D47) only when the filter asks for them.
   if (search.status === 'deleted') conditions.push(isNotNull(users.deletedAt));
   else {
@@ -132,9 +144,16 @@ export async function searchUsers(ctx: AppContext, search: UserSearch) {
 
 type Credentials = { password: string } | { generate: true };
 
-function resolvePassword(credentials: Credentials): { password: string; generated?: string } {
-  if ('password' in credentials) return { password: credentials.password };
-  const generated = generatePassword();
+/** The password to set. `sysAdmin`: whose it is, when their password must meet a SYS_ADMIN's rules. */
+function resolvePassword(
+  credentials: Credentials,
+  sysAdmin: PasswordOwner | null,
+): { password: string; generated?: string } {
+  if ('password' in credentials) {
+    if (sysAdmin) requireStrongPassword(credentials.password, sysAdmin);
+    return { password: credentials.password };
+  }
+  const generated = generatePassword(sysAdmin ? SYS_ADMIN_GENERATED_LENGTH : undefined);
   return { password: generated, generated };
 }
 
@@ -143,13 +162,20 @@ export async function adminCreateUser(
   input: {
     username?: string | undefined;
     role: Role;
+    isSysAdmin?: boolean | undefined;
     classId?: string | undefined;
     email: string | null;
     profile: Profile;
     credentials: Credentials;
   },
 ): Promise<{ user: AdminUser; generatedPassword?: string }> {
-  const { password, generated } = resolvePassword(input.credentials);
+  const sysAdmin = input.isSysAdmin ?? input.role === 'SYS_ADMIN';
+  const { password, generated } = resolvePassword(
+    input.credentials,
+    sysAdmin
+      ? { name: input.profile.name, username: input.username ?? '', email: input.email }
+      : null,
+  );
   try {
     const row = input.username
       ? await createUser(ctx, { ...input, username: input.username, password })
@@ -181,6 +207,15 @@ async function createWithRandomUsername(
   }
 }
 
+/** How many live SYS_ADMINs there are. */
+export async function countSysAdmins(ctx: AppContext): Promise<number> {
+  const [row] = await ctx.db
+    .select({ n: count() })
+    .from(users)
+    .where(and(eq(users.isSysAdmin, true), isNull(users.deletedAt)));
+  return row?.n ?? 0;
+}
+
 /** Locks every live SYS_ADMIN row for the rest of the transaction and returns how many there are. */
 async function lockAdmins(tx: Tx): Promise<number> {
   const rows = await tx
@@ -191,16 +226,25 @@ async function lockAdmins(tx: Tx): Promise<number> {
   return rows.length;
 }
 
+/**
+ * Changes an account. The class role and the SYS_ADMIN switch are separate (D50): turning the switch on or off
+ * leaves the classes as they are. Without `isSysAdmin` the role is the account's one role, as apps from before
+ * slice 49 mean it (see `UpdateUserRequest`).
+ */
 export async function adminUpdateUser(
   ctx: AppContext,
   id: string,
   changes: {
     role?: Role | undefined;
+    isSysAdmin?: boolean | undefined;
     email?: string | null | undefined;
     profile?: ProfileChange | undefined;
   },
-): Promise<AdminUser> {
-  let roleChanged = false;
+): Promise<{ user: UpdatedUser; changes: RoleChange[] }> {
+  const classRole = changes.role === 'SYS_ADMIN' ? undefined : changes.role;
+  const roleChanges: RoleChange[] = [];
+  let signOut = false;
+  let generatedPassword: string | undefined;
   let updated: UserRow;
   try {
     updated = await ctx.db.transaction(async (tx) => {
@@ -211,18 +255,28 @@ export async function adminUpdateUser(
         .where(and(eq(users.id, id), isNull(users.deletedAt)))
         .for('update');
       if (!current) throw notFound();
-      if (
-        current.isSysAdmin &&
-        changes.role !== undefined &&
-        changes.role !== 'SYS_ADMIN' &&
-        adminCount <= 1
-      ) {
-        throw lastAdmin();
+      const isSysAdmin =
+        changes.isSysAdmin ??
+        (changes.role === undefined ? current.isSysAdmin : changes.role === 'SYS_ADMIN');
+      const switched = isSysAdmin !== current.isSysAdmin;
+      if (switched && !isSysAdmin && adminCount <= MIN_SYS_ADMINS) throw lastAdmin();
+      if (switched)
+        roleChanges.push({ user: current, role: isSysAdmin ? 'sys_admin' : 'not_sys_admin' });
+
+      const roleBefore =
+        changes.isSysAdmin === undefined ? accountRole(current) : current.highestRole;
+      const placed = classRole !== undefined && classRole !== roleBefore;
+      if (placed) {
+        const className = await placeUser(tx, id, classRole, ctx.clock());
+        if (className !== null) {
+          roleChanges.push({ user: current, role: CLASS_ROLE[classRole], className });
+        }
       }
-      roleChanged = changes.role !== undefined && changes.role !== accountRole(current);
-      // A new SYS_ADMIN keeps their places in classes, for when they stop being one.
-      if (changes.role !== undefined && changes.role !== 'SYS_ADMIN' && roleChanged) {
-        await placeUser(tx, id, changes.role, ctx.clock());
+      signOut = switched || placed;
+      // A new SYS_ADMIN gets a strong password. An app that can't show it (from before slice 49) leaves them the one
+      // they have, checked when they next sign in.
+      if (switched && isSysAdmin && changes.isSysAdmin !== undefined) {
+        generatedPassword = generatePassword(SYS_ADMIN_GENERATED_LENGTH);
       }
       const sealed = changes.profile
         ? resealProfile(ctx.config.profileKeyring, current, changes.profile)
@@ -230,10 +284,10 @@ export async function adminUpdateUser(
       const [row] = await tx
         .update(users)
         .set({
-          ...(changes.role !== undefined ? { isSysAdmin: changes.role === 'SYS_ADMIN' } : {}),
-          ...(changes.role !== undefined && changes.role !== 'SYS_ADMIN'
-            ? { highestRole: changes.role }
-            : {}),
+          isSysAdmin,
+          ...(placed ? { highestRole: classRole } : {}),
+          ...(switched ? { passwordOutdated: false } : {}),
+          ...(generatedPassword ? { passwordHash: await hashPassword(generatedPassword) } : {}),
           ...(changes.email !== undefined ? { email: changes.email } : {}),
           ...sealed,
           updatedAt: ctx.clock(),
@@ -248,8 +302,12 @@ export async function adminUpdateUser(
     throw err;
   }
   // New permissions apply from the next sign-in; a promoted SYS_ADMIN must also set up an authenticator.
-  if (roleChanged) await revokeUserSessions(ctx, id);
-  return adminView(ctx, updated);
+  if (signOut) await revokeUserSessions(ctx, id);
+  const user = await adminView(ctx, updated);
+  return {
+    user: generatedPassword ? { ...user, generatedPassword } : user,
+    changes: roleChanges,
+  };
 }
 
 /** Sets a new password, unlocks a reset-pending account, and signs the user out everywhere (spec §4.3). */
@@ -258,11 +316,16 @@ export async function adminSetPassword(
   id: string,
   credentials: Credentials,
 ): Promise<{ generatedPassword?: string }> {
-  const { password, generated } = resolvePassword(credentials);
+  const target = await getUser(ctx, id);
+  const { password, generated } = resolvePassword(
+    credentials,
+    target.isSysAdmin ? passwordOwner(ctx, target) : null,
+  );
   const [row] = await ctx.db
     .update(users)
     .set({
       passwordHash: await hashPassword(password),
+      passwordOutdated: false,
       resetPending: false,
       updatedAt: ctx.clock(),
     })
@@ -303,6 +366,7 @@ async function markDeleted(tx: Tx, ids: readonly string[], now: Date): Promise<s
     .set({
       deletedAt: now,
       passwordHash: null,
+      passwordOutdated: false,
       email: null,
       emailVerifiedAt: null,
       pendingEmail: null,
@@ -339,7 +403,7 @@ export async function adminDeleteUser(ctx: AppContext, actorId: string, id: stri
       .where(and(eq(users.id, id), isNull(users.deletedAt)))
       .for('update');
     if (!target) throw notFound();
-    if (target.isSysAdmin && adminCount <= 1) throw lastAdmin();
+    if (target.isSysAdmin && adminCount <= MIN_SYS_ADMINS) throw lastAdmin();
     await markDeleted(tx, [id], ctx.clock());
   });
   await revokeUserSessions(ctx, id);

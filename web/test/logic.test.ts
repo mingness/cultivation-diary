@@ -37,11 +37,13 @@ describe('shouldRetry', () => {
 });
 
 describe('sessionFromMe', () => {
-  const me = (role: MeResponse['user']['role'], totpEnabled: boolean): MeResponse => ({
+  const me = (isSysAdmin: boolean, totpEnabled: boolean): MeResponse => ({
     user: {
       id: '00000000-0000-4000-8000-000000000000',
       username: 'u',
-      role,
+      role: isSysAdmin ? 'SYS_ADMIN' : 'COURSE_LEADER',
+      highestRole: 'COURSE_LEADER',
+      isSysAdmin,
       fontSize: 18,
       theme: 'system',
       palette: 'paper',
@@ -54,13 +56,14 @@ describe('sessionFromMe', () => {
     features: { translation: false, recitation: true },
     classes: [],
     hasLeaders: false,
+    reminders: { strongerPassword: false, secondSysAdmin: false },
     csrfToken: 't',
   });
 
   it('holds a SYS_ADMIN without an authenticator at setup; others may go without one', () => {
-    expect(sessionFromMe(me('SYS_ADMIN', false)).status).toBe('enrol');
-    expect(sessionFromMe(me('SYS_ADMIN', true)).status).toBe('ready');
-    expect(sessionFromMe(me('COURSE_LEADER', false)).status).toBe('ready');
+    expect(sessionFromMe(me(true, false)).status).toBe('enrol');
+    expect(sessionFromMe(me(true, true)).status).toBe('ready');
+    expect(sessionFromMe(me(false, false)).status).toBe('ready');
   });
 });
 

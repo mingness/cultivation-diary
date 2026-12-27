@@ -85,13 +85,7 @@ async function leaderColours(ctx: AppContext): Promise<Map<string, ClassAdmin>> 
   const rows = await ctx.db
     .select({ id: users.id, role: users.highestRole })
     .from(users)
-    .where(
-      and(
-        inArray(users.highestRole, ['TA', 'COURSE_LEADER']),
-        eq(users.isSysAdmin, false),
-        isNull(users.deletedAt),
-      ),
-    )
+    .where(and(inArray(users.highestRole, ['TA', 'COURSE_LEADER']), isNull(users.deletedAt)))
     .orderBy(asc(users.createdAt), asc(users.id));
   return new Map(rows.map((r, i) => [r.id, { colour: i, ta: r.role === 'TA' }]));
 }

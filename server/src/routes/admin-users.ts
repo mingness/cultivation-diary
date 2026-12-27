@@ -17,12 +17,13 @@ import {
   NewPassword,
   OkResponse,
   PasswordSet,
+  UpdatedUser,
   UpdateUserRequest,
   UserIdParams,
   UserWithPassword,
 } from '@diary/shared';
 import type { AppContext } from '../context.js';
-import { recordActivity, safely } from '../services/activity.js';
+import { recordActivity, recordRoleChanges, safely } from '../services/activity.js';
 import { Capability } from '../domain/authz/policy.js';
 import { authOf, requireCapability } from '../plugins/auth.js';
 import {
@@ -101,6 +102,11 @@ export function adminUserRoutes(app: FastifyInstance, ctx: AppContext): void {
         id: result.user.id,
         role: result.user.role,
       });
+      if (result.user.isSysAdmin) {
+        await safely(request.log, () =>
+          recordRoleChanges(ctx, authOf(request).user, [{ user: result.user, role: 'sys_admin' }]),
+        );
+      }
       return reply.code(201).send(result);
     },
   );
@@ -112,14 +118,16 @@ export function adminUserRoutes(app: FastifyInstance, ctx: AppContext): void {
       schema: {
         tags: TAG,
         summary:
-          'Change role, email or profile (never the username). A role change signs the user out everywhere.',
+          'Change the class role, the SYS_ADMIN switch, email or profile (never the username). Changing the role or the switch ' +
+          'signs the user out everywhere; turning the switch on makes a new password, returned once.',
         params: UserIdParams,
         body: UpdateUserRequest,
-        response: { 200: AdminUser },
+        response: { 200: UpdatedUser },
       },
     },
     async (request) => {
-      const user = await adminUpdateUser(ctx, request.params.id, request.body);
+      const { user, changes } = await adminUpdateUser(ctx, request.params.id, request.body);
+      await safely(request.log, () => recordRoleChanges(ctx, authOf(request).user, changes));
       audit(request, authOf(request).user.id, 'update_user', {
         id: user.id,
         fields: Object.keys(request.body),
@@ -216,7 +224,7 @@ export function adminUserRoutes(app: FastifyInstance, ctx: AppContext): void {
       schema: {
         tags: TAG,
         summary:
-          'Delete a user and everything they own. Not yourself, and never the last SYS_ADMIN.',
+          'Delete a user and everything they own. Not yourself, and never one of the last two SYS_ADMINs.',
         params: UserIdParams,
         response: { 200: OkResponse },
       },
@@ -235,7 +243,7 @@ export function adminUserRoutes(app: FastifyInstance, ctx: AppContext): void {
       onRequest: manageUsers,
       schema: {
         tags: TAG,
-        summary: 'Delete several NORMAL_USER accounts; anything else is skipped and reported',
+        summary: 'Delete several student accounts; anything else is skipped and reported',
         body: BatchDeleteRequest,
         response: { 200: BatchDeleteResponse },
       },

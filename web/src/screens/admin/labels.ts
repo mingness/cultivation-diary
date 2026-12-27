@@ -32,6 +32,7 @@ const KIND: Record<ActivityKind, MessageKey> = {
   new_device: 'activity.kind.new_device',
   password_changed: 'activity.kind.password_changed',
   totp_changed: 'activity.kind.totp_changed',
+  role_changed: 'activity.kind.role_changed',
   announcement_published: 'activity.kind.announcement_published',
   announcement_reply: 'activity.kind.announcement_reply',
   comment_unpublished: 'activity.kind.comment_unpublished',
@@ -58,6 +59,16 @@ const REASON: Record<string, MessageKey> = {
 };
 
 const BY: Record<string, MessageKey> = { self: 'activity.by.self', admin: 'activity.by.admin' };
+
+/** What `role_changed` gave: a role in the class it names, or the SYS_ADMIN switch. */
+const GIVEN: Record<string, MessageKey> = {
+  student: 'admin.role.NORMAL_USER',
+  ta: 'admin.role.TA',
+  leader: 'admin.role.COURSE_LEADER',
+  none: 'activity.role.none',
+  sys_admin: 'activity.role.sys_admin',
+  not_sys_admin: 'activity.role.not_sys_admin',
+};
 
 export const roleKey = (role: Role): MessageKey => ROLE[role];
 export const ruleKey = (rule: AlertRule): MessageKey => RULE[rule];
@@ -88,6 +99,11 @@ export function describeDetail(
     } else if (key === 'count' && 'usage' in detail) continue;
     else if (reason) parts.push(t(reason));
     else if (by) parts.push(t(by));
+    else if (key === 'role') {
+      const given = GIVEN[String(value)];
+      parts.push(given ? t(given) : String(value));
+    } else if (key === 'class') parts.push(String(value));
+    else if (key === 'byUser') parts.push(t('activity.byUser', { name: String(value) }));
     else if (key === 'device') parts.push(String(value));
     else parts.push(`${key}: ${String(value)}`);
   }

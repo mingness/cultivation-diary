@@ -7,12 +7,14 @@ import type { FormEvent } from 'react';
 import { Password } from '@diary/shared';
 import { useChangePassword } from '../../api/account.js';
 import { ApiError } from '../../api/client.js';
+import { useMe } from '../../api/session.js';
 import { Button } from '../../components/Button.js';
 import { Sheet } from '../../components/Dialog.js';
 import { PasswordField } from '../../components/Field.js';
 import { Notice } from '../../components/Notice.js';
 import { useToast } from '../../components/Toast.js';
 import { useI18n } from '../../i18n/index.js';
+import { sysAdminPasswordKey } from '../../lib/sysAdminPassword.js';
 import styles from './AccountScreen.module.css';
 
 const EMPTY = { currentPassword: '', newPassword: '', confirmPassword: '' };
@@ -24,7 +26,16 @@ export function PasswordButton() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [checked, setChecked] = useState(false);
-  const tooShort = !Password.safeParse(form.newPassword).success;
+  const me = useMe();
+  const weak = me.isSysAdmin
+    ? sysAdminPasswordKey(form.newPassword, {
+        name: me.profile.name,
+        username: me.username,
+        email: me.email,
+      })
+    : null;
+  const problem =
+    weak ?? (Password.safeParse(form.newPassword).success ? null : 'register.badPassword');
   const mismatch = form.newPassword !== form.confirmPassword;
 
   function close() {
@@ -37,7 +48,7 @@ export function PasswordButton() {
   function submit(event: FormEvent) {
     event.preventDefault();
     setChecked(true);
-    if (!form.currentPassword || tooShort || mismatch) return;
+    if (!form.currentPassword || problem || mismatch) return;
     change.mutate(form, {
       onSuccess: () => {
         close();
@@ -65,18 +76,18 @@ export function PasswordButton() {
           />
           <PasswordField
             label={t('account.newPassword')}
-            hint={t('register.passwordHint')}
+            hint={t(me.isSysAdmin ? 'password.sysAdminHint' : 'register.passwordHint')}
             autoComplete="new-password"
             value={form.newPassword}
             onChange={(e) => setForm((f) => ({ ...f, newPassword: e.target.value }))}
-            error={checked && tooShort ? t('register.badPassword') : null}
+            error={checked && problem ? t(problem) : null}
           />
           <PasswordField
             label={t('account.confirmPassword')}
             autoComplete="new-password"
             value={form.confirmPassword}
             onChange={(e) => setForm((f) => ({ ...f, confirmPassword: e.target.value }))}
-            error={checked && !tooShort && mismatch ? t('register.mismatch') : null}
+            error={checked && !problem && mismatch ? t('register.mismatch') : null}
           />
           {error && (
             <Notice kind="error" requestId={error.requestId}>

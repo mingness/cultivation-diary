@@ -103,8 +103,9 @@ Keep this file up to date when commands, conventions or pitfalls change.
   `useRuns(classId)` and name classes with `usePlaceNames` (`screens/class/places.ts`), never `me.role`. Everyone has
   no member rows. Tests that need an `Actor` use `actorOf(t, id)`. Seeded users in two classes must send `classId`.
 - **SYS_ADMIN is not a class role** (D50): the database keeps `is_sys_admin` beside `role` (`highestRole` in the
-  code, never SYS_ADMIN). Ask `accountRole(user)` what someone is; SQL that picks members or class admins by
-  `role` must also exclude `is_sys_admin`.
+  code, never SYS_ADMIN). It is a switch on top of the class role: ask `isSysAdmin` about management and the class role
+  about everything else, in the server (`Actor`) and the web app (`me`). It must never widen what someone reads.
+  `role` in API answers and `accountRole` merge the two for apps installed before slice 49; don't use them for permissions.
 - **Installed apps can be old:** a new request field must be optional to the server, and leaving it out must keep
   what is saved, never clear it.
 - **Errors:** always `{code, message, requestId}`. Codes come from `ErrorCode` in `shared/`; the web app
@@ -134,7 +135,7 @@ Keep this file up to date when commands, conventions or pitfalls change.
 - **Translation** goes through `ctx.translator`; tests pass a `FakeTranslator` to
   `createTestApp({ translator })` and never call a real provider. Only plain text the caller may read is sent
   (`services/diary/translation-source.ts`), and it is never logged.
-- **Race conditions** (e.g. the last-admin rules) are tested at the service level with simultaneous calls over
+- **Race conditions** (e.g. always two SYS_ADMINs) are tested at the service level with simultaneous calls over
   several rounds; over HTTP the first request usually finishes first and hides the race.
 - **Config:** only through `loadConfig` in `server/src/config.ts`. Add every new variable to `.env.example`
   with a comment, and to `scripts/dev-setup.mjs` if it is a secret.

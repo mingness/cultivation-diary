@@ -24,6 +24,8 @@ export const ActivityKind = z.enum([
   'password_changed',
   /** A SYS_ADMIN moved their own authenticator to a new app. */
   'totp_changed',
+  /** A place in a class, or the SYS_ADMIN switch, given or taken away; detail {role, class?, byUser}. */
+  'role_changed',
 ]);
 export type ActivityKind = z.infer<typeof ActivityKind>;
 

@@ -23,13 +23,29 @@ const OWNER_ID = 'owner';
 /** Roles by class ID. Everyone in the tables below is in one class, `A`, which the entry is for. */
 const in_ = (roles: Record<string, ClassRole>) => new Map(Object.entries(roles));
 const ACTORS = {
-  owner: { id: OWNER_ID, role: 'NORMAL_USER', classes: in_({ A: 'student' }) },
-  ownerLeader: { id: OWNER_ID, role: 'COURSE_LEADER', classes: in_({ A: 'leader' }) },
-  otherUser: { id: 'someone-else', role: 'NORMAL_USER', classes: in_({ A: 'student' }) },
-  otherLeader: { id: 'a-leader', role: 'COURSE_LEADER', classes: in_({ A: 'leader' }) },
-  ownerTa: { id: OWNER_ID, role: 'TA', classes: in_({ A: 'ta' }) },
-  otherTa: { id: 'a-ta', role: 'TA', classes: in_({ A: 'ta' }) },
-  sysAdmin: { id: 'an-admin', role: 'SYS_ADMIN', classes: in_({}) },
+  owner: { id: OWNER_ID, role: 'NORMAL_USER', isSysAdmin: false, classes: in_({ A: 'student' }) },
+  ownerLeader: {
+    id: OWNER_ID,
+    role: 'COURSE_LEADER',
+    isSysAdmin: false,
+    classes: in_({ A: 'leader' }),
+  },
+  otherUser: {
+    id: 'someone-else',
+    role: 'NORMAL_USER',
+    isSysAdmin: false,
+    classes: in_({ A: 'student' }),
+  },
+  otherLeader: {
+    id: 'a-leader',
+    role: 'COURSE_LEADER',
+    isSysAdmin: false,
+    classes: in_({ A: 'leader' }),
+  },
+  ownerTa: { id: OWNER_ID, role: 'TA', isSysAdmin: false, classes: in_({ A: 'ta' }) },
+  otherTa: { id: 'a-ta', role: 'TA', isSysAdmin: false, classes: in_({ A: 'ta' }) },
+  /** Only that: in no class, so an ordinary member of Everyone (D50). */
+  sysAdmin: { id: 'an-admin', role: 'NORMAL_USER', isSysAdmin: true, classes: in_({}) },
 } as const satisfies Record<string, Actor>;
 type ActorName = keyof typeof ACTORS;
 
@@ -54,7 +70,7 @@ describe('documentView', () => {
           expected.push([actor, submitted, access, homework, view]);
         row('owner', 'owner');
         row('ownerLeader', 'owner');
-        row('sysAdmin', 'metadata');
+        row('sysAdmin', null);
         row('ownerTa', 'owner');
         row('otherLeader', submitted ? 'leader' : null);
         // D41: a TA reaches sent homework responses and shared entries, never one sent to leaders only.
@@ -218,21 +234,37 @@ describe('canOnDocument', () => {
     );
   });
 
-  it('a SYS_ADMIN who somehow owns an entry still gets no owner powers', () => {
-    const adminOwned = { ...doc(true, 'private'), ownerId: ACTORS.sysAdmin.id };
-    expect(canOnDocument(ACTORS.sysAdmin, A.Edit, adminOwned)).toBe(false);
-    expect(documentView(ACTORS.sysAdmin, adminOwned)).toBe('metadata');
+  it('the SYS_ADMIN switch changes nothing anyone reads or does with an entry, except deleting it (D50)', () => {
+    for (const actor of Object.values(ACTORS)) {
+      const switched: Actor = { ...actor, isSysAdmin: true };
+      const plain: Actor = { ...actor, isSysAdmin: false };
+      for (const [, , submitted, access, homework] of cases) {
+        const entry = doc(submitted, access, homework);
+        expect(documentView(switched, entry)).toBe(documentView(plain, entry));
+        for (const action of Object.values(A)) {
+          expect(canOnDocument(switched, action, entry)).toBe(
+            action === A.Delete || canOnDocument(plain, action, entry),
+          );
+        }
+      }
+    }
   });
 });
 
 // The rules the spec states about roles, rather than a copy of the grant table.
 describe('role capabilities', () => {
   const C = Capability;
-  const ROLES: Actor['role'][] = ['NORMAL_USER', 'TA', 'COURSE_LEADER', 'SYS_ADMIN'];
-  const rolesWith = (capability: Capability) =>
-    ROLES.filter((role) => hasCapability({ id: 'x', role, classes: in_({}) }, capability));
+  const ROLES: Actor['role'][] = ['NORMAL_USER', 'TA', 'COURSE_LEADER'];
+  const actor = (role: Actor['role'], isSysAdmin: boolean): Actor => ({
+    id: 'x',
+    role,
+    isSysAdmin,
+    classes: in_({}),
+  });
+  const rolesWith = (capability: Capability, isSysAdmin = false) =>
+    ROLES.filter((role) => hasCapability(actor(role, isSysAdmin), capability));
 
-  it('SYS_ADMIN has no capability that can reach diary content', () => {
+  it('the SYS_ADMIN switch adds nothing that can reach diary content', () => {
     for (const contentCapability of [
       C.WriteDiary,
       C.ReadOpenDiaries,
@@ -241,7 +273,7 @@ describe('role capabilities', () => {
       C.ReadAnnouncements,
       C.PostAnnouncements,
     ]) {
-      expect(hasCapability(ACTORS.sysAdmin, contentCapability)).toBe(false);
+      expect(rolesWith(contentCapability, true)).toEqual(rolesWith(contentCapability));
     }
   });
 
@@ -269,8 +301,9 @@ describe('role capabilities', () => {
     C.ManageAnnouncements,
     C.ManageCount,
     C.ReviewActivity,
-  ])('only SYS_ADMIN has %s', (capability) => {
-    expect(rolesWith(capability)).toEqual(['SYS_ADMIN']);
+  ])('only the SYS_ADMIN switch gives %s, whatever the class role', (capability) => {
+    expect(rolesWith(capability)).toEqual([]);
+    expect(rolesWith(capability, true)).toEqual(ROLES);
   });
 
   it('every role can take part in 報數', () => {
@@ -346,6 +379,7 @@ describe('several classes (D53)', () => {
   const person = (id: string, role: Actor['role'], roles: Record<string, ClassRole>): Actor => ({
     id,
     role,
+    isSysAdmin: false,
     classes: in_(roles),
   });
   const people = {

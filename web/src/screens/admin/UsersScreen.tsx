@@ -81,9 +81,12 @@ export function UsersScreen() {
     return () => window.clearTimeout(timer);
   });
 
-  // The server's batch delete takes these two roles only (spec §6.5).
+  // The server's batch delete takes students only (spec §6.5).
   const deletable = (user: AdminUser) =>
-    user.role === 'NORMAL_USER' && user.id !== me.id && user.status !== 'deleted';
+    user.highestRole === 'NORMAL_USER' &&
+    !user.isSysAdmin &&
+    user.id !== me.id &&
+    user.status !== 'deleted';
   const toggle = (id: string) =>
     setSelected((current) => {
       const next = new Set(current);
@@ -261,7 +264,12 @@ function UserRow({
         {user.profile.city && <span className={styles.muted}> · {user.profile.city}</span>}
       </td>
       <td>{user.username}</td>
-      <td>{t(roleKey(user.role))}</td>
+      <td>
+        <span className={styles.actions}>
+          {t(roleKey(user.highestRole))}
+          {user.isSysAdmin && <Chip tone="blue">{t('admin.role.SYS_ADMIN')}</Chip>}
+        </span>
+      </td>
       <td>
         <span className={styles.actions}>
           {user.status === 'reset_pending' && <Chip tone="amber">{t('admin.resetPending')}</Chip>}
@@ -278,9 +286,7 @@ function UserRow({
       <td>
         {/* A deleted account is closed for good (D47): nothing left to do to it. */}
         <span className={styles.actions} hidden={user.status === 'deleted'}>
-          {user.status === 'reset_pending' && (
-            <SetPasswordButton small userId={user.id} name={name} />
-          )}
+          {user.status === 'reset_pending' && <SetPasswordButton small user={user} />}
           <Link
             to={`/admin/users/${user.id}`}
             className={buttonClass('secondary', { small: true })}

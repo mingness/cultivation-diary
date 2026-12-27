@@ -15,6 +15,7 @@ import {
   LoginResponse,
   OkResponse,
   Palette,
+  sysAdminPasswordProblem,
   TotpCode,
   type SessionUser,
 } from '@diary/shared';
@@ -35,6 +36,7 @@ import { authOf, clearSessionCookie, requireAuth, setSessionCookie } from '../pl
 import { recordActivity, recordLogin, safely } from '../services/activity.js';
 import { consumeCaptcha, issueCaptcha } from '../services/captchas.js';
 import { openTotpSecret } from '../services/profiles.js';
+import { passwordOwner } from '../services/admin-passwords.js';
 import {
   createSession,
   revokeSession,
@@ -75,6 +77,8 @@ export function toSessionUser(user: UserRow): SessionUser {
     id: user.id,
     username: user.username,
     role: accountRole(user),
+    highestRole: user.highestRole,
+    isSysAdmin: user.isSysAdmin,
     fontSize: user.fontSize as SessionUser['fontSize'],
     theme: user.theme,
     // One that no longer exists falls back to the default rather than failing the sign-in.
@@ -155,6 +159,11 @@ export function authRoutes(
       const updates: Partial<typeof users.$inferInsert> = { lastLoginAt: now };
       if (user.passwordHash && needsRehash(user.passwordHash))
         updates.passwordHash = await hashPassword(password);
+      // Only now can an older password be checked (D51); the app then reminds them to change it.
+      if (user.isSysAdmin) {
+        updates.passwordOutdated =
+          sysAdminPasswordProblem(password, passwordOwner(ctx, user)) !== null;
+      }
       await ctx.db.update(users).set(updates).where(eq(users.id, user.id));
 
       const mfa = initialMfaState(

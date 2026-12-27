@@ -44,6 +44,44 @@ test('a new user gets a generated password, shown once, that works', async ({
   await fresh.context().close();
 });
 
+test('a SYS_ADMIN has a member’s tabs and Manage; switching someone on shows their new password (D50)', async ({
+  adminPage: page,
+  t,
+}) => {
+  const username = unusedUsername('helps');
+  const me = await (await page.request.get('/api/me')).json();
+  const created = await page.request.post('/api/admin/users', {
+    headers: { 'x-csrf-token': me.csrfToken as string },
+    data: { username, profile: { name: username }, credentials: { generate: true } },
+  });
+  const { user } = await created.json();
+
+  await page.goto('/');
+  // The seeded administrators are TAs, so they land in Community like any TA.
+  await expect(page).toHaveURL(/\/class/);
+  const menu = page.getByRole('navigation', { name: t('nav.label') });
+  await expect(menu.getByRole('link', { name: t('nav.diary') })).toBeVisible();
+  await menu.getByRole('link', { name: t('nav.manage') }).click();
+  await page
+    .getByRole('navigation', { name: t('manage.sections') })
+    .getByRole('link', { name: t('nav.users') })
+    .click();
+  await expect(page).toHaveURL(/\/admin\/users/);
+
+  await page.goto(`/admin/users/${user.id}`);
+  await page.getByRole('checkbox', { name: t('admin.role.SYS_ADMIN') }).check();
+  await expect(page.getByText(t('userForm.sysAdminOn'))).toBeVisible();
+  await page.getByRole('button', { name: t('userForm.save'), exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: t('password.title') });
+  expect(((await dialog.locator('p').last().textContent()) ?? '').trim()).toMatch(/^\S{16}$/);
+  await dialog.getByRole('button', { name: t('password.done') }).click();
+
+  // Off again, which leaves the two seeded ones.
+  await page.getByRole('checkbox', { name: t('admin.role.SYS_ADMIN') }).uncheck();
+  await page.getByRole('button', { name: t('userForm.save'), exact: true }).click();
+  await expect(page.getByText(t('userForm.roleChangeNote'))).toBeHidden();
+});
+
 test('a SYS_ADMIN creates a class and puts someone in it as its leader (D53)', async ({
   adminPage: page,
   t,
@@ -110,6 +148,25 @@ test(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
       expect(overflow, path).toBeLessThanOrEqual(0);
+      // Five tabs are the most anyone has: a word may not be split over two lines to fit them.
+      const split = await page.locator('nav a').evaluateAll((links) =>
+        links.flatMap((link) => {
+          const words: string[] = [];
+          const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            if (node.parentElement?.closest('.visually-hidden')) continue;
+            for (const match of (node.textContent ?? '').matchAll(/\S+/g)) {
+              const range = document.createRange();
+              range.setStart(node, match.index);
+              range.setEnd(node, match.index + match[0].length);
+              const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+              if (lines.size > 1) words.push(match[0]);
+            }
+          }
+          return words;
+        }),
+      );
+      expect(split, path).toEqual([]);
       await page.evaluate(() => (document.documentElement.style.fontSize = ''));
     }
   },

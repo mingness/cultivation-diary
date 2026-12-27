@@ -43,7 +43,7 @@ export function OwnerComments({
             byOwner: true,
             authorColour: me?.leaderColour ?? null,
             authorName: myName,
-            authorTa: me?.role === 'TA',
+            authorTa: me?.highestRole === 'TA',
             authorFormer: false,
             submittedAt: c.submittedAt,
             body: c.body,

@@ -98,6 +98,8 @@ async function main(argv: string[]): Promise<void> {
         break;
       case 'create-sysadmin': {
         const username = requireArg(arg, 'create-sysadmin <username>');
+        const name = await readLine('Their name, as others will see it: ');
+        if (!name) throw new AdminToolError('A name is needed; nothing was created.');
         const password = await askNewPassword();
         const secret = generateTotpSecret();
         say(
@@ -106,8 +108,9 @@ async function main(argv: string[]): Promise<void> {
         say(await QRCode.toString(totpUri(secret, username), { type: 'terminal', small: true }));
         say(`Or enter this key by hand: ${secret}\n`);
         const code = await readLine('Code shown in the app: ');
-        await createSysadmin(ctx, { username, password, totpSecret: secret, totpCode: code });
+        await createSysadmin(ctx, { username, name, password, totpSecret: secret, totpCode: code });
         say(`Created SYS_ADMIN ${username} with an authenticator.`);
+        say('Add a second one in the app (Manage, Users), so that each can recover the other.');
         break;
       }
       case 'reset-totp': {

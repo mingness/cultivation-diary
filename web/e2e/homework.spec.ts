@@ -142,7 +142,8 @@ test(
     ];
     for (const [page, path, heading] of screens) {
       await page.goto(path);
-      await expect(page.getByRole('heading', { name: heading })).toBeAttached();
+      // Exact: "Shared responses" is also part of the empty list's "No shared responses yet".
+      await expect(page.getByRole('heading', { name: heading, exact: true })).toBeAttached();
       for (const scheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme: scheme });
         await expectNoAxeViolations(page);

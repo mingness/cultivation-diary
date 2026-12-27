@@ -168,7 +168,7 @@ export async function playAudio(
   const [doc] = await ctx.db.select().from(documents).where(eq(documents.id, documentId)).limit(1);
   if (!doc) throw notFound();
   const view = documentView(actor, await loadFacts(ctx.db, doc));
-  if (view === null || view === 'metadata') throw notFound();
+  if (view === null) throw notFound();
   const [note] = await ctx.db
     .select()
     .from(documentAudio)

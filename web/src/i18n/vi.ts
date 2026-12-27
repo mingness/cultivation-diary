@@ -479,7 +479,6 @@ export const vi: Messages = {
   'nav.attention': 'Chú ý',
   'nav.users': 'Người dùng',
   'nav.documents': 'Bài viết',
-  'nav.documentsWide': 'Bài viết',
 
   'admin.resetPending': 'Đang chờ mật khẩu mới',
   'users.statusDeleted': 'Đã xóa', // D47, for the reviewer
@@ -574,7 +573,7 @@ export const vi: Messages = {
   'userForm.removePhoto': 'Xóa ảnh',
   'userForm.photoHint': 'Ảnh được chỉnh thành 300 × 300.',
   'userForm.password': 'Mật khẩu',
-  'userForm.generate': 'Tạo tự động (8 ký tự, chỉ hiện một lần)',
+  'userForm.generate': 'Tạo tự động (chỉ hiện một lần)',
   'userForm.typed': 'Tự nhập',
   'userForm.save': 'Lưu',
   'userForm.create': 'Tạo người dùng',
@@ -875,7 +874,7 @@ export const vi: Messages = {
   'error.totp_invalid': 'Mã sai hoặc đã dùng rồi. Vui lòng chờ mã tiếp theo.',
   'error.csrf_failed': 'Kết nối đã hết hạn. Vui lòng tải lại trang.',
   'error.rate_limited': 'Thử quá nhiều lần. Vui lòng thử lại sau.',
-  'error.last_admin': 'Luôn phải có ít nhất một quản trị viên hệ thống.',
+  'error.last_admin': 'Luôn phải có ít nhất hai quản trị viên. Hãy thêm một người trước.',
   'error.wrong_password': 'Mật khẩu hiện tại không đúng.',
   'error.self_action': 'Bạn không thể làm việc này với tài khoản của chính mình.',
   'error.limit_reached': 'Đã đạt giới hạn sử dụng.',
@@ -953,4 +952,26 @@ export const vi: Messages = {
   'classes.deleted': 'Đã xóa lớp.',
   'error.class_archived': 'Lớp này đã được lưu trữ nên không đăng bài mới được.',
   'error.class_not_empty': 'Lớp này đã có bài viết nên không xóa được. Hãy lưu trữ lớp.',
+  'nav.manage': 'Quản lý', // D50/D51, for the reviewer
+  'manage.sections': 'Các mục quản lý', // D50/D51, for the reviewer
+  'manage.secondAdmin':
+    'Bạn là quản trị viên duy nhất. Hãy thêm một người nữa, để có người giúp bạn đăng nhập lại nếu mất mật khẩu hoặc ứng dụng xác thực.', // D50/D51, for the reviewer
+  'userForm.sysAdminHint':
+    'Quản lý tài khoản và lớp, ngoài vai trò ở trên. Quyền này không cho xem nhật ký của ai.', // D50/D51, for the reviewer
+  'userForm.sysAdminOn':
+    'Khi lưu, họ bị đăng xuất khỏi mọi thiết bị và nhận mật khẩu mới, chỉ hiện một lần. Họ sẽ thiết lập ứng dụng xác thực ở lần đăng nhập tới.', // D50/D51, for the reviewer
+  'password.stronger':
+    'Mật khẩu của bạn chưa đủ mạnh cho quản trị viên. Hãy chọn mật khẩu mạnh hơn.', // D50/D51, for the reviewer
+  'password.later': 'Để sau', // D50/D51, for the reviewer
+  'password.sysAdminHint': 'Ít nhất 14 ký tự. Vài từ không liên quan đến nhau là tốt.', // D50/D51, for the reviewer
+  'password.problem.short': 'Mật khẩu của quản trị viên cần ít nhất 14 ký tự', // D50/D51, for the reviewer
+  'password.problem.simple': 'Quá đơn giản: tránh ký tự lặp lại hoặc liền nhau', // D50/D51, for the reviewer
+  'password.problem.common': 'Mật khẩu này gồm những từ quá phổ biến', // D50/D51, for the reviewer
+  'password.problem.personal': 'Đừng dùng tên, tên đăng nhập hoặc email', // D50/D51, for the reviewer
+  'error.weak_password': 'Mật khẩu này chưa đủ mạnh cho quản trị viên.', // D50/D51, for the reviewer
+  'activity.kind.role_changed': 'Đã đổi vai trò', // D50/D51, for the reviewer
+  'activity.role.none': 'rời lớp', // D50/D51, for the reviewer
+  'activity.role.sys_admin': 'bật quyền quản trị viên', // D50/D51, for the reviewer
+  'activity.role.not_sys_admin': 'tắt quyền quản trị viên', // D50/D51, for the reviewer
+  'activity.byUser': 'bởi {name}', // D50/D51, for the reviewer
 };

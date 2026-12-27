@@ -21,6 +21,7 @@ export type Session =
       features: MeResponse['features'];
       classes: readonly MyClass[];
       hasLeaders: boolean;
+      reminders: MeResponse['reminders'];
     };
 
 export const SESSION_KEY = ['session'] as const;
@@ -29,10 +30,10 @@ export const ANONYMOUS: Session = { status: 'anonymous' };
 /** TOTP is required for SYS_ADMINs (D12); until it's set up the server only allows the setup routes. */
 export function sessionFromMe(response: MeResponse): Session {
   setCsrfToken(response.csrfToken);
-  const { user: me, features, classes, hasLeaders } = response;
-  return me.role === 'SYS_ADMIN' && !me.totpEnabled
+  const { user: me, features, classes, hasLeaders, reminders } = response;
+  return me.isSysAdmin && !me.totpEnabled
     ? { status: 'enrol', me, features, classes }
-    : { status: 'ready', me, features, classes, hasLeaders };
+    : { status: 'ready', me, features, classes, hasLeaders, reminders };
 }
 
 export async function fetchSession(): Promise<Session> {
@@ -67,7 +68,14 @@ export function useFeatures(): MeResponse['features'] {
   return data.features;
 }
 
-/** My classes in the order Community shows them, Everyone last (D53); empty for a SYS_ADMIN. */
+/** What a SYS_ADMIN is asked to do, for screens that are only shown when the session is ready. */
+export function useReminders(): MeResponse['reminders'] {
+  const { data } = useSession();
+  if (data?.status !== 'ready') throw new Error('useReminders() outside a signed-in screen');
+  return data.reminders;
+}
+
+/** My classes in the order Community shows them, Everyone last (D53). */
 export function useClasses(): readonly MyClass[] {
   const { data } = useSession();
   if (data?.status !== 'ready') throw new Error('useClasses() outside a signed-in screen');

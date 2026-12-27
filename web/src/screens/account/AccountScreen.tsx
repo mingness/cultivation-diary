@@ -56,7 +56,7 @@ export function AccountScreen() {
         <div className={styles.rowButtons}>
           <PasswordButton />
         </div>
-        {me.role === 'SYS_ADMIN' && (
+        {me.isSysAdmin && (
           <div>
             <h3>{t('account.authenticator')}</h3>
             <p>{t('account.totpOn')}</p>

@@ -20,6 +20,7 @@ import {
   UnreadAnnouncements,
   type ClassRole,
 } from '@diary/shared';
+import { currentTotpCode } from '../../src/domain/auth/totp.js';
 import { EMPTY_PROFILE } from '../../src/services/profiles.js';
 import { createUser } from '../../src/services/users.js';
 import {
@@ -67,6 +68,16 @@ async function person(roles: { a?: ClassRole; b?: ClassRole }) {
     expect(res.statusCode, res.body).toBe(200);
   }
   return { ...(await login(t.app, username, TEST_PASSWORD)), id: user.id, username };
+}
+/** Signs a SYS_ADMIN in again, with a fresh authenticator code. */
+async function signInWithCode(who: { username: string; secret: string }): Promise<Signin> {
+  t.clock.advance(MINUTE);
+  const signin = await login(t.app, who.username);
+  const res = await call(signin, 'POST', '/api/auth/totp', {
+    code: currentTotpCode(who.secret, t.clock.now()),
+  });
+  expect(res.statusCode, res.body).toBe(200);
+  return { ...signin, csrf: res.json().csrfToken };
 }
 type Person = Awaited<ReturnType<typeof person>>;
 
@@ -138,7 +149,8 @@ describe('what each tab shows', () => {
       [B, 'leader'],
       [EVERYONE_CLASS_ID, 'leader'],
     ]);
-    expect(await tabs(admin)).toEqual([]);
+    // In no class, a SYS_ADMIN is an ordinary member of Everyone (D50).
+    expect(await tabs(admin)).toEqual([[EVERYONE_CLASS_ID, 'student']]);
   });
 
   it('an announcement reaches its own class: list, badge, reading and seen count', async () => {
@@ -160,9 +172,9 @@ describe('what each tab shows', () => {
     expect(
       (await call(onlyB, 'GET', `/api/announcements?month=2026-10&classId=${A}`)).statusCode,
     ).toBe(404);
-    // A: its TA and one student. Everyone: all but the author (never the SYS_ADMIN).
+    // A: its TA and one student. Everyone: all but the author.
     expect(inA.seenBy?.of).toBe(2);
-    expect(all.seenBy?.of).toBe(4);
+    expect(all.seenBy?.of).toBe(5);
   });
 
   it('homework belongs to a class: only its members see and answer it, never in Everyone', async () => {
@@ -196,6 +208,42 @@ describe('what each tab shows', () => {
     expect(
       (await call(mixed, 'GET', `/api/leader/documents?unread=true&classId=${A}`)).statusCode,
     ).toBe(403);
+  });
+});
+
+describe('a SYS_ADMIN with a class role (D50)', () => {
+  it('reads what that role reads and no more, and the activity log says who gave it to them', async () => {
+    const maintainer = await signedInAdmin(t);
+    const before = await call(maintainer, 'POST', `/api/classes/${A}/members`, {
+      username: maintainer.username,
+      role: 'ta',
+    });
+    expect(before.statusCode).toBe(200);
+    // Their own role changed, so they sign in again, still with the authenticator.
+    expect((await call(maintainer, 'GET', '/api/me')).statusCode).toBe(401);
+    const again = await signInWithCode(maintainer);
+
+    const toLeaders = await write(await person({ a: 'student' }), 'to leaders');
+    const author = await person({ a: 'student' });
+    const shared = await write(author, 'shared');
+    await share(author, shared, A);
+    const inB = await write(onlyB, 'in B', { origin: 'class', classId: B });
+    const read = async (id: string) =>
+      (await call(again, 'GET', `/api/documents/${id}`)).statusCode;
+    expect(await read(shared)).toBe(200);
+    expect(await read(toLeaders)).toBe(404);
+    expect(await read(inB)).toBe(404);
+    // And the management screens still open.
+    expect((await call(again, 'GET', '/api/admin/users')).statusCode).toBe(200);
+
+    const log = await call(
+      admin,
+      'GET',
+      `/api/admin/activity?userId=${maintainer.id}&kind=role_changed`,
+    );
+    expect(log.json().events.map((e: { detail: unknown }) => e.detail)).toEqual([
+      { role: 'ta', class: expect.any(String), byUser: maintainer.username },
+    ]);
   });
 });
 

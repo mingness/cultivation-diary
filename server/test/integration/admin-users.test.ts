@@ -2,11 +2,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { LightMyRequestResponse } from 'fastify';
 import { eq, sql } from 'drizzle-orm';
-import { AdminUser, AdminUserList, ErrorBody, UserWithPassword } from '@diary/shared';
+import { AdminUser, AdminUserList, ErrorBody, MeResponse, UserWithPassword } from '@diary/shared';
 import { users } from '../../src/db/schema.js';
+import { hashPassword } from '../../src/domain/auth/passwords.js';
 import { currentTotpCode, generateTotpSecret } from '../../src/domain/auth/totp.js';
 import { createSysadmin } from '../../src/services/admin-tools.js';
-import { adminUpdateUser } from '../../src/services/admin-users.js';
+import { adminUpdateUser, countSysAdmins } from '../../src/services/admin-users.js';
 import { EMPTY_PROFILE } from '../../src/services/profiles.js';
 import { createUser } from '../../src/services/users.js';
 import {
@@ -32,6 +33,7 @@ async function signedInAdmin(): Promise<Signin & { id: string }> {
   const secret = generateTotpSecret();
   const user = await createSysadmin(t.ctx, {
     username,
+    name: 'Root',
     password: TEST_PASSWORD,
     totpSecret: secret,
     totpCode: currentTotpCode(secret, t.clock.now()),
@@ -95,6 +97,7 @@ describe('who may use the admin API', () => {
     const username = name('half');
     await createSysadmin(t.ctx, {
       username,
+      name: 'Root',
       password: TEST_PASSWORD,
       totpSecret: secret,
       totpCode: currentTotpCode(secret, t.clock.now()),
@@ -153,13 +156,14 @@ describe('searching users', () => {
     expect(await names('findme@')).toEqual(['Quyên An']);
   });
 
-  it('lists a SYS_ADMIN under that role only, never among the students (D50)', async () => {
+  it('lists a SYS_ADMIN under the switch and under their class role (D50)', async () => {
     const ids = async (role: string) =>
       AdminUserList.parse(
         (await call('GET', `/api/admin/users?role=${role}&size=100`)).json(),
       ).users.map((u) => u.id);
     expect(await ids('SYS_ADMIN')).toContain(admin.id);
-    expect(await ids('NORMAL_USER')).not.toContain(admin.id);
+    expect(await ids('NORMAL_USER')).toContain(admin.id);
+    expect(await ids('TA')).not.toContain(admin.id);
   });
 
   it('pages results and reports the total', async () => {
@@ -298,7 +302,47 @@ describe('editing users', () => {
     expect((await login(t.app, username)).res.json().user.role).toBe('COURSE_LEADER');
   });
 
-  it('someone promoted to SYS_ADMIN must set up an authenticator before using it', async () => {
+  it('the SYS_ADMIN switch is on top of the class role: a new password, an authenticator, the same class (D50)', async () => {
+    const { id, username } = await plainUser('COURSE_LEADER');
+    const before = await login(t.app, username);
+    const on = await call('PATCH', `/api/admin/users/${id}`, admin, {
+      role: 'COURSE_LEADER',
+      isSysAdmin: true,
+    });
+    expect(on.json()).toMatchObject({ isSysAdmin: true, highestRole: 'COURSE_LEADER' });
+    const { generatedPassword } = on.json();
+    expect(generatedPassword).toHaveLength(16);
+    expect(
+      (await t.app.inject({ method: 'GET', url: '/api/me', headers: as(before) })).statusCode,
+    ).toBe(401);
+    // The old password might be weak, so it no longer works.
+    expect((await login(t.app, username)).res.statusCode).toBe(401);
+    const signin = await login(t.app, username, generatedPassword);
+    expect(signin.res.json()).toMatchObject({
+      status: 'totp_enrolment_required',
+      // `role` is all that apps from before slice 49 know.
+      user: { role: 'SYS_ADMIN', highestRole: 'COURSE_LEADER', isSysAdmin: true },
+    });
+
+    t.clock.advance(MINUTE);
+    const off = await call('PATCH', `/api/admin/users/${id}`, admin, {
+      role: 'COURSE_LEADER',
+      isSysAdmin: false,
+    });
+    expect(off.json()).toMatchObject({ role: 'COURSE_LEADER', isSysAdmin: false });
+    expect(off.json()).not.toHaveProperty('generatedPassword');
+    expect((await login(t.app, username, generatedPassword)).res.json()).toMatchObject({
+      status: 'ok',
+      user: { role: 'COURSE_LEADER' },
+    });
+    const log = await call('GET', `/api/admin/activity?userId=${id}&kind=role_changed`);
+    expect(log.json().events.map((e: { detail: { role: string } }) => e.detail.role)).toEqual([
+      'not_sys_admin',
+      'sys_admin',
+    ]);
+  });
+
+  it('an app from before the switch still promotes with a role, and the password stays', async () => {
     const { id, username } = await plainUser();
     await call('PATCH', `/api/admin/users/${id}`, admin, { role: 'SYS_ADMIN' });
     expect((await login(t.app, username)).res.json().status).toBe('totp_enrolment_required');
@@ -329,6 +373,56 @@ describe('passwords (spec §4.3)', () => {
     ).toBe(401);
     expect((await login(t.app, username)).res.statusCode).toBe(401);
     expect((await login(t.app, username, generatedPassword)).res.statusCode).toBe(200);
+  });
+
+  it('a SYS_ADMIN’s must be strong wherever it is set (D51)', async () => {
+    const weak = { password: 'password123456' };
+    const created = await call('POST', '/api/admin/users', admin, {
+      username: name('weak'),
+      profile: { name: 'Weak' },
+      isSysAdmin: true,
+      credentials: weak,
+    });
+    expect(code(created)).toBe('weak_password');
+    const other = await signedInAdmin();
+    expect(code(await call('POST', `/api/admin/users/${other.id}/password`, admin, weak))).toBe(
+      'weak_password',
+    );
+    const mine = await call('POST', '/api/me/password', other, {
+      currentPassword: TEST_PASSWORD,
+      newPassword: weak.password,
+      confirmPassword: weak.password,
+    });
+    expect(code(mine)).toBe('weak_password');
+    // Anyone else's needs 8 characters, as before.
+    const { id } = await plainUser();
+    expect((await call('POST', `/api/admin/users/${id}/password`, admin, weak)).statusCode).toBe(
+      200,
+    );
+  });
+
+  it('an older weak one still signs in, and the app is told to ask for a better one until it changes', async () => {
+    const other = await signedInAdmin();
+    const reminded = async (who: Signin) =>
+      MeResponse.parse((await call('GET', '/api/me', who)).json()).reminders.strongerPassword;
+    expect(await reminded(other)).toBe(false);
+    const old = 'short-one';
+    await t.ctx.db
+      .update(users)
+      .set({ passwordHash: await hashPassword(old), totpEnabledAt: null })
+      .where(eq(users.id, other.id));
+    const [row] = await t.ctx.db.select().from(users).where(eq(users.id, other.id));
+    const signin = await login(t.app, row!.username, old);
+    expect(signin.res.json().status).toBe('totp_enrolment_required');
+    expect(await reminded(signin)).toBe(true);
+    const good = 'harbour kite lantern';
+    const changed = await call('POST', '/api/me/password', other, {
+      currentPassword: old,
+      newPassword: good,
+      confirmPassword: good,
+    });
+    expect(changed.statusCode).toBe(200);
+    expect(await reminded(other)).toBe(false);
   });
 
   it("removing another admin's authenticator makes them enrol again; not your own", async () => {
@@ -402,7 +496,7 @@ describe('deleting users', () => {
   });
 });
 
-describe('the last SYS_ADMIN', () => {
+describe('two SYS_ADMINs (spec §2)', () => {
   // Uses its own app so no other admins exist.
   let solo: TestApp;
   beforeAll(async () => {
@@ -417,6 +511,7 @@ describe('the last SYS_ADMIN', () => {
     const username = name('only');
     const user = await createSysadmin(app.ctx, {
       username,
+      name: 'Root',
       password: TEST_PASSWORD,
       totpSecret: secret,
       totpCode: currentTotpCode(secret, app.clock.now()),
@@ -432,58 +527,48 @@ describe('the last SYS_ADMIN', () => {
     return { ...signin, csrf: res.json().csrfToken, id: user.id };
   }
 
-  it('cannot be demoted', async () => {
-    const only = await soloAdmin(solo);
-    const res = await solo.app.inject({
-      method: 'PATCH',
-      url: `/api/admin/users/${only.id}`,
-      headers: as(only),
-      payload: { role: 'NORMAL_USER' },
-    });
-    expect(res.statusCode).toBe(409);
-    expect(code(res)).toBe('last_admin');
+  const demote = (app: TestApp, who: Signin, id: string, payload: object = { isSysAdmin: false }) =>
+    app.app.inject({ method: 'PATCH', url: `/api/admin/users/${id}`, headers: as(who), payload });
+  const remove = (app: TestApp, who: Signin, id: string) =>
+    app.app.inject({ method: 'DELETE', url: `/api/admin/users/${id}`, headers: as(who) });
+
+  it('at least two remain, whether one is switched off or deleted; an only one is asked for a second', async () => {
+    const needsSecond = async (who: Signin) =>
+      MeResponse.parse(
+        (await solo.app.inject({ method: 'GET', url: '/api/me', headers: as(who) })).json(),
+      ).reminders.secondSysAdmin;
+    const first = await soloAdmin(solo);
+    expect(await needsSecond(first)).toBe(true);
+    expect(code(await demote(solo, first, first.id))).toBe('last_admin');
+
+    const second = await soloAdmin(solo);
+    expect(await needsSecond(first)).toBe(false);
+    expect(code(await demote(solo, first, second.id))).toBe('last_admin');
+    // As an app from before the switch asks for it.
+    expect(code(await demote(solo, first, second.id, { role: 'NORMAL_USER' }))).toBe('last_admin');
+    expect(code(await remove(solo, first, second.id))).toBe('last_admin');
+
+    const third = await soloAdmin(solo);
+    expect((await remove(solo, first, third.id)).statusCode).toBe(200);
+    // A deleted one (D47) no longer counts.
+    expect(code(await demote(solo, first, second.id))).toBe('last_admin');
   });
 
-  it('a deleted SYS_ADMIN no longer counts (D47): the one left can’t be demoted', async () => {
-    const app = await createTestApp();
-    try {
-      const [first, second] = [await soloAdmin(app), await soloAdmin(app)];
-      const del = await app.app.inject({
-        method: 'DELETE',
-        url: `/api/admin/users/${second.id}`,
-        headers: as(first),
-      });
-      expect(del.statusCode).toBe(200);
-      const res = await app.app.inject({
-        method: 'PATCH',
-        url: `/api/admin/users/${first.id}`,
-        headers: as(first),
-        payload: { role: 'NORMAL_USER' },
-      });
-      expect(code(res)).toBe('last_admin');
-    } finally {
-      await app.close();
-    }
-  });
-
-  it('two simultaneous demotions can never leave zero admins (row locks, not luck)', async () => {
+  it('two switched off at the same moment can never leave fewer than two (row locks, not luck)', async () => {
     // Called at the service level so both transactions really overlap: over HTTP the first request signs the
     // other admin out before the second gets going, and the race never happens. Ten rounds, each starting
-    // with exactly two admins and demoting both at once; without the lock both would count two and proceed.
+    // with exactly three; without the lock both would count three and proceed.
     const app = await createTestApp();
     try {
+      await soloAdmin(app);
       let survivor = (await soloAdmin(app)).id;
       for (let round = 0; round < 10; round++) {
         const newcomer = (await soloAdmin(app)).id;
         const results = await Promise.allSettled([
-          adminUpdateUser(app.ctx, survivor, { role: 'NORMAL_USER' }),
-          adminUpdateUser(app.ctx, newcomer, { role: 'NORMAL_USER' }),
+          adminUpdateUser(app.ctx, survivor, { isSysAdmin: false }),
+          adminUpdateUser(app.ctx, newcomer, { isSysAdmin: false }),
         ]);
-        const [{ admins } = { admins: 0 }] = await app.ctx.db
-          .select({ admins: sql<number>`count(*)::int` })
-          .from(users)
-          .where(eq(users.isSysAdmin, true));
-        expect(admins, `round ${round}`).toBe(1);
+        expect(await countSysAdmins(app.ctx), `round ${round}`).toBe(2);
         expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
         const refused = results.find((r) => r.status === 'rejected');
         expect((refused as PromiseRejectedResult).reason.code).toBe('last_admin');

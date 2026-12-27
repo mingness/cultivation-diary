@@ -95,9 +95,9 @@ describe('who may comment (D44)', () => {
     for (const who of [classmate, ta, leader]) {
       expect((await say(who, shared, '<p>well said</p>')).statusCode).toBe(200);
     }
-    // The author writes their own instead; a SYS_ADMIN never; nobody signed out.
+    // The author writes their own instead; a SYS_ADMIN outside the class doesn't see it (D50); nobody signed out.
     expect((await say(student, shared, '<p>me</p>')).statusCode).toBe(403);
-    expect((await say(admin, shared, '<p>x</p>')).statusCode).toBe(403);
+    expect((await say(admin, shared, '<p>x</p>')).statusCode).toBe(404);
     expect((await say(null, shared, '<p>x</p>')).statusCode).toBe(401);
 
     // Sent to leaders only: leaders comment there; a classmate or a TA can't even see it.

@@ -235,6 +235,7 @@ describe('authenticator (TOTP)', () => {
     const secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
     await createSysadmin(t.ctx, {
       username,
+      name: 'Root',
       password: TEST_PASSWORD,
       totpSecret: secret,
       totpCode: currentTotpCode(secret, t.clock.now()),
@@ -423,6 +424,7 @@ describe('SKIP_TOTP (development only)', () => {
     const secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
     await createSysadmin(dev.ctx, {
       username: withKey,
+      name: 'Root',
       password: TEST_PASSWORD,
       totpSecret: secret,
       totpCode: currentTotpCode(secret, dev.clock.now()),
@@ -444,6 +446,7 @@ describe('SKIP_TOTP (development only)', () => {
     const secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
     await createSysadmin(t.ctx, {
       username,
+      name: 'Root',
       password: TEST_PASSWORD,
       totpSecret: secret,
       totpCode: currentTotpCode(secret, t.clock.now()),

@@ -37,7 +37,11 @@ export function useChangePassword() {
   return useMutation({
     mutationFn: (body: { currentPassword: string; newPassword: string; confirmPassword: string }) =>
       api('POST', '/api/me/password', body),
-    // Every other device was signed out.
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['account', 'devices'] }),
+    onSuccess: () => {
+      // Every other device was signed out.
+      void queryClient.invalidateQueries({ queryKey: ['account', 'devices'] });
+      // A SYS_ADMIN reminded to choose a stronger one has done so.
+      void queryClient.invalidateQueries({ queryKey: SESSION_KEY });
+    },
   });
 }

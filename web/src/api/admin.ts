@@ -15,9 +15,11 @@ import type {
   AlertStatus,
   BatchDeleteResponse,
   PasswordSet,
+  UpdatedUser,
   UserWithPassword,
 } from '@diary/shared';
 import { api } from './client.js';
+import { SESSION_KEY } from './session.js';
 
 export type { AdminUser } from '@diary/shared';
 export type AdminDocument = z.infer<typeof AdminDocumentList>['documents'][number];
@@ -81,7 +83,11 @@ function useAdminWrite<TBody, TResult>(fn: (body: TBody) => Promise<TResult>) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: fn,
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['admin'] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin'] });
+      // Whether a second SYS_ADMIN is still missing; and a change to one's own account may have signed them out.
+      void queryClient.invalidateQueries({ queryKey: SESSION_KEY });
+    },
   });
 }
 
@@ -92,7 +98,7 @@ export const useCreateUser = () =>
     api<z.infer<typeof UserWithPassword>>('POST', '/api/admin/users', body),
   );
 export const useUpdateUser = (id: string) =>
-  useAdminWrite((body: object) => api<AdminUser>('PATCH', `/api/admin/users/${id}`, body));
+  useAdminWrite((body: object) => api<UpdatedUser>('PATCH', `/api/admin/users/${id}`, body));
 export const useSetPassword = (id: string) =>
   useAdminWrite((body: NewPassword) =>
     api<z.infer<typeof PasswordSet>>('POST', `/api/admin/users/${id}/password`, body),

@@ -23,6 +23,7 @@ import {
   type Access,
   type ClassRole,
   type Profile,
+  type HighestRole,
   type Role,
 } from '@diary/shared';
 import type { AppContext } from '../context.js';
@@ -57,7 +58,9 @@ export const SEED_PASSWORD = 'password123';
 
 interface SeedUser {
   readonly username: string;
-  readonly role: Role;
+  readonly role: HighestRole;
+  /** The SYS_ADMIN switch, on top of the role (D50). */
+  readonly sysAdmin?: boolean;
   readonly profile: Profile;
   /** What this account shows, printed by the seed command. */
   readonly note: string;
@@ -80,13 +83,15 @@ const person = (name: string, more: Partial<Profile> = {}): Profile => ({
 export const SEED_USERS: readonly SeedUser[] = [
   {
     username: 'admin.main',
-    role: 'SYS_ADMIN',
+    role: 'TA',
+    sysAdmin: true,
     profile: person('Sam Taylor'),
-    note: 'signs in through the form in e2e (auth.spec)',
+    note: 'a TA with the SYS_ADMIN switch (D50); signs in through the form in e2e (auth.spec)',
   },
   {
     username: 'admin.backup',
-    role: 'SYS_ADMIN',
+    role: 'TA',
+    sysAdmin: true,
     profile: person('陳志強'),
     note: "the e2e tests' shared admin session; sees the other admin's alerts",
   },
@@ -865,17 +870,18 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
   const result: SeedResult['users'] = [];
   for (const spec of SEED_USERS) {
     // Accounts demoted later start as the leaders they were.
-    const role: Role = spec.demotedAfterSeed ? 'COURSE_LEADER' : spec.role;
+    const role = spec.demotedAfterSeed ? 'COURSE_LEADER' : spec.role;
     const user = await createUser(ctx, {
       username: spec.username,
       password: SEED_PASSWORD,
       role,
-      classId: role === 'SYS_ADMIN' ? undefined : sunday.id,
+      isSysAdmin: spec.sysAdmin,
+      classId: sunday.id,
       profile: spec.profile,
     });
     created.set(spec.username, { ...user, ...(await actorFor(ctx.db, user)) });
     let totpSecret: string | undefined;
-    if (spec.role === 'SYS_ADMIN') {
+    if (spec.sysAdmin) {
       totpSecret = generateTotpSecret();
       await enableTotp(ctx, user, totpSecret, null);
     }
@@ -884,7 +890,7 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
     }
     result.push({
       username: spec.username,
-      role: spec.role,
+      role: spec.sysAdmin ? 'SYS_ADMIN' : spec.role,
       note: spec.note,
       resetPending: spec.resetPending ?? false,
       deleted: spec.deletedAfterSeed ?? false,

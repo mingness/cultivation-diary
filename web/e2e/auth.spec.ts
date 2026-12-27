@@ -68,10 +68,12 @@ test.describe('administrators', () => {
 
     await page.getByLabel(t('totp.code')).fill(codeFor(seedInfo().totpKeys['admin.main']!));
     await page.getByRole('button', { name: t('totp.submit') }).click();
-    // In, on the management home (spec §4.1).
-    await expect(
-      page.getByRole('heading', { name: t('attention.title'), exact: true }),
-    ).toBeVisible();
+    // In, where a TA lands (spec §4.1): the switch adds Manage to the menu. The seed's short password is reminded of.
+    await expect(page).toHaveURL(/\/class/);
+    await expect(page.getByRole('link', { name: t('nav.manage') })).toBeVisible();
+    await expect(page.getByText(t('password.stronger'))).toBeVisible();
+    await page.getByRole('button', { name: t('password.later') }).click();
+    await expect(page.getByText(t('password.stronger'))).toBeHidden();
   });
 
   test('a new SYS_ADMIN must set up an authenticator before anything else', async ({
@@ -87,14 +89,14 @@ test.describe('administrators', () => {
       data: {
         username,
         profile: { name: username },
-        role: 'SYS_ADMIN',
-        credentials: { password: 'new-admin-pass' },
+        isSysAdmin: true,
+        credentials: { password: 'harbour kite lantern' },
       },
     });
     expect(created.ok()).toBe(true);
 
     await page.goto('/login');
-    await signIn(page, t, username, 'new-admin-pass');
+    await signIn(page, t, username, 'harbour kite lantern');
     await expect(page.getByRole('heading', { name: t('enrol.title') })).toBeVisible();
     // Nothing else is reachable until the authenticator is confirmed.
     await page.goto('/me');

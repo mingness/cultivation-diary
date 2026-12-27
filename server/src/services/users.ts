@@ -26,7 +26,10 @@ export class EmailTakenError extends Error {
 export interface NewUser {
   readonly username: string;
   readonly password: string;
+  /** Their class role; SYS_ADMIN is the switch with no class role. */
   readonly role: Role;
+  /** The SYS_ADMIN switch (D50), on top of a class role. */
+  readonly isSysAdmin?: boolean | undefined;
   /** The class they join with that role (D53); see `placeUser`. */
   readonly classId?: string | undefined;
   readonly email?: string | null;
@@ -44,6 +47,10 @@ export async function createUser(ctx: AppContext, input: NewUser): Promise<UserR
   const id = randomUUID();
   const sealed = sealProfile(ctx.config.profileKeyring, id, input.profile);
   const now = ctx.clock();
+  const isSysAdmin = input.isSysAdmin ?? input.role === 'SYS_ADMIN';
+  const highestRole = input.role === 'SYS_ADMIN' ? 'NORMAL_USER' : input.role;
+  // A SYS_ADMIN joins a class only when asked to: a maintainer needn't be in one (they have Everyone).
+  const joins = !isSysAdmin || highestRole !== 'NORMAL_USER' || input.classId !== undefined;
   try {
     const passwordHash = await hashPassword(input.password);
     return await ctx.db.transaction(async (tx) => {
@@ -53,8 +60,8 @@ export async function createUser(ctx: AppContext, input: NewUser): Promise<UserR
           id,
           username: input.username,
           email: input.email ?? null,
-          highestRole: input.role === 'SYS_ADMIN' ? 'NORMAL_USER' : input.role,
-          isSysAdmin: input.role === 'SYS_ADMIN',
+          highestRole,
+          isSysAdmin,
           passwordHash,
           ...sealed,
           createdAt: now,
@@ -62,7 +69,7 @@ export async function createUser(ctx: AppContext, input: NewUser): Promise<UserR
         })
         .returning();
       if (!row) throw new Error('insert returned no row');
-      if (input.role !== 'SYS_ADMIN') await placeUser(tx, id, input.role, now, input.classId);
+      if (joins) await placeUser(tx, id, highestRole, now, input.classId);
       return row;
     });
   } catch (err) {

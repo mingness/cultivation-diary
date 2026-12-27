@@ -14,10 +14,10 @@ import {
   useRouteError,
   type RouteObject,
 } from 'react-router';
-import type { Role } from '@diary/shared';
+import { isClassAdmin } from '@diary/shared';
 import { RouterProvider } from 'react-router/dom';
 import { ApiError } from './api/client.js';
-import { useFeatures, useMe, useSession, type Session } from './api/session.js';
+import { useFeatures, useMe, useSession, type Me, type Session } from './api/session.js';
 import { OfflineBanner, UpdateBanner, reloadToNewest } from './components/AppBanners.js';
 import { AppShell } from './components/AppShell.js';
 import { AuthLayout } from './components/AuthLayout.js';
@@ -70,7 +70,7 @@ function PrivateLayout() {
               theme={session.me.theme}
               palette={session.me.palette}
             />
-            <AppShell role={session.me.role} recitation={session.features.recitation}>
+            <AppShell isSysAdmin={session.me.isSysAdmin} recitation={session.features.recitation}>
               <Outlet />
             </AppShell>
           </>
@@ -86,20 +86,16 @@ function ApplyAppearance({ fontSize, theme, palette }: Parameters<typeof applyAp
   return null;
 }
 
-/** Screens for some roles only; the server refuses the others anyway, this just shows "not found". */
-function ForRoles({ roles }: { roles: readonly Role[] }) {
+/** Screens for some people only; the server refuses the others anyway, this just shows "not found". */
+function Only({ who }: { who: (me: Me) => boolean }) {
   const me = useMe();
-  return roles.includes(me.role) ? <Outlet /> : <NotFound />;
+  return who(me) ? <Outlet /> : <NotFound />;
 }
 
 /** The recitation screens exist only while the server has the page switched on (RECITATION_ENABLED). */
 function WithRecitation() {
   return useFeatures().recitation ? <Outlet /> : <NotFound />;
 }
-
-const WRITERS: readonly Role[] = ['NORMAL_USER', 'TA', 'COURSE_LEADER'];
-const CLASS_ADMINS: readonly Role[] = ['TA', 'COURSE_LEADER'];
-const ADMINS: readonly Role[] = ['SYS_ADMIN'];
 
 /** Detail screens hide the phone tab bar and show a back button instead (FRONTEND.md §3). */
 const detail = { handle: { detail: true } };
@@ -170,70 +166,81 @@ const classAdminRoutes: RouteObject[] = [
 
 // SYS_ADMIN screens: accounts and metadata only, never diary content (spec §1).
 const adminRoutes: RouteObject[] = [
-  { path: '/admin', element: <Navigate to="/admin/attention" replace /> },
   {
-    path: '/admin/attention',
     lazy: async () => ({
-      Component: (await import('./screens/admin/AttentionScreen.js')).AttentionScreen,
+      Component: (await import('./screens/admin/AdminLayout.js')).AdminLayout,
     }),
-  },
-  {
-    path: '/admin/activity',
-    ...wide,
-    lazy: async () => ({
-      Component: (await import('./screens/admin/ActivityScreen.js')).ActivityScreen,
-    }),
-  },
-  {
-    path: '/admin/users',
-    ...wide,
-    lazy: async () => ({
-      Component: (await import('./screens/admin/UsersScreen.js')).UsersScreen,
-    }),
-  },
-  // Classes sit under Users (D53): the menu has no room for another tab.
-  {
-    path: '/admin/users/classes',
-    ...detail,
-    lazy: async () => ({
-      Component: (await import('./screens/admin/ClassesScreen.js')).ClassesScreen,
-    }),
-  },
-  {
-    path: '/admin/users/classes/:id',
-    ...detail,
-    lazy: async () => ({
-      Component: (await import('./screens/admin/ClassEditScreen.js')).ClassEditScreen,
-    }),
-  },
-  {
-    path: '/admin/users/:id',
-    ...detail,
-    lazy: async () => ({
-      Component: (await import('./screens/admin/UserFormScreen.js')).UserFormScreen,
-    }),
-  },
-  {
-    element: <WithRecitation />,
-    children: [
-      {
-        path: '/admin/count',
-        // Reached from 報數: a back button on phones, and room for the tables.
-        handle: { detail: true, wide: true },
-        lazy: async () => ({
-          Component: (await import('./screens/admin/CountAdminScreen.js')).CountAdminScreen,
-        }),
-      },
-    ],
-  },
-  {
-    path: '/admin/documents',
-    ...wide,
-    lazy: async () => ({
-      Component: (await import('./screens/admin/DocumentsScreen.js')).DocumentsScreen,
-    }),
+    children: adminScreens(),
   },
 ];
+
+function adminScreens(): RouteObject[] {
+  return [
+    { path: '/admin', element: <Navigate to="/admin/attention" replace /> },
+    {
+      path: '/admin/attention',
+      lazy: async () => ({
+        Component: (await import('./screens/admin/AttentionScreen.js')).AttentionScreen,
+      }),
+    },
+    {
+      path: '/admin/activity',
+      ...wide,
+      lazy: async () => ({
+        Component: (await import('./screens/admin/ActivityScreen.js')).ActivityScreen,
+      }),
+    },
+    {
+      path: '/admin/users',
+      ...wide,
+      lazy: async () => ({
+        Component: (await import('./screens/admin/UsersScreen.js')).UsersScreen,
+      }),
+    },
+    // Classes sit under Users (D53): the menu has no room for another tab.
+    {
+      path: '/admin/users/classes',
+      ...detail,
+      lazy: async () => ({
+        Component: (await import('./screens/admin/ClassesScreen.js')).ClassesScreen,
+      }),
+    },
+    {
+      path: '/admin/users/classes/:id',
+      ...detail,
+      lazy: async () => ({
+        Component: (await import('./screens/admin/ClassEditScreen.js')).ClassEditScreen,
+      }),
+    },
+    {
+      path: '/admin/users/:id',
+      ...detail,
+      lazy: async () => ({
+        Component: (await import('./screens/admin/UserFormScreen.js')).UserFormScreen,
+      }),
+    },
+    {
+      element: <WithRecitation />,
+      children: [
+        {
+          path: '/admin/count',
+          // Reached from 報數: a back button on phones, and room for the tables.
+          handle: { detail: true, wide: true },
+          lazy: async () => ({
+            Component: (await import('./screens/admin/CountAdminScreen.js')).CountAdminScreen,
+          }),
+        },
+      ],
+    },
+    {
+      path: '/admin/documents',
+      ...wide,
+      lazy: async () => ({
+        Component: (await import('./screens/admin/DocumentsScreen.js')).DocumentsScreen,
+      }),
+    },
+  ];
+}
 
 function OpenRedirect() {
   const { search } = useLocation();
@@ -251,7 +258,7 @@ function ReviewRedirect() {
 function Home() {
   const { data } = useSession();
   if (data?.status !== 'ready') return null;
-  return <Navigate to={landingPath(data.me.role)} replace />;
+  return <Navigate to={landingPath(data.me.highestRole)} replace />;
 }
 
 function NotFound() {
@@ -315,9 +322,12 @@ const router = createBrowserRouter([
           { index: true, element: <Home /> },
           { path: '/me', element: <AccountScreen /> },
           { path: '/about', element: <AboutScreen /> },
-          { element: <ForRoles roles={WRITERS} />, children: diaryRoutes },
-          { element: <ForRoles roles={CLASS_ADMINS} />, children: classAdminRoutes },
-          { element: <ForRoles roles={ADMINS} />, children: adminRoutes },
+          ...diaryRoutes,
+          {
+            element: <Only who={(me) => isClassAdmin(me.highestRole)} />,
+            children: classAdminRoutes,
+          },
+          { element: <Only who={(me) => me.isSysAdmin} />, children: adminRoutes },
           { element: <WithRecitation />, children: [countRoute] },
           { path: '*', element: <NotFound /> },
         ],

@@ -454,7 +454,6 @@ export const en: Messages = {
   'nav.attention': 'Attention',
   'nav.users': 'Users',
   'nav.documents': 'Entries',
-  'nav.documentsWide': 'Entries',
 
   'admin.resetPending': 'Waiting for a new password',
   'users.statusDeleted': 'Deleted',
@@ -548,7 +547,7 @@ export const en: Messages = {
   'userForm.removePhoto': 'Remove photo',
   'userForm.photoHint': 'Photos are made 300 × 300.',
   'userForm.password': 'Password',
-  'userForm.generate': 'Generate one (8 characters, shown once)',
+  'userForm.generate': 'Generate one (shown once)',
   'userForm.typed': 'Type one',
   'userForm.save': 'Save',
   'userForm.create': 'Create user',
@@ -838,7 +837,7 @@ export const en: Messages = {
   'error.totp_invalid': 'Wrong or already used code. Please wait for the next one.',
   'error.csrf_failed': 'Your connection expired. Please reload the page.',
   'error.rate_limited': 'Too many attempts. Please try again later.',
-  'error.last_admin': 'There must always be at least one system administrator.',
+  'error.last_admin': 'There must always be at least two administrators. Add another one first.',
   'error.wrong_password': 'Your current password is wrong.',
   'error.self_action': 'You can’t do this to your own account.',
   'error.limit_reached': 'A usage limit has been reached.',
@@ -918,4 +917,26 @@ export const en: Messages = {
   'error.class_archived': 'This class is archived, so nothing new can be posted there.',
   'error.class_not_empty':
     'Something has been written in this class, so it can’t be deleted. Archive it instead.',
+  'nav.manage': 'Manage',
+  'manage.sections': 'Management',
+  'manage.secondAdmin':
+    'You’re the only administrator. Add a second one, so someone can let you back in if you lose your password or authenticator.',
+  'userForm.sysAdminHint':
+    'Manages accounts and classes, on top of the role above. It doesn’t let them read anyone’s diary.',
+  'userForm.sysAdminOn':
+    'Saving signs them out everywhere and gives them a new password, shown once. They set up an authenticator when they next sign in.',
+  'password.stronger':
+    'Your password is weaker than an administrator’s should be. Please choose a stronger one.',
+  'password.later': 'Later',
+  'password.sysAdminHint': 'At least 14 characters. A few unrelated words work well.',
+  'password.problem.short': 'An administrator’s password needs at least 14 characters',
+  'password.problem.simple': 'This is too simple: avoid repeated or neighbouring characters',
+  'password.problem.common': 'This is made of very common words',
+  'password.problem.personal': 'Leave out the name, username and email',
+  'error.weak_password': 'This password isn’t strong enough for an administrator.',
+  'activity.kind.role_changed': 'Role changed',
+  'activity.role.none': 'left the class',
+  'activity.role.sys_admin': 'administrator turned on',
+  'activity.role.not_sys_admin': 'administrator turned off',
+  'activity.byUser': 'by {name}',
 };

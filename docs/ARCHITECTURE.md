@@ -32,7 +32,7 @@
 | Original | Now |
 |---|---|
 | Exactly one SUPER_ADMIN reads every diary, including drafts | **COURSE_LEADER**, one or more. Leaders read *submitted* entries only and comment; each leader has their own comment. |
-| Exactly one SYS_ADMIN | **One or more**, with TOTP required. The last one cannot be deleted or demoted. (D50: at least two, as a switch on a class admin's account; not built yet.) |
+| Exactly one SYS_ADMIN | **One or more**, with TOTP required. The last one cannot be deleted or demoted. (D50, since slice 49: at least two, as a switch on top of any class role.) |
 | DEK wrapped with a password-derived key *and* the SUPER_ADMIN key | **Option A (§6):** random DEK per document, wrapped by server-held keys only. Passwords are for login only. |
 | Android WebView app with APK self-update | **Installable web app**; the Android wrapper is a fallback (D10). |
 | 200+ seeded users, admins "system-generated" | Test environment only. Production starts empty, and the first SYS_ADMIN is created with a CLI command. |
@@ -119,9 +119,10 @@ other entries' IDs by counting.
 users
   id, username UNIQUE (immutable), email UNIQUE NULL
   role ENUM(NORMAL_USER, TA, COURSE_LEADER)   -- the highest in any class (D53), never SYS_ADMIN; `highestRole` in the code
-  is_sys_admin BOOL                       -- D50; until slice 49 it replaces any class role (`accountRole`)
+  is_sys_admin BOOL                       -- D50; a switch on top of the class role
   email_verified_at NULL, pending_email NULL, phone_lookup UNIQUE NULL   -- D51; written from slices 50 and 52
   password_hash NULL                      -- argon2id PHC string (parameters inside, upgraded on login); NULL: no password signs in
+  password_outdated BOOL                  -- a SYS_ADMIN's broke the rules when last typed (D51), so the app asks for a better one
   reset_pending BOOL                      -- §4.3 lock-out: login refused, old hash kept until an admin resets
   totp_secret_ct/nonce NULL, totp_enabled_at NULL    -- secret encrypted with the profile DEK; required for SYS_ADMIN
   totp_last_step NULL                     -- last accepted code's time step, so a code can't be replayed
@@ -332,7 +333,7 @@ using `actor.role`, the actor's role in each class (D53), `isOwner`, and the doc
 | Leader of one of the author's classes, for a Diary entry (unless it was sent after that class was archived); leader of its class, for a Class entry or homework response (not the owner; D53) | `first_submitted_at` is set. They see the submitted content, history versions, all submitted comments, and their own draft comment. Never the owner's unsubmitted draft. |
 | Everyone in its class (`class_id`; D53) | It is shared (`access` isn't `private`). In the Everyone group that is every diary member. They see submitted content + submitted comments, and they may write their own comment (D44) |
 | TA of its class (not the owner; D41) | Like a leader, but **only for entries shared with that class and sent homework responses** (`homework_id` set, from slice 38). An ordinary entry sent to leaders only doesn't exist for a TA. |
-| SYS_ADMIN | Never. Metadata only (title, date, owner, access state) |
+| SYS_ADMIN | Nothing for the switch itself (D50): what their class role gives. The management list has metadata only (title, date, owner, access state) |
 
 ### 7.2 Sharing (revised 2026-10-19, D29; taking back added 2026-11-16, D37)
 
@@ -381,8 +382,8 @@ bodies are ignored.
 | `POST /api/documents/:id/audio?durationMs=` (raw `audio/mpeg` body), `DELETE /:id/audio/:audioId` (D35) | – | ❌ (delete: own, if once a leader) | own; daily limit | ❌ |
 | `GET /api/documents/:id/audio/:audioId` (D35) | – | per §7.1, submitted notes | per §7.1, submitted notes; own: all | ❌ |
 | `GET /api/admin/users?q=&role=&status=&page=&size=`; `GET /api/admin/users/:id` | – | ❌ | ❌ | ✅ incl. decrypted profiles |
-| `POST /api/admin/users`; `PATCH /api/admin/users/:id` (role, email, profile; never username) | – | ❌ | ❌ | ✅ not demoting the last SYS_ADMIN |
-| `DELETE /api/admin/users/:id`; `POST /api/admin/users/batch-delete` (NORMAL_USER only) | – | ❌ | ❌ | ✅ not yourself, not the last SYS_ADMIN |
+| `POST /api/admin/users`; `PATCH /api/admin/users/:id` (role, `isSysAdmin`, email, profile; never username) | – | ❌ | ❌ | ✅ at least two SYS_ADMINs stay |
+| `DELETE /api/admin/users/:id`; `POST /api/admin/users/batch-delete` (NORMAL_USER only) | – | ❌ | ❌ | ✅ not yourself; at least two SYS_ADMINs stay |
 | `POST /api/admin/users/:id/password` (chosen or generated; unlocks reset-pending); `DELETE /api/admin/users/:id/totp` | – | ❌ | ❌ | ✅ (TOTP: not your own) |
 | `GET /api/admin/documents?user&date`, `DELETE /:id` | – | ❌ | ❌ | ✅ metadata only |
 | `GET /api/count/summary` (with the current recitation and goal), `/latest`; `POST /api/count` (`{count, countDate}`); `GET/PUT /api/count/settings` | – | ✅ | ✅ | ✅ |
@@ -419,10 +420,11 @@ the caller's only class, and 400 with several. `GET`/`POST /api/admin/classes` a
 `GET`/`POST /api/classes/:id/members` and `DELETE …/:userId` are for SYS_ADMINs and the class's own admins, who
 may only add and remove students; anyone else gets 404.
 
-*(D50, §8.19: SYS_ADMIN is stored as a switch beside the class roles since slice 48. Slice 49 lets a SYS_ADMIN have
-class roles too, and replaces the next paragraph.)*
-Because a SYS_ADMIN has no class role until then, separation of duties is automatic: a SYS_ADMIN account can never read
-diaries. A leader's own entries follow the owner rows and the leader rows alike: leaders may comment on and unshare
+**SYS_ADMIN is a switch on top of a class role** (D50, §8.19): the SYS_ADMIN column is what the switch adds, and the same
+person also has the column of their class role, or NORMAL_USER's in Everyone if they are in no class. The switch adds no
+access to content anywhere (`documentView` doesn't look at it), but a SYS_ADMIN can give themselves a class role; that and
+every other role change is in the activity log (`role_changed`).
+A leader's own entries follow the owner rows and the leader rows alike: leaders may comment on and unshare
 any submitted entry, their own included, and the review lists include their own entries.
 
 ## 8. Feature design notes
@@ -1071,7 +1073,7 @@ The case to get right: a leader leads classes A and B, and a student is in both.
   keeps its context; drafts stay unseen, as before. The account can't be used again: its sessions and
   remembered devices are revoked, and its password, authenticator and email are cleared, so neither a
   sign-in nor a password reset can reach it. The username stays taken. Name and photo stay, to show with
-  their writing. The last SYS_ADMIN still can't be deleted; batch delete marks each student the same way.
+  their writing. The last two SYS_ADMINs can't be deleted (D50); batch delete marks each student the same way.
 - **How it shows:** wherever a deleted account's name appears (entries, comments, announcements, replies,
   lists), its icon is greyed and "Former" follows the name. Leaders' colours give way to the grey.
 - **Role changes (agreed 2026-12-10, simpler than a second meaning of Former):** people are shown as they are
@@ -1090,8 +1092,8 @@ The case to get right: a leader leads classes A and B, and a student is in both.
 ### 8.19 Signing in without passwords; SYS_ADMIN as a switch (D50–D52, agreed 2026-12-27)
 
 The rules are in the spec (§2, §4.1–§4.3). This section holds the reasons, the stored data and the move from
-passwords on a server that is already in use. **Not built yet: Phase M.** Until its slices ship, §7 and §8.2
-describe what runs.
+passwords on a server that is already in use. **Built so far: D50, D52 and the SYS_ADMIN password rules (slices 47–49).** Until the rest ships, §8.2 describes how
+people sign in.
 
 **Why.** People should have as little new to remember as possible. Outside China everyone has an email. In
 mainland China many don't, but they talk to their class admin on WeChat; about 20 people at most are expected
@@ -1115,7 +1117,10 @@ to need that route.
 - Everything that tests `role = SYS_ADMIN` must follow the switch: the authenticator requirement
   (`initialMfaState`), the 30-day device limit, alert recipients, the last-admin rules, the CLI and the seed. Missing the
   first would silently drop the second factor, so it gets its own test.
-- Turning the switch on or off revokes the account's sessions, as a role change does. Turning it off clears the password and
+- For apps installed before slice 49, `/api/me` and the user list still send `role: SYS_ADMIN` for anyone with the switch,
+  beside `highestRole` and `isSysAdmin`; and a user saved with a `role` but no `isSysAdmin` means what it did then.
+- Turning the switch on or off revokes the account's sessions, as a role change does. Turning it on
+  gives them a new password, shown once. From slice 53, turning it off clears the password and
   requires a confirmed email or a phone number.
 - The "at least two" rule applies to deleting and switching off, checked under the same lock as today's last-admin
   rule. Locking keeps today's rule (never the last usable one), so a hijacked account can always be stopped.
@@ -1152,7 +1157,8 @@ sign_in_codes  id, kind ENUM(email, issued, device, confirm_email), user_id NULL
 - An authenticator someone other than a SYS_ADMIN has set up (optional, D12) is still asked for after a code.
 - **SYS_ADMIN passwords** (14+ characters) are checked by a pure function in `shared/`, with a bundled list of common
   passwords, so nothing is sent outside and no dependency is added. A stored hash doesn't show its length, so an
-  older password is checked when it is next typed, and must be changed there if it fails.
+  older password is checked when it is next typed (`password_outdated`). One that fails still signs in, and the app then
+  reminds its owner until it is changed (agreed 2026-12-27: a reminder, so nobody is locked out).
 
 **D52: usernames.** New accounts get `m-` and six random characters without look-alikes. A name in pinyin or a
 cleaned-up email was rejected: it can expose an email, it never changes while names do, it clashes, and pinyin is
@@ -1656,6 +1662,10 @@ Each slice is a separate deploy, after a backup (§8.19).
     `PHONE_LOOKUP_KEY` waits for slice 52, the first to write a lookup.)*
 49. **SYS_ADMINs with class roles:** the switch on the user form, at least two SYS_ADMINs, the 14-character
     password rules, the CLI and the seed.
+    *(Built 2026-12-27, migration `0028_sys_admin_switch`: `SYS_ADMIN_CAPABILITIES` beside the class role's in
+    `policy.ts`; `sysAdminPasswordProblem` in `shared/`; `/api/me` `reminders` for a weak password and a missing second
+    SYS_ADMIN; the `role_changed` activity event; one **Manage** tab. Not yet: telling the other SYS_ADMINs when one is
+    given a new password or loses their authenticator, spec §4.3; do it with slice 50's emails.)*
 50. **Email codes**, beside passwords: `sign_in_codes`, confirming an email, a banner asking signed-in people to
     confirm theirs, the admin list of who hasn't. Check QQ and 163 delivery first.
 51. **Invite links** for people with an email, or already signed in (§8.21); the class admins' Members screen returns.
