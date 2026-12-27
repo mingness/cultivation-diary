@@ -30,11 +30,11 @@ export function leaderRoutes(app: FastifyInstance, ctx: AppContext): void {
       },
     },
     async (request) => {
-      const { user } = authOf(request);
+      const { actor } = authOf(request);
       const q = request.query;
       return q.unread
-        ? unreadDocuments(ctx, user, q.page, q.size)
-        : leadersOnlyInMonth(ctx, user, q.month ?? '');
+        ? unreadDocuments(ctx, actor, q.page, q.size, q.classId)
+        : leadersOnlyInMonth(ctx, actor, q.month ?? '', q.classId);
     },
   );
 }

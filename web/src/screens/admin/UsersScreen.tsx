@@ -96,10 +96,16 @@ export function UsersScreen() {
     <div className={styles.page}>
       <div className={styles.sectionHead}>
         <h1>{t('users.title')}</h1>
-        <Link to="/admin/users/new" className={buttonClass('primary')}>
-          <Icon name="user" />
-          {t('users.new')}
-        </Link>
+        <span className={styles.actions}>
+          <Link to="/admin/users/classes" className={buttonClass('secondary')}>
+            <Icon name="community" />
+            {t('classes.title')}
+          </Link>
+          <Link to="/admin/users/new" className={buttonClass('primary')}>
+            <Icon name="user" />
+            {t('users.new')}
+          </Link>
+        </span>
       </div>
       <div className={styles.filters}>
         <div className={styles.grow}>

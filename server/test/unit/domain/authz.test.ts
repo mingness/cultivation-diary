@@ -3,7 +3,7 @@
  * docs/ARCHITECTURE.md §7, independently of the implementation, and every combination is checked.
  */
 import { describe, expect, it } from 'vitest';
-import type { Access } from '@diary/shared';
+import { EVERYONE_CLASS_ID, type Access, type ClassRole } from '@diary/shared';
 import {
   AnnouncementAction,
   canOnAnnouncement,
@@ -20,14 +20,16 @@ import {
 } from '../../../src/domain/authz/policy.js';
 
 const OWNER_ID = 'owner';
+/** Roles by class ID. Everyone in the tables below is in one class, `A`, which the entry is for. */
+const in_ = (roles: Record<string, ClassRole>) => new Map(Object.entries(roles));
 const ACTORS = {
-  owner: { id: OWNER_ID, role: 'NORMAL_USER' },
-  ownerLeader: { id: OWNER_ID, role: 'COURSE_LEADER' },
-  otherUser: { id: 'someone-else', role: 'NORMAL_USER' },
-  otherLeader: { id: 'a-leader', role: 'COURSE_LEADER' },
-  ownerTa: { id: OWNER_ID, role: 'TA' },
-  otherTa: { id: 'a-ta', role: 'TA' },
-  sysAdmin: { id: 'an-admin', role: 'SYS_ADMIN' },
+  owner: { id: OWNER_ID, role: 'NORMAL_USER', classes: in_({ A: 'student' }) },
+  ownerLeader: { id: OWNER_ID, role: 'COURSE_LEADER', classes: in_({ A: 'leader' }) },
+  otherUser: { id: 'someone-else', role: 'NORMAL_USER', classes: in_({ A: 'student' }) },
+  otherLeader: { id: 'a-leader', role: 'COURSE_LEADER', classes: in_({ A: 'leader' }) },
+  ownerTa: { id: OWNER_ID, role: 'TA', classes: in_({ A: 'ta' }) },
+  otherTa: { id: 'a-ta', role: 'TA', classes: in_({ A: 'ta' }) },
+  sysAdmin: { id: 'an-admin', role: 'SYS_ADMIN', classes: in_({}) },
 } as const satisfies Record<string, Actor>;
 type ActorName = keyof typeof ACTORS;
 
@@ -37,6 +39,9 @@ const doc = (submitted: boolean, access: Access, homework = false): DocumentFact
   submitted,
   access,
   homework,
+  origin: homework ? 'homework' : 'diary',
+  classId: 'A',
+  ownerClasses: ['A'],
 });
 
 describe('documentView', () => {
@@ -225,7 +230,7 @@ describe('role capabilities', () => {
   const C = Capability;
   const ROLES: Actor['role'][] = ['NORMAL_USER', 'TA', 'COURSE_LEADER', 'SYS_ADMIN'];
   const rolesWith = (capability: Capability) =>
-    ROLES.filter((role) => hasCapability({ id: 'x', role }, capability));
+    ROLES.filter((role) => hasCapability({ id: 'x', role, classes: in_({}) }, capability));
 
   it('SYS_ADMIN has no capability that can reach diary content', () => {
     for (const contentCapability of [
@@ -276,7 +281,7 @@ describe('role capabilities', () => {
 describe('announcements (spec §6.7, D32)', () => {
   // The announcement's author is `ownerLeader`; `owner` is a student who shares its id but not its role.
   const AUTHOR = OWNER_ID;
-  const announcement = (published: boolean) => ({ authorId: AUTHOR, published });
+  const announcement = (published: boolean) => ({ authorId: AUTHOR, published, classId: 'A' });
   const A = AnnouncementAction;
   // [actor, published] → [read, edit, delete, reply]
   const expected: Record<
@@ -309,7 +314,7 @@ describe('announcements (spec §6.7, D32)', () => {
   });
 
   it('a former leader’s announcement (no author) can be read and moderated, never edited', () => {
-    const orphan = { authorId: null, published: true };
+    const orphan = { authorId: null, published: true, classId: 'A' };
     expect(canReadAnnouncement(ACTORS.otherUser, orphan)).toBe(true);
     expect(canOnAnnouncement(ACTORS.otherLeader, A.Edit, orphan)).toBe(false);
     expect(canOnAnnouncement(ACTORS.otherLeader, A.Delete, orphan)).toBe(true);
@@ -326,9 +331,95 @@ describe('announcements (spec §6.7, D32)', () => {
     ];
     for (const [actor, edit, del] of table) {
       expect(
-        [canOnReply(ACTORS[actor], 'edit', reply), canOnReply(ACTORS[actor], 'delete', reply)],
+        [
+          canOnReply(ACTORS[actor], 'edit', reply, 'A'),
+          canOnReply(ACTORS[actor], 'delete', reply, 'A'),
+        ],
         actor,
       ).toEqual([edit, del]);
     }
+  });
+});
+
+describe('several classes (D53)', () => {
+  // The author studies in A and B, but not C.
+  const person = (id: string, role: Actor['role'], roles: Record<string, ClassRole>): Actor => ({
+    id,
+    role,
+    classes: in_(roles),
+  });
+  const people = {
+    leaderA: person('la', 'COURSE_LEADER', { A: 'leader' }),
+    leaderB: person('lb', 'COURSE_LEADER', { B: 'leader' }),
+    leaderC: person('lc', 'COURSE_LEADER', { C: 'leader' }),
+    taB: person('tb', 'TA', { B: 'ta' }),
+    /** Leads elsewhere, studies here: a student in A whatever they are in C. */
+    leaderCinA: person('lca', 'COURSE_LEADER', { C: 'leader', A: 'student' }),
+    studentA: person('sa', 'NORMAL_USER', { A: 'student' }),
+    studentB: person('sb', 'NORMAL_USER', { B: 'student' }),
+  };
+  type Who = keyof typeof people;
+  const base = { ownerId: OWNER_ID, submitted: true, ownerClasses: ['A', 'B'], homework: false };
+  const entries = {
+    toLeaders: { ...base, origin: 'diary', access: 'private', classId: null },
+    sharedWithA: { ...base, origin: 'diary', access: 'course', classId: 'A' },
+    writtenInA: { ...base, origin: 'class', access: 'course', classId: 'A' },
+    homeworkInA: {
+      ...base,
+      origin: 'homework',
+      access: 'private',
+      classId: 'A',
+      homework: true,
+    },
+    writtenInEveryone: {
+      ...base,
+      origin: 'class',
+      access: 'course',
+      classId: EVERYONE_CLASS_ID,
+    },
+  } as const satisfies Record<string, DocumentFacts>;
+
+  const L = 'leader';
+  const R = 'reader';
+  // [leaderA, leaderB, leaderC, taB, leaderCinA, studentA, studentB]
+  const views: Record<keyof typeof entries, (DocumentView | null)[]> = {
+    toLeaders: [L, L, null, null, null, null, null],
+    sharedWithA: [L, L, null, null, R, R, null],
+    writtenInA: [L, null, null, null, R, R, null],
+    homeworkInA: [L, null, null, null, null, null, null],
+    writtenInEveryone: [L, L, L, L, L, R, R],
+  };
+  it.each(Object.keys(entries) as (keyof typeof entries)[])('who reads %s', (entry) => {
+    expect(Object.values(people).map((who) => documentView(who, entries[entry]))).toEqual(
+      views[entry],
+    );
+  });
+
+  it('only a class’s own admins stop sharing or unpublish comments there', () => {
+    const may = (who: Who, entry: keyof typeof entries) =>
+      [DocumentAction.Unshare, DocumentAction.UnpublishComment].map((action) =>
+        canOnDocument(people[who], action, entries[entry]),
+      );
+    expect(may('leaderA', 'sharedWithA')).toEqual([true, true]);
+    // B's leader reads it (they lead its author) without running A.
+    expect(may('leaderB', 'sharedWithA')).toEqual([false, false]);
+    expect(may('leaderCinA', 'sharedWithA')).toEqual([false, false]);
+    expect(may('taB', 'writtenInEveryone')).toEqual([true, true]);
+    // The author leads C, but is a student where their entry is shared.
+    const author = person(OWNER_ID, 'COURSE_LEADER', { C: 'leader', A: 'student' });
+    expect(canOnDocument(author, DocumentAction.UnpublishComment, entries.sharedWithA)).toBe(false);
+  });
+
+  it('an announcement is for its class: read by its members, moderated by its admins', () => {
+    const inA = { authorId: 'la', published: true, classId: 'A' };
+    const readers = (Object.keys(people) as Who[]).filter((w) =>
+      canReadAnnouncement(people[w], inA),
+    );
+    expect(readers).toEqual(['leaderA', 'leaderCinA', 'studentA']);
+    const moderators = (Object.keys(people) as Who[]).filter((w) =>
+      canOnAnnouncement(people[w], AnnouncementAction.Delete, inA),
+    );
+    expect(moderators).toEqual(['leaderA']);
+    expect(canOnReply(people.leaderB, 'delete', { authorId: 'sa' }, 'A')).toBe(false);
   });
 });

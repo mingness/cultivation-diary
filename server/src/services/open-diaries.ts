@@ -5,22 +5,30 @@
 import { and, asc, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import type { AppContext } from '../context.js';
 import { documents } from '../db/schema.js';
+import { classFor } from './classes.js';
 import { monthSpan } from './day.js';
+import { homeworkClass } from './homework.js';
 import { peopleByIds } from './people.js';
 
-// Everyone is in the one class for now, so both levels reach every reader (sharedWithReader).
 const shared = inArray(documents.access, ['course', 'everyone']);
 
 /**
- * Shared entries posted in the month of the reader's days (D45), or every shared response to one homework prompt (D41), last posted
+ * One class's shared entries posted in the month of the reader's days (D45), or every shared response to one homework prompt (D41), last posted
  * first, with their submitted-comment counts. Never ordered by diary date: that is each writer's own day
  * (D45), so across time zones it isn't the order things were posted in.
  */
 export async function listOpen(
   ctx: AppContext,
   readerId: string,
-  query: { month?: string | undefined; homework?: string | undefined },
+  query: {
+    month?: string | undefined;
+    homework?: string | undefined;
+    classId?: string | undefined;
+  },
 ) {
+  const classId = query.homework
+    ? await homeworkClass(ctx, readerId, query.homework)
+    : await classFor(ctx.db, readerId, query.classId);
   const which = query.homework
     ? eq(documents.homeworkId, query.homework)
     : await (async () => {
@@ -39,7 +47,7 @@ export async function listOpen(
          WHERE c.document_id = documents.id AND c.state = 'submitted')`,
     })
     .from(documents)
-    .where(and(shared, which))
+    .where(and(shared, eq(documents.classId, classId), which))
     .orderBy(desc(documents.firstSubmittedAt), asc(documents.id));
   const people = await peopleByIds(
     ctx,

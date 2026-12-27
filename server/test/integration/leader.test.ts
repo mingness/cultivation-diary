@@ -31,6 +31,7 @@ import {
   type Signin,
   type TestApp,
   shiftEntriesBack,
+  actorOf,
 } from '../helpers/app.js';
 
 let t: TestApp;
@@ -286,11 +287,12 @@ describe('comments (spec §5.4)', () => {
   it('one comment per leader, even when the first two saves race', async () => {
     const owner = await person();
     const leader = await person('COURSE_LEADER');
+    const actor = await actorOf(t, leader.id);
     for (let round = 0; round < 10; round++) {
       const id = await entry(owner, `race${round}`, '<p>x</p>');
       await Promise.all(
         ['a', 'b', 'c'].map((s) =>
-          saveMyComment(t.ctx, leader, id, { body: `<p>${s}</p>`, state: 'submitted' }),
+          saveMyComment(t.ctx, actor, id, { body: `<p>${s}</p>`, state: 'submitted' }),
         ),
       );
       const rows = await t.ctx.db.select().from(comments).where(eq(comments.documentId, id));
@@ -418,10 +420,14 @@ describe('sharing (spec §5.3, docs/ARCHITECTURE.md §7.2)', () => {
 
   it('two leaders unsharing at once: exactly one wins', async () => {
     const owner = await person();
-    const [l1, l2] = [await person('COURSE_LEADER'), await person('COURSE_LEADER')];
+    const [l1, l2] = [
+      await actorOf(t, (await person('COURSE_LEADER')).id),
+      await actorOf(t, (await person('COURSE_LEADER')).id),
+    ];
+    const author = await actorOf(t, owner.id);
     for (let round = 0; round < 10; round++) {
       const id = await entry(owner, `unshare${round}`, '<p>x</p>');
-      await changeAccess(t.ctx, owner, id, { kind: 'share', scope: 'course' });
+      await changeAccess(t.ctx, author, id, { kind: 'share', scope: 'course' });
       const results = await Promise.allSettled([
         changeAccess(t.ctx, l1, id, { kind: 'unshare' }),
         changeAccess(t.ctx, l2, id, { kind: 'unshare' }),

@@ -69,6 +69,17 @@ export async function clearToday(username: string): Promise<void> {
   }
 }
 
+/**
+ * A seeded class's ID as the page's user sees it (D53). Everyone in the seed is in the Sunday class; some, such as
+ * `leader.reviewer` and `ta.helper`, are in the Weekday class too, so their API calls must say which.
+ */
+export async function classIdOf(page: Page, name = 'Sunday class'): Promise<string> {
+  const me = await (await page.request.get('/api/me')).json();
+  const found = (me.classes as { id: string; name: string }[]).find((c) => c.name === name);
+  if (!found) throw new Error(`Not in ${name}`);
+  return found.id;
+}
+
 /** With CAPTCHA_FIXED=true (the dev and CI default) every CAPTCHA asks 1 + 2. */
 export const CAPTCHA_ANSWER = '3';
 export const AUTH_DIR = new URL('./.auth/', import.meta.url);

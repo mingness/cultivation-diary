@@ -2,11 +2,12 @@
  * 新增 / 編輯用戶 (spec §6.6, FRONTEND.md §4.8): role, one way to reach them, Name and photo; the username is set
  * once. A new account gets a password chosen here (a generated one is shown once). An existing one has its
  * security actions below: a new password, removing the authenticator, signing out everywhere, locking, and
- * deleting the account. The server keeps the last SYS_ADMIN and refuses actions on your own account.
+ * deleting the account. With several classes (D53) a new account is put in one here, and an existing one's role
+ * is set in each class, on the Classes pages. The server keeps the last SYS_ADMIN and refuses actions on your own account.
  */
 import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { ErrorCode, Role, shownName, Username } from '@diary/shared';
 import { ApiError } from '../../api/client.js';
 import {
@@ -16,6 +17,7 @@ import {
   useUserAction,
   type AdminUser,
 } from '../../api/admin.js';
+import { useAdminClasses } from '../../api/classes.js';
 import { useMe } from '../../api/session.js';
 import { Avatar } from '../../components/Avatar.js';
 import { Button } from '../../components/Button.js';
@@ -61,6 +63,8 @@ export function UserFormScreen() {
 interface FormState {
   username: string;
   role: AdminUser['role'];
+  /** With several classes, the one a new account joins; '' for none. */
+  classId: string;
   name: string;
   photo: string | null;
   contact: Contact;
@@ -76,6 +80,7 @@ function UserForm({ user }: { user: AdminUser | null }) {
   const [form, setForm] = useState<FormState>({
     username: user?.username ?? '',
     role: user?.role ?? 'NORMAL_USER',
+    classId: '',
     name: user?.profile.name ?? '',
     photo: user?.profile.photo ?? null,
     contact: contactOf(
@@ -95,6 +100,17 @@ function UserForm({ user }: { user: AdminUser | null }) {
     ref?: string | null;
   } | null>(null);
   const [checked, setChecked] = useState(false);
+
+  const classes = (useAdminClasses().data?.classes ?? []).filter((c) => !c.archived);
+  const several = classes.length > 1;
+  // A role other than SYS_ADMIN is one in a class (D53), so with several it is set on the class's page.
+  const roles =
+    user && several
+      ? Role.options.filter((r) => r === user.role || r === 'SYS_ADMIN')
+      : Role.options;
+  const asksClass = user === null && several && form.role !== 'SYS_ADMIN';
+  // Only a student can go without a class: they still have Everyone.
+  const classMissing = asksClass && form.role !== 'NORMAL_USER' && form.classId === '';
 
   const usernameBad = user === null && !Username.safeParse(form.username).success;
   const contactWrong = contactProblem(form.contact, true) !== null;
@@ -129,7 +145,7 @@ function UserForm({ user }: { user: AdminUser | null }) {
     event.preventDefault();
     setChecked(true);
     setProblem(null);
-    if (usernameBad || contactWrong || passwordMissing) return;
+    if (usernameBad || contactWrong || passwordMissing || classMissing) return;
     const { email, phone, via } = contactToSave(form.contact);
     const common = {
       role: form.role,
@@ -138,7 +154,12 @@ function UserForm({ user }: { user: AdminUser | null }) {
     };
     if (user === null) {
       create.mutate(
-        { ...common, username: form.username.trim(), credentials: passwordBody(password) },
+        {
+          ...common,
+          username: form.username.trim(),
+          credentials: passwordBody(password),
+          ...(asksClass && form.classId ? { classId: form.classId } : {}),
+        },
         {
           onSuccess: ({ user: created, generatedPassword }) => {
             toast.show(t('userForm.created'));
@@ -207,7 +228,7 @@ function UserForm({ user }: { user: AdminUser | null }) {
             value={form.role}
             onChange={(e) => setForm((f) => ({ ...f, role: e.target.value as AdminUser['role'] }))}
           >
-            {Role.options.map((r) => (
+            {roles.map((r) => (
               <option key={r} value={r}>
                 {t(roleKey(r))}
               </option>
@@ -216,6 +237,35 @@ function UserForm({ user }: { user: AdminUser | null }) {
         </label>
         {user && form.role !== user.role && (
           <p className={styles.muted}>{t('userForm.roleChangeNote')}</p>
+        )}
+        {user && several && user.role !== 'SYS_ADMIN' && (
+          <p className={styles.muted}>
+            {t('userForm.rolePerClass')} <Link to="/admin/users/classes">{t('classes.title')}</Link>
+          </p>
+        )}
+        {asksClass && (
+          <label className={styles.label}>
+            {t('classes.name')}
+            <select
+              className={styles.select}
+              value={form.classId}
+              aria-invalid={checked && classMissing}
+              aria-describedby={checked && classMissing ? 'class-missing' : undefined}
+              onChange={(e) => setForm((f) => ({ ...f, classId: e.target.value }))}
+            >
+              <option value="">{t('userForm.noClass')}</option>
+              {classes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {checked && classMissing && (
+          <div id="class-missing">
+            <Notice kind="error">{t('userForm.classMissing')}</Notice>
+          </div>
         )}
         <TextField
           label={t('profile.name')}

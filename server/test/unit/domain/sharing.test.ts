@@ -44,7 +44,13 @@ const cases = STATES.flatMap((state) =>
 describe('transitionAccess for submitted entries', () => {
   it.each(cases)('%s + %s by %s (locked=%s)', (state, event, party, locked) => {
     const result = transitionAccess(
-      { access: state, submitted: true, unsharedByLeader: locked, classEntry: false },
+      {
+        access: state,
+        submitted: true,
+        unsharedByLeader: locked,
+        classEntry: false,
+        sameClass: true,
+      },
       EVENTS[event]!,
       party,
     );
@@ -61,7 +67,13 @@ describe('transitionAccess for never-submitted entries', () => {
   it.each(cases)('%s + %s by %s is refused as not_submitted', (state, event, party, locked) => {
     expect(
       transitionAccess(
-        { access: state, submitted: false, unsharedByLeader: locked, classEntry: false },
+        {
+          access: state,
+          submitted: false,
+          unsharedByLeader: locked,
+          classEntry: false,
+          sameClass: true,
+        },
         EVENTS[event]!,
         party,
       ),
@@ -74,7 +86,13 @@ describe('transitionAccess for entries written in Class (D43)', () => {
   // may only unshare, as on any entry.
   it.each(cases)('%s + %s by %s (locked=%s)', (state, event, party, locked) => {
     const result = transitionAccess(
-      { access: state, submitted: true, unsharedByLeader: locked, classEntry: true },
+      {
+        access: state,
+        submitted: true,
+        unsharedByLeader: locked,
+        classEntry: true,
+        sameClass: true,
+      },
       EVENTS[event]!,
       party,
     );

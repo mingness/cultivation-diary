@@ -14,11 +14,14 @@ export const LEADER_POLL_MS = 60_000;
 export const leaderKeys = {
   all: ['leader'] as const,
   documents: (query: LeaderListQuery) => ['leader', 'documents', query] as const,
+  /** Every class's; `unreadIn` is one of them. */
   unreadCount: ['leader', 'unread-count'] as const,
+  unreadIn: (classId: string) => ['leader', 'unread-count', classId] as const,
 };
 
-export type LeaderListQuery =
-  { month: string; audience: 'leaders' } | { unread: 'true'; page: number; size: number };
+export type LeaderListQuery = { classId: string } & (
+  { month: string; audience: 'leaders' } | { unread: 'true'; page: number; size: number }
+);
 
 const isUnreadQuery = (query: unknown) =>
   typeof query === 'object' && query !== null && 'unread' in query;
@@ -40,16 +43,15 @@ export function useLeaderDocuments(query: LeaderListQuery, enabled = true) {
   });
 }
 
-/** How many entries this class admin hasn't read yet (the 未讀 filter's count), kept fresh while on screen. */
-export function useUnreadCount(enabled = true) {
+/** How many of one class's entries this class admin hasn't read yet (the 未讀 filter's count), kept fresh while on screen. */
+export function useUnreadCount(classId: string) {
   return useQuery({
-    queryKey: leaderKeys.unreadCount,
-    enabled,
+    queryKey: leaderKeys.unreadIn(classId),
     queryFn: async () =>
       (
         await api<z.infer<typeof LeaderDocumentList>>(
           'GET',
-          '/api/leader/documents?unread=true&size=1',
+          `/api/leader/documents?unread=true&size=1&classId=${classId}`,
         )
       ).total,
     refetchInterval: LEADER_POLL_MS,

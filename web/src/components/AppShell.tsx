@@ -27,11 +27,11 @@ interface NavItem {
 }
 
 // Destinations appear here as their screens are built (docs/ARCHITECTURE.md §11, Phase B).
-const DIARY: NavItem = { to: '/diary', label: 'nav.diary', icon: 'book' };
+const DIARY: NavItem = { to: '/diary', label: 'nav.diary', icon: 'diary' };
 const CLASS: NavItem = {
   to: '/class',
   label: 'nav.class',
-  icon: 'bookOpen',
+  icon: 'community',
   badge: 'announcements',
 };
 const COUNT: NavItem = { to: '/count', label: 'nav.count', icon: 'count' };
@@ -69,7 +69,7 @@ function Badge({ kind }: { kind: NonNullable<NavItem['badge']> }) {
   const { t } = useI18n();
   const alerts = useAlertStatus(kind === 'alerts').data?.openCount;
   const resets = useWaitingResets(kind === 'resets').data;
-  const announcements = useUnreadAnnouncements(kind === 'announcements').data;
+  const announcements = useUnreadAnnouncements(kind === 'announcements').data?.count;
   const count = { alerts, resets, announcements }[kind] ?? 0;
   if (count === 0) return null;
   return (

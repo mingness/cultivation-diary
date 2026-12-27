@@ -1,5 +1,5 @@
 /**
- * Who reads an entry written in Class (D43, ARCHITECTURE.md §8.18): always the class, so there is no choice to
+ * Who reads an entry written in a class or Everyone (D43, D53; ARCHITECTURE.md §8.18): always that class, so there is no choice to
  * make, only Post to class (the first 提交, which also shares it) and, once posted, Take back to a draft until
  * someone else comments. If a class admin stops sharing it, it says so: the author's next published change
  * posts it again. It sits where the who-can-read choice sits for Diary entries: in the editor only.
@@ -16,6 +16,7 @@ type Confirming = 'post' | 'takeBack' | null;
 
 export function ClassPostControl({
   documentId,
+  place,
   sent,
   unsharedByLeader,
   hasComments,
@@ -24,6 +25,8 @@ export function ClassPostControl({
 }: {
   /** Null for a new entry not saved yet; `send` saves it first. */
   documentId: string | null;
+  /** The class it's for, as a phrase (`usePlaceNames`): "your class", "Sunday class". */
+  place: string;
   /** Posted (submitted at least once). */
   sent: boolean;
   /** A class admin stopped sharing it, and it hasn't changed since. */
@@ -75,7 +78,7 @@ export function ClassPostControl({
         <h2 id="class-post-heading" className={styles.legend}>
           {t('audience.label')}
         </h2>
-        <p>{t(status)}</p>
+        <p>{t(status, { place })}</p>
         <div className={styles.options}>
           {!sent ? (
             <Button
@@ -83,7 +86,7 @@ export function ClassPostControl({
               disabled={!canSend || busy}
               onClick={() => setConfirming('post')}
             >
-              {t('post.button')}
+              {t('post.button', { place })}
             </Button>
           ) : (
             <Button
@@ -99,18 +102,18 @@ export function ClassPostControl({
       </section>
       <ConfirmDialog
         open={open !== null}
-        title={open ? t(open.title) : ''}
+        title={open ? t(open.title, { place }) : ''}
         onCancel={() => setConfirming(null)}
         actions={
           <>
             <Button onClick={() => setConfirming(null)}>{t('common.cancel')}</Button>
             <Button variant="primary" onClick={() => void confirm()}>
-              {open ? t(open.ok) : ''}
+              {open ? t(open.ok, { place }) : ''}
             </Button>
           </>
         }
       >
-        {open && <p>{t(open.body)}</p>}
+        {open && <p>{t(open.body, { place })}</p>}
       </ConfirmDialog>
     </>
   );

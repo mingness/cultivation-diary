@@ -18,6 +18,7 @@ import {
   TotpSetupResponse,
   UpdateMeRequest,
 } from '@diary/shared';
+import { actorFor, hasLeaders, myClasses } from '../services/classes.js';
 import { leaderColourOf } from '../services/people.js';
 import type { AppContext } from '../context.js';
 import { users } from '../db/schema.js';
@@ -53,6 +54,8 @@ export function meRoutes(app: FastifyInstance, ctx: AppContext, throttles: AuthT
         leaderColour: await leaderColourOf(ctx, user.id),
       },
       features: { translation: ctx.translator !== null, recitation: ctx.config.recitation },
+      classes: await myClasses(ctx, await actorFor(ctx.db, user)),
+      hasLeaders: await hasLeaders(ctx.db, user.id),
       csrfToken: session.csrfToken,
     };
   }

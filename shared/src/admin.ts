@@ -53,6 +53,8 @@ export const NewPassword = z.union([
 export const CreateUserRequest = z.object({
   username: Username,
   role: Role.default('NORMAL_USER'),
+  /** The class they join with that role (D53); needed for a leader or TA once there are several. */
+  classId: z.uuid().optional(),
   email: Email.nullable().default(null),
   profile: Profile.default({ name: '', phone: '', photo: null, contact: 'email' }),
   credentials: NewPassword,

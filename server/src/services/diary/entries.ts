@@ -19,25 +19,22 @@ import {
 } from '../../db/schema.js';
 import {
   canOnDocument,
-  documentFacts,
   documentView,
   DocumentAction,
   type Actor,
-  type DocumentFacts,
 } from '../../domain/authz/policy.js';
 import { openText } from '../../domain/crypto/aead.js';
 import { fieldAad } from '../../domain/crypto/contexts.js';
 import { forbidden } from '../../http-errors.js';
+import { loadFacts } from '../classes.js';
 import { peopleByIds } from '../people.js';
 import { ownAudioNotes, submittedAudioNotes } from './audio.js';
 import { myComment, ownComments, submittedComments } from './comments.js';
-import { classDayTakenBy, notFound, toOwnDocument, type DocumentRow } from './documents.js';
+import { classesTaken, notFound, toOwnDocument, type DocumentRow } from './documents.js';
 import { documentKey } from './keys.js';
 
 /** Who is reading: the actor plus a username for the audit record. */
 export type Reader = Actor & { readonly username: string };
-
-const factsOf = (row: DocumentRow): DocumentFacts => documentFacts(row);
 
 async function loadDocument(ctx: AppContext, id: string): Promise<DocumentRow> {
   const [row] = await ctx.db.select().from(documents).where(eq(documents.id, id)).limit(1);
@@ -83,7 +80,8 @@ async function recordReview(ctx: AppContext, reader: Reader, documentId: string)
 /** One entry as the reader may see it; 404 when they may not see it at all, so existence isn't revealed. */
 export async function readEntry(ctx: AppContext, reader: Reader, id: string): Promise<EntryView> {
   const row = await loadDocument(ctx, id);
-  const view = documentView(reader, factsOf(row));
+  const facts = await loadFacts(ctx.db, row);
+  const view = documentView(reader, facts);
   if (view === null) throw notFound();
   const dek = documentKey(ctx, id, row.dekWrapped);
 
@@ -119,7 +117,7 @@ export async function readEntry(ctx: AppContext, reader: Reader, id: string): Pr
       ownComments: await ownComments(ctx, id, dek, reader.id),
       audio,
       homework: await homeworkOf(ctx, row),
-      classDayTakenBy: await classDayTakenBy(ctx, row),
+      classesTaken: await classesTaken(ctx, row),
     };
   }
 
@@ -156,6 +154,8 @@ export async function readEntry(ctx: AppContext, reader: Reader, id: string): Pr
       view: 'leader',
       ...submitted,
       access: row.access,
+      classId: row.classId,
+      canUnshare: canOnDocument(reader, DocumentAction.Unshare, facts) && row.access !== 'private',
       comments: shownComments,
       myComment: mine,
     };
@@ -170,7 +170,7 @@ export async function readEntry(ctx: AppContext, reader: Reader, id: string): Pr
 /** Earlier submitted versions, newest first (spec §5.2 历史版本): for the owner and for leaders. */
 export async function listVersions(ctx: AppContext, reader: Reader, id: string) {
   const row = await loadDocument(ctx, id);
-  const facts = factsOf(row);
+  const facts = await loadFacts(ctx.db, row);
   if (documentView(reader, facts) === null) throw notFound();
   if (!canOnDocument(reader, DocumentAction.ReadVersions, facts)) throw forbidden();
   if (reader.id !== row.ownerId) await audit(ctx, reader, id);

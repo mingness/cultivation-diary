@@ -3,6 +3,7 @@
  */
 import { z } from 'zod';
 import { Role } from './roles.js';
+import { MyClass } from './classes.js';
 
 /** 3–32 characters: letters, digits, dot, underscore, hyphen; starting with a letter or digit. */
 export const Username = z
@@ -118,6 +119,10 @@ export const MeResponse = z.object({
    * out (the recitation tab).
    */
   features: z.object({ translation: z.boolean(), recitation: z.boolean() }),
+  /** My Community tabs (D53): my classes by name, then Everyone. Empty for a SYS_ADMIN. */
+  classes: z.array(MyClass),
+  /** Someone else leads a class of mine that isn't archived, so "my leaders" reaches somebody (D53). */
+  hasLeaders: z.boolean(),
   csrfToken: z.string(),
 });
 export type MeResponse = z.infer<typeof MeResponse>;

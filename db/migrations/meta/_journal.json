@@ -169,6 +169,20 @@
       "when": 1796908194582,
       "tag": "0023_kept_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798365292391,
+      "tag": "0024_classes",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798368152924,
+      "tag": "0025_archived_classes",
+      "breakpoints": true
     }
   ]
 }

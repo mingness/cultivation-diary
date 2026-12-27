@@ -11,8 +11,10 @@ export type AnnouncementRow = typeof announcements.$inferSelect;
 export const announcementNotFound = () =>
   new HttpError(404, ErrorCode.NotFound, 'No such announcement');
 
-export function factsOf(row: Pick<AnnouncementRow, 'authorId' | 'state'>): AnnouncementFacts {
-  return { authorId: row.authorId, published: row.state === 'published' };
+export function factsOf(
+  row: Pick<AnnouncementRow, 'authorId' | 'state' | 'classId'>,
+): AnnouncementFacts {
+  return { authorId: row.authorId, published: row.state === 'published', classId: row.classId };
 }
 
 /** The announcement row, optionally locked for update; undefined when there is none. */

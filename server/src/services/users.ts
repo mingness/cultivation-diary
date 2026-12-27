@@ -5,6 +5,7 @@ import type { Profile, Role } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { users } from '../db/schema.js';
 import { hashPassword } from '../domain/auth/passwords.js';
+import { placeUser } from './classes.js';
 import { sealProfile } from './profiles.js';
 
 export type UserRow = typeof users.$inferSelect;
@@ -26,6 +27,8 @@ export interface NewUser {
   readonly username: string;
   readonly password: string;
   readonly role: Role;
+  /** The class they join with that role (D53); see `placeUser`. */
+  readonly classId?: string | undefined;
   readonly email?: string | null;
   readonly profile: Profile;
 }
@@ -42,21 +45,25 @@ export async function createUser(ctx: AppContext, input: NewUser): Promise<UserR
   const sealed = sealProfile(ctx.config.profileKeyring, id, input.profile);
   const now = ctx.clock();
   try {
-    const [row] = await ctx.db
-      .insert(users)
-      .values({
-        id,
-        username: input.username,
-        email: input.email ?? null,
-        role: input.role,
-        passwordHash: await hashPassword(input.password),
-        ...sealed,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .returning();
-    if (!row) throw new Error('insert returned no row');
-    return row;
+    const passwordHash = await hashPassword(input.password);
+    return await ctx.db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(users)
+        .values({
+          id,
+          username: input.username,
+          email: input.email ?? null,
+          role: input.role,
+          passwordHash,
+          ...sealed,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
+      if (!row) throw new Error('insert returned no row');
+      await placeUser(tx, id, input.role, now, input.classId);
+      return row;
+    });
   } catch (err) {
     if (isUniqueViolation(err, 'users_username_lower_key')) throw new UsernameTakenError();
     if (isUniqueViolation(err, 'users_email_lower_key')) throw new EmailTakenError();

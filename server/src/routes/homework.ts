@@ -7,6 +7,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import {
   AnnouncementIdParams,
   HomeworkResponses,
+  InClass,
   OkResponse,
   OpenHomeworkList,
 } from '@diary/shared';
@@ -30,10 +31,11 @@ export function homeworkRoutes(app: FastifyInstance, ctx: AppContext): void {
         summary:
           "Class's To do: published homework prompts, not my own, that I haven't sent a response to or " +
           'hidden, newest first (due or not), with my unsent response if I started one',
+        querystring: InClass,
         response: { 200: OpenHomeworkList },
       },
     },
-    async (request) => openHomework(ctx, authOf(request).user.id),
+    async (request) => openHomework(ctx, authOf(request).user.id, request.query.classId),
   );
 
   routes.put(
@@ -66,6 +68,6 @@ export function homeworkRoutes(app: FastifyInstance, ctx: AppContext): void {
         response: { 200: HomeworkResponses },
       },
     },
-    async (request) => homeworkResponses(ctx, request.params.id),
+    async (request) => homeworkResponses(ctx, authOf(request).actor, request.params.id),
   );
 }

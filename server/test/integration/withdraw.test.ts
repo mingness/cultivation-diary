@@ -17,6 +17,7 @@ import {
   type Signin,
   type TestApp,
   shiftEntriesBack,
+  actorOf,
 } from '../helpers/app.js';
 
 let t: TestApp;
@@ -182,7 +183,7 @@ describe('taking an entry back (D37)', () => {
       const id = await sent(owner, `race ${round}`);
       const [taken, commented] = await Promise.allSettled([
         withdrawDocument(t.ctx, owner.id, id),
-        saveMyComment(t.ctx, { id: leader.id, role: 'COURSE_LEADER' }, id, {
+        saveMyComment(t.ctx, await actorOf(t, leader.id), id, {
           body: '<p>c</p>',
           state: 'submitted',
         }),

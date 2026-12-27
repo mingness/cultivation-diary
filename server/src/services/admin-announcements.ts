@@ -6,7 +6,7 @@
 import { count, desc, eq, sql } from 'drizzle-orm';
 import { ErrorCode } from '@diary/shared';
 import type { AppContext } from '../context.js';
-import { announcements, users } from '../db/schema.js';
+import { announcements, classes, users } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
 
 export async function listAnnouncementMetadata(
@@ -18,6 +18,7 @@ export async function listAnnouncementMetadata(
     .select({
       id: announcements.id,
       title: announcements.title,
+      className: classes.name,
       authorUsername: users.username,
       state: announcements.state,
       kind: announcements.kind,
@@ -29,6 +30,7 @@ export async function listAnnouncementMetadata(
       updatedAt: announcements.updatedAt,
     })
     .from(announcements)
+    .innerJoin(classes, eq(classes.id, announcements.classId))
     .leftJoin(users, eq(users.id, announcements.authorId))
     .orderBy(desc(announcements.createdAt), desc(announcements.id))
     .limit(query.size)

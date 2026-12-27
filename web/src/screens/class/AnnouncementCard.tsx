@@ -5,10 +5,10 @@
  * read, so it is only fetched when it comes near the screen (see `WhenNear`).
  */
 import { Link } from 'react-router';
-import { isClassAdmin, type AnnouncementView } from '@diary/shared';
+import type { AnnouncementView } from '@diary/shared';
 import { useAnnouncement, useDeleteAnnouncement } from '../../api/announcements.js';
 import { ApiError } from '../../api/client.js';
-import { useMe } from '../../api/session.js';
+import { useClasses } from '../../api/session.js';
 import { buttonClass } from '../../components/Button.js';
 import { Chip } from '../../components/Chip.js';
 import { PersonName } from '../../components/PersonName.js';
@@ -23,7 +23,8 @@ import { RichContent } from '../diary/RichContent.js';
 import { TranslateBlock } from '../diary/TranslateBlock.js';
 import articleStyles from '../diary/EntryArticle.module.css';
 import styles from './class.module.css';
-import { classWritePath, homeworkPath, respondPath } from './paths.js';
+import { announcementEditPath, classWritePath, homeworkPath, respondPath } from './paths.js';
+import { useRuns } from './places.js';
 import { ReplyThread } from './ReplyThread.js';
 
 export function AnnouncementCard({
@@ -52,11 +53,6 @@ export function AnnouncementCard({
   );
 }
 
-/** The announcement editor's address (`new` for a new one). */
-export function editPath(id: string): string {
-  return `/class/announcements/${id}/edit`;
-}
-
 function AnnouncementArticle({
   announcement: a,
   unread,
@@ -69,7 +65,7 @@ function AnnouncementArticle({
   onPromptPage: boolean;
 }) {
   const { t, tError, lang } = useI18n();
-  const me = useMe();
+  const admin = useRuns(a.classId);
   const toast = useToast();
   const remove = useDeleteAnnouncement();
   const Title = `h${level}` as const;
@@ -84,10 +80,13 @@ function AnnouncementArticle({
           </Chip>
           <Title className={styles.announcementTitle}>{a.title || t('entry.untitled')}</Title>
         </div>
-        {isClassAdmin(me.role) && (
+        {admin && (
           <div className={articleStyles.meta}>
             {a.mine && (
-              <Link to={editPath(a.id)} className={buttonClass('quiet', { small: true })}>
+              <Link
+                to={announcementEditPath(a.id)}
+                className={buttonClass('quiet', { small: true })}
+              >
                 <Icon name="pen" />
                 {t('entry.edit')}
               </Link>
@@ -159,14 +158,17 @@ export const MINE = {
 function HomeworkActions({ announcement: a }: { announcement: AnnouncementView }) {
   const { t } = useI18n();
   const mine = a.myResponse;
+  const archived = useClasses().some((c) => c.id === a.classId && c.archived);
   return (
     <div className={styles.homework}>
       {!a.mine &&
         (mine === null ? (
-          <Link to={respondPath(a.id)} className={buttonClass('primary', { small: true })}>
-            <Icon name="pen" />
-            {t('homework.respond')}
-          </Link>
+          archived ? null : (
+            <Link to={respondPath(a.id)} className={buttonClass('primary', { small: true })}>
+              <Icon name="pen" />
+              {t('homework.respond')}
+            </Link>
+          )
         ) : (
           <p className={styles.homeworkStatus}>
             <span>{t(MINE[mine.audience])}</span>

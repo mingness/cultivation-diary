@@ -1,44 +1,47 @@
 /**
- * The test server runs main's schema (up to 0014) with real data. Fresh test databases never hold what a live
- * one can, such as several entries by one writer on one day from before D43, so this builds main's schema,
- * fills it, and applies the rest of the migrations as the server does at start.
+ * Servers hold real data on older schemas: main's was up to 0014, the test server's is up to 0023 (2026-12-27). Fresh test databases never hold what a live
+ * one can, such as several entries by one writer on one day from before D43, so these build the older schema,
+ * fill it, and apply the rest of the migrations as the server does at start.
  */
 import { randomUUID } from 'node:crypto';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, expect, it } from 'vitest';
 import { runMigrations } from '../../src/db/migrate.js';
+import { EVERYONE_CLASS_ID } from '@diary/shared';
 import { testConfig } from '../helpers/app.js';
 import { createTestDatabase, type TestDatabase } from '../helpers/database.js';
 
-/** The newest migration on main, which the test server has applied. */
-const DEPLOYED_LAST = '0014_recitations';
-
-let testDb: TestDatabase;
-let deployedDir: string;
 const migrationsDir = testConfig().migrationsDir;
-
-beforeAll(async () => {
-  testDb = await createTestDatabase();
-  deployedDir = await mkdtemp(path.join(tmpdir(), 'deployed-migrations-'));
-  await cp(migrationsDir, deployedDir, { recursive: true });
-  const journalPath = path.join(deployedDir, 'meta', '_journal.json');
-  const journal = JSON.parse(await readFile(journalPath, 'utf8')) as { entries: { tag: string }[] };
-  const last = journal.entries.findIndex((e) => e.tag === DEPLOYED_LAST);
-  expect(last).toBeGreaterThan(0);
-  journal.entries = journal.entries.slice(0, last + 1);
-  await writeFile(journalPath, JSON.stringify(journal));
-});
+const opened: { testDb: TestDatabase; dir: string }[] = [];
 
 afterAll(async () => {
-  await testDb.drop();
-  await rm(deployedDir, { recursive: true, force: true });
+  for (const { testDb, dir } of opened) {
+    await testDb.drop();
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
+/** A database as a server had it: every migration up to `last`. */
+async function databaseAt(last: string): Promise<TestDatabase> {
+  const testDb = await createTestDatabase();
+  const dir = await mkdtemp(path.join(tmpdir(), 'deployed-migrations-'));
+  opened.push({ testDb, dir });
+  await cp(migrationsDir, dir, { recursive: true });
+  const journalPath = path.join(dir, 'meta', '_journal.json');
+  const journal = JSON.parse(await readFile(journalPath, 'utf8')) as { entries: { tag: string }[] };
+  const at = journal.entries.findIndex((e) => e.tag === last);
+  expect(at).toBeGreaterThan(0);
+  journal.entries = journal.entries.slice(0, at + 1);
+  await writeFile(journalPath, JSON.stringify(journal));
+  await runMigrations(testDb.database, dir);
+  return testDb;
+}
+
 it('keeps every entry when a writer had several on one day', async () => {
-  await runMigrations(testDb.database, deployedDir);
+  const testDb = await databaseAt('0014_recitations');
   const db = testDb.database.db;
   const writer = randomUUID();
   const blob = Buffer.from('x');
@@ -115,4 +118,79 @@ it('keeps every entry when a writer had several on one day', async () => {
     diary_date: '2026-11-20',
   });
   expect(byKey.alone).toMatchObject({ origin: 'diary', diary_date: '2026-11-21' });
+});
+
+it('puts everybody and everything in one class, plus Everyone (D53)', async () => {
+  const testDb = await databaseAt('0023_kept_accounts');
+  const db = testDb.database.db;
+  const blob = Buffer.from('x');
+  const user = async (name: string, role: string, deleted = false) => {
+    const id = randomUUID();
+    await db.execute(sql`
+      INSERT INTO users (id, username, role, password_hash, profile_ct, profile_nonce, profile_dek_wrapped,
+        created_at, deleted_at)
+      VALUES (${id}, ${name}, ${role}, 'h', ${blob}, ${blob}, ${blob}, '2026-10-01T00:00:00Z',
+        ${deleted ? '2026-11-01T00:00:00Z' : null})`);
+    return id;
+  };
+  const [leader, ta, student, gone, admin, oncePupil] = [
+    await user('leader', 'COURSE_LEADER'),
+    await user('ta', 'TA'),
+    await user('student', 'NORMAL_USER'),
+    await user('gone', 'NORMAL_USER', true),
+    await user('admin', 'SYS_ADMIN'),
+    await user('once.pupil', 'SYS_ADMIN'),
+  ];
+  const entry = async (owner: string, date: string, origin: string, state: string) => {
+    const id = randomUUID();
+    const at = `${date}T01:00:00Z`;
+    const sent = state === 'draft' ? null : at;
+    await db.execute(sql`
+      INSERT INTO documents (id, owner_id, title, diary_date, origin, access, content_ct, content_nonce,
+        first_submitted_at, last_submitted_at, unshared_by_leader_at, dek_wrapped, key_version, created_at,
+        updated_at)
+      VALUES (${id}, ${owner}, 'e', ${date}, ${origin}, ${state === 'shared' ? 'course' : 'private'},
+        ${sent ? blob : null}, ${sent ? blob : null}, ${sent}, ${sent}, ${state === 'unshared' ? at : null},
+        ${blob}, 1, ${at}, ${at})`);
+    return id;
+  };
+  const toLeaders = await entry(student, '2026-11-20', 'diary', 'sent');
+  const placed = [
+    await entry(student, '2026-11-21', 'diary', 'shared'),
+    await entry(student, '2026-11-22', 'diary', 'unshared'),
+    await entry(student, '2026-11-23', 'class', 'draft'),
+    await entry(oncePupil, '2026-11-23', 'homework', 'sent'),
+  ];
+  await db.execute(sql`
+    INSERT INTO announcements (id, author_id, title, body_ct, body_nonce, state, published_at, dek_wrapped,
+      key_version, created_at, updated_at)
+    VALUES (${randomUUID()}, ${leader}, 'a', ${blob}, ${blob}, 'published', now(), ${blob}, 1, now(), now())`);
+
+  await runMigrations(testDb.database, migrationsDir);
+
+  const classes = await db.execute<{ id: string; name: string }>(sql`SELECT id, name FROM classes`);
+  expect(classes.rows.map((c) => c.name).sort()).toEqual(['Class', 'Everyone']);
+  expect(classes.rows.find((c) => c.name === 'Everyone')?.id).toBe(EVERYONE_CLASS_ID);
+  const theClass = classes.rows.find((c) => c.name === 'Class')?.id;
+  const members = await db.execute<{ user_id: string; role: string }>(
+    sql`SELECT user_id, role FROM class_members WHERE class_id = ${theClass}`,
+  );
+  // The deleted student stays a member, so leaders keep reading what they sent; so does an administrator who
+  // wrote entries. One who never did has no place.
+  expect(Object.fromEntries(members.rows.map((m) => [m.user_id, m.role]))).toEqual({
+    [leader]: 'leader',
+    [ta]: 'ta',
+    [student]: 'student',
+    [gone]: 'student',
+    [oncePupil]: 'student',
+  });
+  expect(members.rows.some((m) => m.user_id === admin)).toBe(false);
+  const docs = await db.execute<{ id: string; class_id: string | null }>(
+    sql`SELECT id, class_id FROM documents`,
+  );
+  const classOf = new Map(docs.rows.map((d) => [d.id, d.class_id]));
+  expect(classOf.get(toLeaders)).toBeNull();
+  expect(placed.map((id) => classOf.get(id))).toEqual(placed.map(() => theClass));
+  const posted = await db.execute<{ class_id: string }>(sql`SELECT class_id FROM announcements`);
+  expect(posted.rows).toEqual([{ class_id: theClass }]);
 });

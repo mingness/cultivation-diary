@@ -26,7 +26,7 @@ import { createDocument, submitDocument } from './diary/documents.js';
 import { readEntry } from './diary/entries.js';
 import { unpinHomework } from './homework.js';
 import { changeAccess } from './sharing.js';
-import type { UserRow } from './users.js';
+import type { SeededUser } from './seed.js';
 import {
   ADMIN_COMMENTS,
   CLASSMATE_COMMENTS,
@@ -179,7 +179,7 @@ export interface HistoryCounts {
  */
 export async function seedHistory(
   ctx: AppContext,
-  userNamed: (username: string) => UserRow,
+  userNamed: (username: string) => SeededUser,
   occupied: ReadonlySet<string>,
 ): Promise<HistoryCounts> {
   const rand = generator(20_250_301);

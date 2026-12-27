@@ -8,6 +8,7 @@ import {
   ENTRY_LIMITS,
   type AnnouncementSummary,
   type EntryAuthor,
+  type MyClass,
 } from '@diary/shared';
 import type { z } from 'zod';
 import { userDay } from '../../lib/dates.js';
@@ -19,14 +20,21 @@ import { userDay } from '../../lib/dates.js';
 export const CLASS_TYPES = ['all', 'announcements', 'homework', 'diaries', 'leaders'] as const;
 export type ClassType = (typeof CLASS_TYPES)[number];
 
-/** The types this reader is offered: To leaders only for a COURSE_LEADER, who alone reads those entries. */
-export function classTypesFor(leader: boolean): readonly ClassType[] {
-  return leader ? CLASS_TYPES : CLASS_TYPES.filter((type) => type !== 'leaders');
+/**
+ * The types a tab offers: To leaders only for a class's leader, who alone reads those entries. Everyone has no
+ * homework, and nothing is sent to its leaders alone (D53).
+ */
+export function classTypesFor(tab: Pick<MyClass, 'role' | 'everyone'>): readonly ClassType[] {
+  if (tab.everyone) return ['all', 'announcements', 'diaries'];
+  return tab.role === 'leader' ? CLASS_TYPES : CLASS_TYPES.filter((type) => type !== 'leaders');
 }
 
-/** The type filter from the address; anything else, or a type this reader isn't offered, shows everything. */
-export function parseClassType(value: string | null, leader = false): ClassType {
-  return classTypesFor(leader).find((type) => type === value) ?? 'all';
+/** The type filter from the address; anything else, or a type this tab doesn't offer, shows everything. */
+export function parseClassType(
+  value: string | null,
+  tab: Pick<MyClass, 'role' | 'everyone'>,
+): ClassType {
+  return classTypesFor(tab).find((type) => type === value) ?? 'all';
 }
 
 /** Whether a type shows announcements, shared entries or the To leaders list. */

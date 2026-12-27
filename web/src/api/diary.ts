@@ -2,7 +2,13 @@
  * Diary data (spec §5–6): my entries, open entries, one entry, and the writes. Writes update the cached entry
  * and refresh the lists, so every screen agrees after a save without reloading by hand.
  */
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import type { z } from 'zod';
 import type {
   AccessChangeRequest,
@@ -32,21 +38,39 @@ export const POLL_MS = 30_000;
 export const diaryKeys = {
   all: ['documents'] as const,
   mine: (month: string) => ['documents', 'mine', month] as const,
-  open: (month: string) => ['documents', 'open', month] as const,
+  open: (classId: string, month: string) => ['documents', 'open', classId, month] as const,
   responses: (homeworkId: string) => ['documents', 'responses', homeworkId] as const,
   entry: (id: string) => ['documents', 'entry', id] as const,
   versions: (id: string) => ['documents', 'versions', id] as const,
+  /** Every class's; `todayIn` is one of them (the Diary half is the same in each). */
   today: ['documents', 'today'] as const,
+  todayIn: (classId: string | undefined) => ['documents', 'today', classId ?? 'any'] as const,
 };
 
 /**
  * My entries for my day so far (D43), so + New and + Write can say Today's entry and open it. Refetched when
- * the window regains focus, so a phone left overnight sees the new day.
+ * the window regains focus, so a phone left overnight sees the new day. `class` is the entry in `classId`'s tab.
  */
-export function useToday() {
+export function useToday(classId?: string) {
   return useQuery({
-    queryKey: diaryKeys.today,
-    queryFn: () => api<TodayEntries>('GET', '/api/documents/today'),
+    queryKey: diaryKeys.todayIn(classId),
+    queryFn: () =>
+      api<TodayEntries>('GET', `/api/documents/today${classId ? `?classId=${classId}` : ''}`),
+  });
+}
+
+/**
+ * The classes that already have today's entry from me, for a new entry not saved yet; once it is, its own
+ * `classesTaken` says so.
+ */
+export function useClassesTakenToday(classIds: readonly string[], enabled: boolean): string[] {
+  return useQueries({
+    queries: classIds.map((id) => ({
+      enabled,
+      queryKey: diaryKeys.todayIn(id),
+      queryFn: () => api<TodayEntries>('GET', `/api/documents/today?classId=${id}`),
+    })),
+    combine: (results) => classIds.filter((_, i) => results[i]?.data?.class != null),
   });
 }
 
@@ -57,7 +81,8 @@ export function useToday() {
 export function useOpenTodayInClass() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => api<z.infer<typeof TodayClassEntry>>('POST', '/api/documents/today/class'),
+    mutationFn: (classId: string) =>
+      api<z.infer<typeof TodayClassEntry>>('POST', `/api/documents/today/class?classId=${classId}`),
     onSuccess: ({ id }) => {
       if (id) void queryClient.invalidateQueries({ queryKey: diaryKeys.entry(id) });
       void queryClient.invalidateQueries({ queryKey: diaryKeys.today });
@@ -75,12 +100,15 @@ export function useMyDocuments(month: string, enabled = true) {
   });
 }
 
-export function useOpenDocuments(month: string, enabled = true) {
+export function useOpenDocuments(classId: string, month: string, enabled = true) {
   return useQuery({
     enabled,
-    queryKey: diaryKeys.open(month),
+    queryKey: diaryKeys.open(classId, month),
     queryFn: () =>
-      api<z.infer<typeof OpenDocumentList>>('GET', `/api/documents/open?month=${month}`),
+      api<z.infer<typeof OpenDocumentList>>(
+        'GET',
+        `/api/documents/open?month=${month}&classId=${classId}`,
+      ),
   });
 }
 
@@ -124,7 +152,7 @@ export function storeOwnDocument(queryClient: QueryClient, document: OwnDocument
         audio: [],
         homework: null,
         reviewed: false,
-        classDayTakenBy: null,
+        classesTaken: [],
       };
     }
     const audio =
@@ -154,13 +182,20 @@ export interface EntryContent {
 export const saveEntry = {
   /**
    * `homeworkId` makes the new entry a response to that prompt, for good (D41); otherwise `origin` says
-   * whether it's written in the Diary or in Class (D43).
+   * whether it's written in the Diary or for a class (D43), and `classId` for which one (D53).
    */
-  create: (content: EntryContent, homeworkId?: string, origin: WriteOrigin = 'diary') =>
+  create: (
+    content: EntryContent,
+    homeworkId?: string,
+    origin: WriteOrigin = 'diary',
+    classId?: string,
+  ) =>
     api<OwnDocument>(
       'POST',
       '/api/documents',
-      homeworkId ? { ...content, homeworkId } : { ...content, origin },
+      homeworkId
+        ? { ...content, homeworkId }
+        : { ...content, origin, ...(classId ? { classId } : {}) },
     ),
   draft: (id: string, content: EntryContent) =>
     api<OwnDocument>('PUT', `/api/documents/${id}/draft`, content),
@@ -186,10 +221,18 @@ export function useAccessChangeOf() {
   return useMutation({
     mutationFn: ({ id, change }: { id: string; change: AccessChange }) =>
       api<{ access: Access }>('POST', `/api/documents/${id}/access`, change),
-    onSuccess: ({ access }, { id }) => {
-      queryClient.setQueryData<EntryView>(diaryKeys.entry(id), (old) =>
-        old?.view === 'owner' || (old && 'access' in old) ? { ...old, access } : old,
-      );
+    onSuccess: ({ access }, { id, change }) => {
+      queryClient.setQueryData<EntryView>(diaryKeys.entry(id), (old) => {
+        // The class it's now shared with (D53) follows at once too; an unshare's comes with the refetch below.
+        if (old?.view === 'owner') {
+          return {
+            ...old,
+            access,
+            ...(change.action === 'share' && change.classId ? { classId: change.classId } : {}),
+          };
+        }
+        return old && 'access' in old ? { ...old, access } : old;
+      });
       void queryClient.invalidateQueries({ queryKey: diaryKeys.all });
       void queryClient.invalidateQueries({ queryKey: ['leader'] });
     },

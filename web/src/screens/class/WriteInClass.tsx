@@ -1,7 +1,7 @@
 /**
- * + Write in Class (D42, ARCHITECTURE.md §8.17): everything written for the class starts here. A student goes
+ * + Write in a class or Everyone (D42, ARCHITECTURE.md §8.17): everything written for the class starts here. A student goes
  * straight to their entry; a class admin first picks what to write: an announcement, homework (an announcement
- * that asks for responses) or an entry of their own.
+ * that asks for responses; not in Everyone, D53) or an entry of their own.
  *
  * An entry written here is for the class (D43), one a day: once the class has today's entry from me (written
  * here, or a Diary entry shared with it), the choice reads Today's entry and opens it. Otherwise opening asks
@@ -9,37 +9,38 @@
  */
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import type { MyClass } from '@diary/shared';
 import { useOpenTodayInClass, useToday } from '../../api/diary.js';
 import { Button } from '../../components/Button.js';
 import { Sheet } from '../../components/Dialog.js';
 import { Icon } from '../../components/Icon.js';
 import { useToast } from '../../components/Toast.js';
 import { useI18n } from '../../i18n/index.js';
-import { editPath } from './AnnouncementCard.js';
-import { classWritePath, entryFromClassPath, homeworkEditPath } from './paths.js';
+import { classWritePath, newAnnouncementPath, newClassEntryPath } from './paths.js';
+import { runs } from './places.js';
 import styles from './class.module.css';
 
-/** Opens today's entry in Class: today's, a draft carried over, or a new one. */
-function useOpenEntry() {
+/** Opens today's entry in this class: today's, a draft carried over, or a new one. */
+function useOpenEntry(classId: string) {
   const navigate = useNavigate();
   const toast = useToast();
   const open = useOpenTodayInClass();
   return {
     busy: open.isPending,
     go: () =>
-      open.mutate(undefined, {
-        onSuccess: ({ id }) => void navigate(id ? classWritePath(id) : entryFromClassPath),
+      open.mutate(classId, {
+        onSuccess: ({ id }) => void navigate(id ? classWritePath(id) : newClassEntryPath(classId)),
         onError: toast.showError,
       }),
   };
 }
 
-export function WriteInClass({ admin }: { admin: boolean }) {
+export function WriteInClass({ tab }: { tab: MyClass }) {
   const { t } = useI18n();
   const [choosing, setChoosing] = useState(false);
-  const todays = useToday().data?.class ?? null;
-  const entry = useOpenEntry();
-  if (!admin) {
+  const todays = useToday(tab.id).data?.class ?? null;
+  const entry = useOpenEntry(tab.id);
+  if (!runs(tab)) {
     return (
       <Button small variant="primary" disabled={entry.busy} onClick={entry.go}>
         <Icon name="pen" />
@@ -49,11 +50,19 @@ export function WriteInClass({ admin }: { admin: boolean }) {
   }
   const choices = [
     {
-      to: editPath('new'),
+      to: newAnnouncementPath(tab.id),
       label: t('class.writeAnnouncement'),
       hint: t('class.writeAnnouncementHint'),
     },
-    { to: homeworkEditPath, label: t('class.writeHomework'), hint: t('class.writeHomeworkHint') },
+    ...(tab.everyone
+      ? []
+      : [
+          {
+            to: newAnnouncementPath(tab.id, 'homework'),
+            label: t('class.writeHomework'),
+            hint: t('class.writeHomeworkHint'),
+          },
+        ]),
   ];
   return (
     <>

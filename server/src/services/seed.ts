@@ -16,9 +16,24 @@
  */
 import { readFile } from 'node:fs/promises';
 import { and, eq, ne, sql } from 'drizzle-orm';
-import { dayOf, FALLBACK_TIME_ZONE, type Access, type Profile, type Role } from '@diary/shared';
+import {
+  dayOf,
+  EVERYONE_CLASS_ID,
+  FALLBACK_TIME_ZONE,
+  type Access,
+  type ClassRole,
+  type Profile,
+  type Role,
+} from '@diary/shared';
 import type { AppContext } from '../context.js';
-import { announcements, comments, countRecitations, documents, users } from '../db/schema.js';
+import {
+  announcements,
+  classes,
+  comments,
+  countRecitations,
+  documents,
+  users,
+} from '../db/schema.js';
 import { generateTotpSecret } from '../domain/auth/totp.js';
 import type { AlertRule } from '../domain/limits/attention.js';
 import { raiseAlert } from './activity.js';
@@ -34,6 +49,8 @@ import { changeAccess } from './sharing.js';
 import { submitCount, updateCountSettings } from './count.js';
 import { unpinHomework } from './homework.js';
 import { seedHistory } from './seed-history.js';
+import type { Actor } from '../domain/authz/policy.js';
+import { actorFor, addMember, archiveClass, createClass } from './classes.js';
 import { createUser, type UserRow } from './users.js';
 
 export const SEED_PASSWORD = 'password123';
@@ -796,6 +813,18 @@ export interface SeedResult {
   readonly voiceNotes: boolean;
 }
 
+/** A seeded account, with its classes, so it can act in the services. */
+export type SeededUser = UserRow & Actor;
+
+/** Who is also in the second class, and as what (D53): one person can lead one class and study in another. */
+const WEEKDAY_CLASS: readonly (readonly [string, ClassRole])[] = [
+  ['leader.reviewer', 'leader'],
+  ['leader.english', 'ta'],
+  ['ta.helper', 'student'],
+  ['student.vietnamese', 'student'],
+  ['student.new', 'student'],
+];
+
 /**
  * Loads development users and entries. Refuses in production, and refuses a database that already has users
  * unless `reset` is set (which deletes everything first).
@@ -826,7 +855,12 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
   }
   const recording = await loadRecording();
 
-  const created = new Map<string, UserRow>();
+  // The migration's own class makes way for two named ones (D53); the second is filled at the end.
+  await ctx.db.delete(classes).where(ne(classes.id, EVERYONE_CLASS_ID));
+  const sunday = await createClass(ctx, 'Sunday class');
+  const weekday = await createClass(ctx, 'Weekday class');
+
+  const created = new Map<string, SeededUser>();
   const result: SeedResult['users'] = [];
   for (const spec of SEED_USERS) {
     // Accounts demoted later start as the leaders they were.
@@ -835,9 +869,10 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
       username: spec.username,
       password: SEED_PASSWORD,
       role,
+      classId: role === 'SYS_ADMIN' ? undefined : sunday.id,
       profile: spec.profile,
     });
-    created.set(spec.username, user);
+    created.set(spec.username, { ...user, ...(await actorFor(ctx.db, user)) });
     let totpSecret: string | undefined;
     if (spec.role === 'SYS_ADMIN') {
       totpSecret = generateTotpSecret();
@@ -855,7 +890,7 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
       ...(totpSecret ? { totpSecret } : {}),
     });
   }
-  const userNamed = (username: string): UserRow => {
+  const userNamed = (username: string): SeededUser => {
     const user = created.get(username);
     if (!user) throw new Error(`seed: unknown user ${username}`);
     return user;
@@ -1017,6 +1052,62 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
 
   // Open flags, so 注意 has something to handle in development and every e2e project finds one.
   for (const [username, rule] of SEED_ALERTS) await raiseAlert(ctx, userNamed(username), rule);
+
+  // The second class, with a little in it, and Everyone. After the rest, so that needn't say which class it means.
+  for (const [username, role] of WEEKDAY_CLASS) {
+    await addMember(ctx, userNamed('admin.main'), weekday.id, { username, role });
+    created.set(username, {
+      ...userNamed(username),
+      ...(await actorFor(ctx.db, userNamed(username))),
+    });
+  }
+  const reviewer = userNamed('leader.reviewer');
+  const vietnamese = userNamed('student.vietnamese');
+  const notice = { state: 'published' as const, pinned: false };
+  await createAnnouncement(ctx, reviewer, {
+    ...notice,
+    classId: weekday.id,
+    title: 'Welcome to the Weekday class',
+    body: p('We meet on Tuesdays and Thursdays. Say hello below.'),
+  });
+  await createAnnouncement(ctx, reviewer, {
+    ...notice,
+    classId: EVERYONE_CLASS_ID,
+    title: 'New Year practice day for all classes',
+    body: p('Everyone is welcome, whichever class you are in.'),
+  });
+  for (const [classId, title, body] of [
+    [weekday.id, 'First evening', p('A small group, and very quiet.')],
+    [EVERYONE_CLASS_ID, 'Xin chào mọi người', p('Chúc mọi người tu tập tinh tấn.')],
+  ] as const) {
+    const { document } = await createDocument(ctx, vietnamese.id, {
+      title,
+      body,
+      origin: 'class',
+      classId,
+    });
+    await submitDocument(ctx, vietnamese.id, document.id, { title, body });
+  }
+
+  // A finished class, in the Archive of the few who were in it.
+  const autumn = await createClass(ctx, 'Autumn class');
+  for (const [username, role] of [
+    ['leader.reviewer', 'leader'],
+    ['student.shared', 'student'],
+  ] as const) {
+    await addMember(ctx, userNamed('admin.main'), autumn.id, { username, role });
+  }
+  await createAnnouncement(
+    ctx,
+    { ...reviewer, ...(await actorFor(ctx.db, reviewer)) },
+    {
+      ...notice,
+      classId: autumn.id,
+      title: 'Thank you for a good season',
+      body: p('This class has finished. You can still read everything here.'),
+    },
+  );
+  await archiveClass(ctx, autumn.id, true);
 
   // Last, so their entries and comments were written by the leaders they were.
   const admin = userNamed('admin.main');

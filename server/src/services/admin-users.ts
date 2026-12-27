@@ -16,6 +16,7 @@ import { countSettings, users } from '../db/schema.js';
 import { usernamePatternToLike } from '../domain/admin/search.js';
 import { generatePassword, hashPassword } from '../domain/auth/passwords.js';
 import { HttpError } from '../http-errors.js';
+import { placeUser } from './classes.js';
 import { displayName, openProfile, sealProfile } from './profiles.js';
 import { revokeUserSessions } from './sessions.js';
 import { storageBytesByUser, storageBytesFor } from './storage.js';
@@ -127,6 +128,7 @@ export async function adminCreateUser(
   input: {
     username: string;
     role: Role;
+    classId?: string | undefined;
     email: string | null;
     profile: Profile;
     credentials: Credentials;
@@ -187,6 +189,9 @@ export async function adminUpdateUser(
         throw lastAdmin();
       }
       roleChanged = changes.role !== undefined && changes.role !== current.role;
+      if (changes.role !== undefined && roleChanged) {
+        await placeUser(tx, id, changes.role, ctx.clock());
+      }
       const sealed = changes.profile
         ? sealProfile(ctx.config.profileKeyring, id, changes.profile, current.profileDekWrapped)
         : {};

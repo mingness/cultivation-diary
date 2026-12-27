@@ -43,16 +43,55 @@ test('a new user gets a generated password, shown once, that works', async ({
   await fresh.context().close();
 });
 
+test('a SYS_ADMIN creates a class and puts someone in it as its leader (D53)', async ({
+  adminPage: page,
+  t,
+}) => {
+  const username = unusedUsername('leads');
+  const me = await (await page.request.get('/api/me')).json();
+  const created = await page.request.post('/api/admin/users', {
+    headers: { 'x-csrf-token': me.csrfToken as string },
+    data: { username, credentials: { generate: true } },
+  });
+  expect(created.ok()).toBe(true);
+  const name = `Class ${username}`;
+
+  await page.goto('/admin/users');
+  await page.getByRole('link', { name: t('classes.title') }).click();
+  await page.getByLabel(t('classes.newName')).fill(name);
+  await page.getByRole('button', { name: t('classes.create') }).click();
+  await page.getByRole('link', { name }).click();
+  await expect(page.getByRole('heading', { name })).toBeVisible();
+  await expect(page.getByText(t('members.none'))).toBeVisible();
+
+  await page.getByLabel(t('userForm.username')).fill(username);
+  await page.getByLabel(t('users.role'), { exact: true }).selectOption('leader');
+  await page.getByRole('button', { name: t('members.add'), exact: true }).click();
+  await expect(page.getByLabel(t('members.roleOf', { name: username }))).toHaveValue('leader');
+
+  // Made by mistake, and nothing is written there: it can be deleted.
+  await page.getByRole('button', { name: t('classes.delete') }).click();
+  await page
+    .getByRole('dialog', { name: t('classes.deleteTitle', { name }) })
+    .getByRole('button', { name: t('classes.delete') })
+    .click();
+  await expect(page.getByText(t('classes.deleted'))).toBeVisible();
+  await expect(page.getByRole('link', { name })).toHaveCount(0);
+});
+
 test(
   'the admin screens pass axe in both themes and fit at the largest text size',
   { tag: '@every' },
   async ({ adminPage: page }) => {
-    // Five screens, each checked in two themes, and the seeded history makes Activity and Entries long.
+    // Seven screens, each checked in two themes, and the seeded history makes Activity and Entries long.
     test.slow();
+    const { classes } = await (await page.request.get('/api/admin/classes')).json();
     for (const path of [
       '/admin/attention',
       '/admin/users',
       '/admin/users/new',
+      '/admin/users/classes',
+      `/admin/users/classes/${classes[0].id}`,
       '/admin/documents',
       '/admin/activity',
     ]) {

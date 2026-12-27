@@ -9,6 +9,7 @@ import { buildApp } from '../../src/app.js';
 import { loadConfig, type Config } from '../../src/config.js';
 import { createContext, type AppContext } from '../../src/context.js';
 import { runMigrations } from '../../src/db/migrate.js';
+import type { Actor } from '../../src/domain/authz/policy.js';
 import type { AuthLimits } from '../../src/routes/auth.js';
 import type { FakeMailer } from '../../src/services/mailer.js';
 import type { FakeTranslator } from '../../src/services/translator.js';
@@ -220,4 +221,11 @@ export async function shiftEntriesBack(t: TestApp, ownerId: string): Promise<voi
       [ownerId, days],
     );
   }
+}
+
+/** An account as the services take it: its role and its classes (D53). */
+export async function actorOf(t: TestApp, id: string): Promise<Actor> {
+  const { actorFor } = await import('../../src/services/classes.js');
+  const { getUser } = await import('../../src/services/admin-users.js');
+  return actorFor(t.ctx.db, await getUser(t.ctx, id));
 }

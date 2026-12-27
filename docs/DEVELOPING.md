@@ -67,6 +67,11 @@ npm run seed -- --reset    # wipes all data, then creates the sample users and e
 
 Every password is `password123`. With the development defaults, every CAPTCHA answer is **3**.
 
+There are two classes (D53). Everyone is in the **Sunday class** with the role below. The **Weekday class** is led by
+`leader.reviewer`, with `leader.english` as its TA and `ta.helper`, `student.vietnamese` and `student.new` as students,
+so the same person has different roles in different tabs. The Everyone tab has an announcement and an entry.
+The **Autumn class** is archived; `leader.reviewer` and `student.shared` were in it.
+
 Usernames say what each account is for, `<role>.<situation>`, and together they cover every state a screen can
 show (the seed command prints the same list; `server/src/services/seed.ts` has the details).
 

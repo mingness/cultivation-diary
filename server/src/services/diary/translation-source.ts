@@ -6,10 +6,11 @@
 import { eq } from 'drizzle-orm';
 import type { AppContext } from '../../context.js';
 import { comments, documents } from '../../db/schema.js';
-import { documentFacts, documentView, type Actor } from '../../domain/authz/policy.js';
+import { documentView, type Actor } from '../../domain/authz/policy.js';
 import { openText } from '../../domain/crypto/aead.js';
 import { fieldAad } from '../../domain/crypto/contexts.js';
 import { toPlainText } from '../../domain/diary/sanitize.js';
+import { loadFacts } from '../classes.js';
 import { openBody, readableAnnouncement } from './announcements/announcements.js';
 import { notFound } from './documents.js';
 import { documentKey } from './keys.js';
@@ -19,7 +20,7 @@ type DocumentRow = typeof documents.$inferSelect;
 async function readableDocument(ctx: AppContext, actor: Actor, id: string) {
   const [row] = await ctx.db.select().from(documents).where(eq(documents.id, id)).limit(1);
   if (!row) throw notFound();
-  const view = documentView(actor, documentFacts(row));
+  const view = documentView(actor, await loadFacts(ctx.db, row));
   // SYS_ADMIN's metadata view never includes text.
   if (view === null || view === 'metadata') throw notFound();
   return { row, view, dek: documentKey(ctx, row.id, row.dekWrapped) };

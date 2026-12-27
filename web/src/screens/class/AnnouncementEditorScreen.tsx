@@ -16,6 +16,7 @@ import {
   ErrorCode,
   visibleCharCount,
   type AnnouncementView,
+  type MyClass,
 } from '@diary/shared';
 import {
   saveAnnouncement,
@@ -44,11 +45,11 @@ import { counterTone } from '../diary/rules.js';
 import { contentExtensions, countImages } from '../diary/schema.js';
 import contentStyles from '../diary/content.module.css';
 import styles from '../diary/EditorScreen.module.css';
-import { editPath } from './AnnouncementCard.js';
+import { announcementEditPath, classPath } from './paths.js';
+import { runs, usePlaceNames, useTab } from './places.js';
 import { announcementButtons } from './rules.js';
 
 const AUTOSAVE_MS = 5 * 60 * 1000;
-const BACK = '/class';
 
 export function AnnouncementEditorScreen() {
   const { t } = useI18n();
@@ -56,15 +57,19 @@ export function AnnouncementEditorScreen() {
   const isNew = id === 'new';
   const query = useAnnouncement(isNew ? null : id);
   const [params] = useSearchParams();
+  // The class it's for (D53): an existing one's own, a new one's from the tab it was started in.
+  const tab = useTab(query.data?.classId ?? params.get('class'));
+  const allowed = runs(tab);
 
   if (!isNew && query.isPending) return <LoadingState />;
-  if (!isNew && (query.isError || !query.data?.mine)) {
+  if (!allowed || (!isNew && (query.isError || !query.data?.mine))) {
     const notFound =
+      !allowed ||
       query.data !== undefined ||
       (query.error instanceof ApiError && query.error.code === ErrorCode.NotFound);
     return (
       <>
-        <DetailHeader fallback={BACK} />
+        <DetailHeader fallback={classPath(tab.id)} />
         {notFound ? (
           <EmptyState title={t('announcement.notFound')} />
         ) : (
@@ -76,9 +81,10 @@ export function AnnouncementEditorScreen() {
   // Same element in both cases, so the first save of a new one (which changes the address) keeps it mounted.
   return (
     <Editor
+      tab={tab}
       initial={isNew ? null : (query.data as AnnouncementView)}
       // Class's + Write → Homework (D42) starts with "This is homework" ticked.
-      startAsHomework={isNew && params.get('kind') === 'homework'}
+      startAsHomework={isNew && !tab.everyone && params.get('kind') === 'homework'}
     />
   );
 }
@@ -91,13 +97,18 @@ type SaveStatus =
   | { kind: 'failed' };
 
 function Editor({
+  tab,
   initial,
   startAsHomework,
 }: {
+  /** Where it's posted: a class or Everyone, fixed when it's created. */
+  tab: MyClass;
   initial: AnnouncementView | null;
   startAsHomework: boolean;
 }) {
   const { t, tError } = useI18n();
+  const names = usePlaceNames();
+  const back = classPath(tab.id);
   const toast = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -199,7 +210,7 @@ function Editor({
     try {
       const result = server.id
         ? await saveAnnouncement.update(server.id, content)
-        : await saveAnnouncement.create(content);
+        : await saveAnnouncement.create(tab.id, content);
       storeAnnouncement(queryClient, result);
       savedDoc.current = doc;
       setSaved(sent);
@@ -210,11 +221,12 @@ function Editor({
           t(server.published ? 'announcementEditor.updated' : 'announcementEditor.published'),
         );
         if (!options.leaving) {
-          ownAddress.current = BACK;
-          void navigate(BACK);
+          // The guard compares paths only, so leave the tab out of what it lets through.
+          ownAddress.current = '/class';
+          void navigate(back);
         }
       } else if (!server.id && !options.leaving) {
-        ownAddress.current = editPath(result.id);
+        ownAddress.current = announcementEditPath(result.id);
         void navigate(ownAddress.current, { replace: true });
       }
       return true;
@@ -292,10 +304,11 @@ function Editor({
 
   return (
     <div className={styles.page}>
-      <DetailHeader fallback={BACK} aside={<StatusText status={status} dirty={dirty} />} />
+      <DetailHeader fallback={back} aside={<StatusText status={status} dirty={dirty} />} />
       <h1 className="visually-hidden">
         {t(server.id ? 'announcementEditor.editTitle' : 'announcementEditor.newTitle')}
       </h1>
+      <p className={styles.help}>{t('announcementEditor.for', { place: names.phrase(tab.id) })}</p>
 
       <TextField
         label={t('editor.title')}
@@ -305,19 +318,23 @@ function Editor({
         value={title}
         onChange={(e) => setTitle(e.target.value)}
       />
-      <CheckboxRow
-        label={t('announcementEditor.homework')}
-        hint={t(
-          server.published ? 'announcementEditor.homeworkFixed' : 'announcementEditor.homeworkHint',
-        )}
-        checked={homework}
-        disabled={server.published}
-        onChange={(e) => {
-          setHomework(e.target.checked);
-          // Homework is pinned unless the writer says otherwise (D41).
-          if (e.target.checked && !saved.homework) setPinned(true);
-        }}
-      />
+      {!tab.everyone && (
+        <CheckboxRow
+          label={t('announcementEditor.homework')}
+          hint={t(
+            server.published
+              ? 'announcementEditor.homeworkFixed'
+              : 'announcementEditor.homeworkHint',
+          )}
+          checked={homework}
+          disabled={server.published}
+          onChange={(e) => {
+            setHomework(e.target.checked);
+            // Homework is pinned unless the writer says otherwise (D41).
+            if (e.target.checked && !saved.homework) setPinned(true);
+          }}
+        />
+      )}
       {homework && (
         <TextField
           type="date"

@@ -96,6 +96,12 @@ Keep this file up to date when commands, conventions or pitfalls change.
   a day; any write that could take a place calls `lockWriter` before locking the entry. An integration test
   that needs several entries from one writer calls `shiftEntriesBack(t, ownerId)` (test helpers) before each,
   or uses another writer; homework responses (`origin = 'homework'`) never count.
+- **Classes and Everyone** (D53, `docs/ARCHITECTURE.md` §8.20): a role belongs to a class. On the server ask `isAdminIn` /
+  `roleIn` (`policy.ts`) about the class concerned, get a request's class from `classFor` (`classToPostIn` when
+  it posts something new: an archived class refuses) and an entry's facts from
+  `loadFacts` (`services/classes.ts`); `actor.role` is only the highest role in any class. In the web app use
+  `useRuns(classId)` and name classes with `usePlaceNames` (`screens/class/places.ts`), never `me.role`. Everyone has
+  no member rows. Tests that need an `Actor` use `actorOf(t, id)`. Seeded users in two classes must send `classId`.
 - **Errors:** always `{code, message, requestId}`. Codes come from `ErrorCode` in `shared/`; the web app
   translates them. Never put stack traces or secrets in responses. Throw `HttpError` for anything the client
   should understand (even a 5xx such as 504); any other error becomes a generic `internal_error`.
@@ -170,6 +176,8 @@ Keep this file up to date when commands, conventions or pitfalls change.
   Renumbering by hand keeps the old `when`, and databases that already ran the other branch's migration then
   skip it silently (fresh test databases don't, so tests won't notice). A dev database that ran the other
   branch's migration has one too many for `/readyz`: wipe it (`docker compose down -v`) and reseed.
+- **New enum values in a migration:** all pending migrations run in one transaction, and Postgres refuses to use an
+  enum value added in the same one (55P04). Compare as text instead (`role::text = 'TA'`), as `0024_classes.sql` does.
 - **Empty journal:** `db/migrations/meta/_journal.json` exists even with no migrations, so `/readyz` can tell
   "never migrated" from "up to date". Don't delete it.
 - **Dev-only audit warnings:** `npm audit` reports moderate issues in an old esbuild inside `drizzle-kit`

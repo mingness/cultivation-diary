@@ -48,6 +48,23 @@ export function editorButtons(input: ButtonInput): Buttons {
   };
 }
 
+/**
+ * Whether 誰可以閱讀 offers "my leaders" (D53): not to someone with no leader now, since nobody would read it.
+ * It stays where it is still needed: on an entry already sent to them, and on a shared one that can't go back to
+ * only me because it has comments, where it is the only way to stop sharing. A homework response goes to its
+ * class's leaders and TAs, so it always has it.
+ */
+export function offersLeaders(entry: {
+  hasLeaders: boolean;
+  homework: boolean;
+  /** What the choice shows now. */
+  shown: 'me' | 'leaders' | 'class';
+  hasComments: boolean;
+}): boolean {
+  if (entry.hasLeaders || entry.homework || entry.shown === 'leaders') return true;
+  return entry.shown === 'class' && entry.hasComments;
+}
+
 export type CounterTone = 'hidden' | 'quiet' | 'near' | 'over';
 
 /** The length counter appears from 4,000 characters and turns amber near the limit; never red (FRONTEND §4.3). */

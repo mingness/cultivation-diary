@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AnnouncementSummary } from '@diary/shared';
+import type { AnnouncementSummary, MyClass } from '@diary/shared';
 import type { OpenDocumentRow } from '../src/api/diary.js';
 import {
   announcementButtons,
@@ -11,9 +11,11 @@ import {
   parseClassType,
   replyCounter,
 } from '../src/screens/class/rules.js';
+import { pickTab } from '../src/screens/class/places.js';
 
 const announcement = (id: string, publishedAt: string): AnnouncementSummary => ({
   id,
+  classId: 'sunday',
   title: id,
   state: 'published',
   authorName: '林 35',
@@ -47,6 +49,17 @@ const entry = (id: string, diaryDate: string, postedAt: string): OpenDocumentRow
   commentCount: 0,
 });
 
+const tab = (id: string, role: MyClass['role'], everyone = false): MyClass => ({
+  id,
+  name: id,
+  everyone,
+  archived: false,
+  role,
+});
+const STUDENT = tab('sunday', 'student');
+const LEADER = tab('weekday', 'leader');
+const EVERYONE = tab('everyone', 'leader', true);
+
 const SHANGHAI = 'Asia/Shanghai';
 
 describe('課堂 feed', () => {
@@ -73,16 +86,39 @@ describe('課堂 feed', () => {
   });
 
   it('reads the type filter from the address, anything unknown showing everything', () => {
-    expect(parseClassType('homework')).toBe('homework');
-    expect(parseClassType('nonsense')).toBe('all');
-    expect(parseClassType(null)).toBe('all');
+    expect(parseClassType('homework', STUDENT)).toBe('homework');
+    expect(parseClassType('nonsense', STUDENT)).toBe('all');
+    expect(parseClassType(null, STUDENT)).toBe('all');
   });
 
-  it('offers To leaders to a COURSE_LEADER only; anyone else asking for it sees everything (D42)', () => {
-    expect(classTypesFor(true)).toEqual(['all', 'announcements', 'homework', 'diaries', 'leaders']);
-    expect(classTypesFor(false)).toEqual(['all', 'announcements', 'homework', 'diaries']);
-    expect(parseClassType('leaders', true)).toBe('leaders');
-    expect(parseClassType('leaders', false)).toBe('all');
+  it('offers To leaders to a class’s leader only; anyone else asking for it sees everything (D42)', () => {
+    expect(classTypesFor(LEADER)).toEqual([
+      'all',
+      'announcements',
+      'homework',
+      'diaries',
+      'leaders',
+    ]);
+    expect(classTypesFor(STUDENT)).toEqual(['all', 'announcements', 'homework', 'diaries']);
+    expect(parseClassType('leaders', LEADER)).toBe('leaders');
+    expect(parseClassType('leaders', STUDENT)).toBe('all');
+  });
+
+  it('offers neither Homework nor To leaders in Everyone, even to a leader (D53)', () => {
+    expect(classTypesFor(EVERYONE)).toEqual(['all', 'announcements', 'diaries']);
+    expect(parseClassType('homework', EVERYONE)).toBe('all');
+  });
+
+  it('opens the tab asked for, else the last one, else the first; never one the reader isn’t in', () => {
+    const mine = [STUDENT, LEADER, EVERYONE];
+    expect(pickTab(mine, 'weekday', 'everyone')).toBe(LEADER);
+    expect(pickTab(mine, null, 'everyone')).toBe(EVERYONE);
+    expect(pickTab(mine, 'someone-elses', 'left-long-ago')).toBe(STUDENT);
+    expect(pickTab([], 'weekday', null)).toBeNull();
+    // An archived class only when asked for by name.
+    const old = { ...tab('autumn', 'student'), archived: true };
+    expect(pickTab([old, ...mine], 'autumn', null)).toBe(old);
+    expect(pickTab([old, ...mine], null, 'autumn')).toBe(STUDENT);
   });
 
   it('shows notices under Announcements, prompts under Homework, both under All', () => {

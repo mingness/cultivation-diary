@@ -3,6 +3,7 @@
  * reply in one thread everyone in the class sees.
  */
 import { z } from 'zod';
+import { InClass } from './classes.js';
 import { DocumentBody, DocumentTitle, EntryAuthor, Month } from './diary.js';
 import { ANNOUNCEMENT_LIMITS, visibleCharCount } from './limits.js';
 
@@ -43,6 +44,8 @@ export const SaveAnnouncementRequest = z.object({
   kind: AnnouncementKind.default('notice'),
   /** Homework only: a date; once the reader's day is past it, the prompt leaves Class's pinned section. */
   dueOn: z.iso.date().nullable().default(null),
+  /** The class it is posted to (D53), fixed at creation; the author's only class if left out. */
+  classId: z.uuid().optional(),
 });
 
 /**
@@ -69,6 +72,8 @@ export const SeenBy = z.object({
 /** An announcement in a list: everything but the body and the replies. */
 export const AnnouncementSummary = z.object({
   id: z.uuid(),
+  /** The class it was posted to (D53). */
+  classId: z.uuid(),
   title: z.string(),
   state: AnnouncementState,
   /** "family given", or the username without a name; null only for one from before D47 kept no author. */
@@ -121,7 +126,7 @@ export const AnnouncementView = AnnouncementSummary.extend({
 });
 export type AnnouncementView = z.infer<typeof AnnouncementView>;
 
-export const AnnouncementsQuery = z.object({ month: Month });
+export const AnnouncementsQuery = InClass.extend({ month: Month });
 
 /**
  * `GET /api/announcements?month=`: the class page's announcements for one month of the reader's days (by publish time, D45),
@@ -135,7 +140,11 @@ export const AnnouncementList = z.object({
 });
 
 /** `GET /api/announcements/unread`: the 課堂 tab's badge. */
-export const UnreadAnnouncements = z.object({ count: z.number().int() });
+export const UnreadAnnouncements = z.object({
+  count: z.number().int(),
+  /** The same count per class ID (D53), for the tabs; a class with none is left out. */
+  byClass: z.record(z.string(), z.number().int()),
+});
 
 /** SYS_ADMIN's announcement list (spec §6.5.2): metadata only, never bodies, recordings or replies. */
 export const AdminAnnouncementQuery = z.object({
@@ -147,6 +156,8 @@ export const AdminAnnouncementList = z.object({
     z.object({
       id: z.uuid(),
       title: z.string(),
+      /** The class it was posted to (D53). */
+      className: z.string(),
       /** Null once the leader's account is deleted. */
       authorUsername: z.string().nullable(),
       state: AnnouncementState,
