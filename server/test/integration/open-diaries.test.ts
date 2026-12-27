@@ -231,10 +231,11 @@ describe('the 開放日記 list (spec §6.1)', () => {
     }
   });
 
-  it('is for diary keepers: anonymous callers get 401, SYS_ADMINs 403', async () => {
+  it('is for members: anonymous callers get 401, and a SYS_ADMIN in no class sees only Everyone (D50)', async () => {
     expect((await call(null, 'GET', '/api/documents/open?month=2026-10')).statusCode).toBe(401);
     const admin = await signedInAdmin(t);
-    expect((await call(admin, 'GET', '/api/documents/open?month=2026-10')).statusCode).toBe(403);
+    const seen = await call(admin, 'GET', '/api/documents/open?month=2026-10');
+    expect(seen.json().documents).toEqual([]);
     expect((await call(leader, 'GET', '/api/documents/open?month=2026-10')).statusCode).toBe(200);
   });
 });

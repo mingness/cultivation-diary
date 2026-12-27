@@ -3,12 +3,13 @@
  * is set once, and made up by the server when left empty. A new account gets a password chosen here (a generated one is shown once). An existing one has its
  * security actions below: a new password, removing the authenticator, signing out everywhere, locking, and
  * deleting the account. With several classes (D53) a new account is put in one here, and an existing one's role
- * is set in each class, on the Classes pages. The server keeps the last SYS_ADMIN and refuses actions on your own account.
+ * is set in each class, on the Classes pages. The SYS_ADMIN switch is separate from the role (D50); turning it on gives a new password, shown once. The server
+ * keeps at least two SYS_ADMINs and refuses actions on your own account.
  */
 import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { ErrorCode, Role, shownName, Username } from '@diary/shared';
+import { ErrorCode, HighestRole, shownName, Username } from '@diary/shared';
 import { ApiError } from '../../api/client.js';
 import {
   useAdminUser,
@@ -23,7 +24,7 @@ import { Avatar } from '../../components/Avatar.js';
 import { Button } from '../../components/Button.js';
 import { ConfirmButton } from '../../components/ConfirmButton.js';
 import { DetailHeader } from '../../components/DetailHeader.js';
-import { TextField } from '../../components/Field.js';
+import { CheckboxRow, TextField } from '../../components/Field.js';
 import { Notice } from '../../components/Notice.js';
 import { PasswordReveal } from '../../components/PasswordReveal.js';
 import { ErrorState, LoadingState } from '../../components/States.js';
@@ -62,7 +63,8 @@ export function UserFormScreen() {
 
 interface FormState {
   username: string;
-  role: AdminUser['role'];
+  role: HighestRole;
+  isSysAdmin: boolean;
   /** With several classes, the one a new account joins; '' for none. */
   classId: string;
   name: string;
@@ -80,7 +82,8 @@ function UserForm({ user }: { user: AdminUser | null }) {
   const update = useUpdateUser(user?.id ?? '');
   const [form, setForm] = useState<FormState>({
     username: user?.username ?? '',
-    role: user?.role ?? 'NORMAL_USER',
+    role: user?.highestRole ?? 'NORMAL_USER',
+    isSysAdmin: user?.isSysAdmin ?? false,
     classId: '',
     name: user?.profile.name ?? '',
     city: user?.profile.city ?? '',
@@ -105,12 +108,9 @@ function UserForm({ user }: { user: AdminUser | null }) {
 
   const classes = (useAdminClasses().data?.classes ?? []).filter((c) => !c.archived);
   const several = classes.length > 1;
-  // A role other than SYS_ADMIN is one in a class (D53), so with several it is set on the class's page.
-  const roles =
-    user && several
-      ? Role.options.filter((r) => r === user.role || r === 'SYS_ADMIN')
-      : Role.options;
-  const asksClass = user === null && several && form.role !== 'SYS_ADMIN';
+  // A role is one in a class (D53), so with several it is set on the class's page.
+  const roleFixed = user !== null && several;
+  const asksClass = user === null && several;
   // Only a student can go without a class: they still have Everyone.
   const classMissing = asksClass && form.role !== 'NORMAL_USER' && form.classId === '';
 
@@ -119,7 +119,11 @@ function UserForm({ user }: { user: AdminUser | null }) {
     user === null && typedUsername !== '' && !Username.safeParse(typedUsername).success;
   const nameMissing = form.name.trim() === '';
   const contactWrong = contactProblem(form.contact, true) !== null;
-  const passwordMissing = user === null && passwordBody(password) === null;
+  const sysAdminOwner = form.isSysAdmin
+    ? { name: form.name, username: typedUsername, email: contactToSave(form.contact).email }
+    : null;
+  const newPassword = passwordBody(password, sysAdminOwner);
+  const passwordMissing = user === null && newPassword === null;
 
   async function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -154,6 +158,7 @@ function UserForm({ user }: { user: AdminUser | null }) {
     const { email, phone, via } = contactToSave(form.contact);
     const common = {
       role: form.role,
+      isSysAdmin: form.isSysAdmin,
       email,
       profile: {
         name: form.name.trim(),
@@ -168,7 +173,7 @@ function UserForm({ user }: { user: AdminUser | null }) {
         {
           ...common,
           ...(typedUsername ? { username: typedUsername } : {}),
-          credentials: passwordBody(password),
+          credentials: newPassword,
           ...(asksClass && form.classId ? { classId: form.classId } : {}),
         },
         {
@@ -188,9 +193,10 @@ function UserForm({ user }: { user: AdminUser | null }) {
       );
     } else {
       update.mutate(common, {
-        onSuccess: () => {
+        onSuccess: ({ generatedPassword }) => {
           setForm((f) => ({ ...f, contact: contactOf(email, phone, via) }));
           toast.show(t('userForm.saved'));
+          if (generatedPassword) setRevealed(generatedPassword);
         },
         onError: fail,
       });
@@ -233,27 +239,45 @@ function UserForm({ user }: { user: AdminUser | null }) {
             }
           />
         )}
-        <label className={styles.label}>
-          {t('users.role')}
-          <select
-            className={styles.select}
-            value={form.role}
-            onChange={(e) => setForm((f) => ({ ...f, role: e.target.value as AdminUser['role'] }))}
-          >
-            {roles.map((r) => (
-              <option key={r} value={r}>
-                {t(roleKey(r))}
-              </option>
-            ))}
-          </select>
-        </label>
-        {user && form.role !== user.role && (
-          <p className={styles.muted}>{t('userForm.roleChangeNote')}</p>
+        {roleFixed ? (
+          <div>
+            <p>
+              {t('users.role')}: <strong>{t(roleKey(form.role))}</strong>
+            </p>
+            <p className={styles.muted}>
+              {t('userForm.rolePerClass')}{' '}
+              <Link to="/admin/users/classes">{t('classes.title')}</Link>
+            </p>
+          </div>
+        ) : (
+          <label className={styles.label}>
+            {t('users.role')}
+            <select
+              className={styles.select}
+              value={form.role}
+              onChange={(e) => setForm((f) => ({ ...f, role: e.target.value as HighestRole }))}
+            >
+              {HighestRole.options.map((r) => (
+                <option key={r} value={r}>
+                  {t(roleKey(r))}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
-        {user && several && user.role !== 'SYS_ADMIN' && (
-          <p className={styles.muted}>
-            {t('userForm.rolePerClass')} <Link to="/admin/users/classes">{t('classes.title')}</Link>
-          </p>
+        <CheckboxRow
+          label={t('admin.role.SYS_ADMIN')}
+          hint={t('userForm.sysAdminHint')}
+          checked={form.isSysAdmin}
+          onChange={(e) => setForm((f) => ({ ...f, isSysAdmin: e.target.checked }))}
+        />
+        {user && form.isSysAdmin && !user.isSysAdmin ? (
+          <Notice kind="info">{t('userForm.sysAdminOn')}</Notice>
+        ) : (
+          user &&
+          (form.role !== user.highestRole || form.isSysAdmin !== user.isSysAdmin) && (
+            <p className={styles.muted}>{t('userForm.roleChangeNote')}</p>
+          )
         )}
         {asksClass && (
           <label className={styles.label}>
@@ -302,7 +326,7 @@ function UserForm({ user }: { user: AdminUser | null }) {
           onChange={(contact) => setForm((f) => ({ ...f, contact }))}
           checked={checked}
           emailError={problem?.field === 'email' ? problem.text : null}
-          alertsByEmail={form.role === 'SYS_ADMIN'}
+          alertsByEmail={form.isSysAdmin}
           optional
         />
         <fieldset className={styles.fieldset}>
@@ -332,7 +356,12 @@ function UserForm({ user }: { user: AdminUser | null }) {
           <p className={styles.muted}>{t('userForm.photoHint')}</p>
         </fieldset>
         {user === null && (
-          <PasswordChoiceFields value={password} onChange={setPassword} name="new-user-password" />
+          <PasswordChoiceFields
+            value={password}
+            onChange={setPassword}
+            name="new-user-password"
+            sysAdmin={sysAdminOwner}
+          />
         )}
         {problem?.field === 'form' && (
           <Notice kind="error" requestId={problem.ref ?? null}>
@@ -384,7 +413,7 @@ function Security({ user, isMe }: { user: AdminUser; isMe: boolean }) {
         <h2 id="security-heading">{t('userForm.security')}</h2>
         <p className={styles.muted}>{t('userForm.passwordNote')}</p>
         <div className={styles.actions}>
-          <SetPasswordButton userId={user.id} name={name} />
+          <SetPasswordButton user={user} />
           {user.totpEnabled && !isMe && (
             <ConfirmButton
               danger={false}

@@ -25,8 +25,9 @@ import {
   type Actor,
   type DocumentFacts,
 } from '../domain/authz/policy.js';
-import { accountRole, type HighestRole } from '../domain/authz/roles.js';
+import type { HighestRole } from '../domain/authz/roles.js';
 import { forbidden, HttpError } from '../http-errors.js';
+import type { RoleChange } from './activity.js';
 import { peopleByIds } from './people.js';
 import { revokeUserSessions } from './sessions.js';
 import { isUniqueViolation } from './users.js';
@@ -38,7 +39,7 @@ const isArchived = sql<boolean>`${classes.archivedAt} IS NOT NULL`;
 
 const classNotFound = () => new HttpError(404, ErrorCode.NotFound, 'No such class');
 
-const CLASS_ROLE: Record<HighestRole, ClassRole> = {
+export const CLASS_ROLE: Record<HighestRole, ClassRole> = {
   NORMAL_USER: 'student',
   TA: 'ta',
   COURSE_LEADER: 'leader',
@@ -64,19 +65,19 @@ async function membershipsOf(db: Reader, userId: string): Promise<Map<string, Cl
 /** The user as the permission rules see them. */
 export async function actorFor(
   db: Reader,
-  user: { readonly id: string } & Parameters<typeof accountRole>[0],
+  user: { readonly id: string; readonly highestRole: HighestRole; readonly isSysAdmin: boolean },
 ): Promise<Actor> {
-  return { id: user.id, role: accountRole(user), classes: await membershipsOf(db, user.id) };
+  const { id, highestRole: role, isSysAdmin } = user;
+  return { id, role, isSysAdmin, classes: await membershipsOf(db, id) };
 }
 
-/** The classes whose Community tabs the actor has, Everyone last; none for a SYS_ADMIN. */
+/** The classes whose Community tabs the actor has, Everyone last. */
 export function placesOf(actor: Actor): string[] {
-  return actor.role === 'SYS_ADMIN' ? [] : [...actor.classes.keys(), EVERYONE_CLASS_ID];
+  return [...actor.classes.keys(), EVERYONE_CLASS_ID];
 }
 
 /** The actor's classes by name, then Everyone: Community's tabs, and (`archived`) its Archive. */
 export async function myClasses(ctx: AppContext, actor: Actor): Promise<MyClass[]> {
-  if (actor.role === 'SYS_ADMIN') return [];
   const rows = await ctx.db
     .select({ id: classes.id, name: classes.name, archived: isArchived })
     .from(classes)
@@ -108,7 +109,6 @@ export async function hasLeaders(db: Reader, userId: string): Promise<boolean> {
         inArray(classMembers.classId, mine),
         eq(classMembers.role, 'leader'),
         ne(users.id, userId),
-        eq(users.isSysAdmin, false),
         isNull(users.deletedAt),
       ),
     )
@@ -178,10 +178,7 @@ export async function loadFacts(
 // ---------------------------------------------------------------------------------------------------------
 // Roles
 
-/**
- * Sets `users.role` to the highest role the user has in any class; true if that changed what they are now, which
- * it doesn't for a SYS_ADMIN.
- */
+/** Sets `users.role` to the highest role the user has in any class; true if that changed it. */
 async function syncRole(tx: Writer, userId: string, now: Date): Promise<boolean> {
   const roles = [...(await membershipsOf(tx, userId)).values()];
   const highest = roles.reduce<ClassRole>(
@@ -192,8 +189,8 @@ async function syncRole(tx: Writer, userId: string, now: Date): Promise<boolean>
     .update(users)
     .set({ highestRole: ROLE_OF[highest], updatedAt: now })
     .where(and(eq(users.id, userId), ne(users.highestRole, ROLE_OF[highest])))
-    .returning({ isSysAdmin: users.isSysAdmin });
-  return changed.some((row) => !row.isSysAdmin);
+    .returning({ id: users.id });
+  return changed.length > 0;
 }
 
 async function putMember(
@@ -212,7 +209,7 @@ async function putMember(
 /**
  * Gives an account a role from the SYS_ADMIN's user form: in `classId` if given, else in the user's one class, or
  * the only class there is. A role in one of several is set on that class's page. A student needs no class: they
- * still have Everyone.
+ * still have Everyone. Answers the class's name, or null when nothing changed.
  */
 export async function placeUser(
   tx: Writer,
@@ -220,22 +217,26 @@ export async function placeUser(
   role: HighestRole,
   now: Date,
   classId?: string,
-): Promise<void> {
+): Promise<string | null> {
   const target = CLASS_ROLE[role];
   const mine = await membershipsOf(tx, userId);
   let place = classId;
   if (place === undefined && mine.size === 1) place = [...mine.keys()][0];
-  const all = await tx.select({ id: classes.id, archived: isArchived }).from(classes);
+  const all = await tx
+    .select({ id: classes.id, name: classes.name, archived: isArchived })
+    .from(classes);
   const real = all.filter((c) => c.id !== EVERYONE_CLASS_ID);
   const open = real.filter((c) => !c.archived);
   if (place === undefined && mine.size === 0 && open.length === 1) place = open[0]?.id;
   if (place === undefined) {
     const highest = Math.max(0, ...[...mine.values()].map((r) => RANK.indexOf(r)));
-    if (RANK[highest] === target) return;
+    if (RANK[highest] === target) return null;
     throw new HttpError(400, ErrorCode.ValidationFailed, 'Set the role in one of the classes');
   }
-  if (!real.some((c) => c.id === place)) throw classNotFound();
-  await putMember(tx, place, userId, target, now);
+  const chosen = real.find((c) => c.id === place);
+  if (!chosen) throw classNotFound();
+  await putMember(tx, chosen.id, userId, target, now);
+  return mine.get(chosen.id) === target ? null : chosen.name;
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -256,14 +257,7 @@ export async function listClasses(ctx: AppContext): Promise<AdminClass[]> {
     })
     .from(classes)
     .leftJoin(classMembers, eq(classMembers.classId, classes.id))
-    .leftJoin(
-      users,
-      and(
-        eq(users.id, classMembers.userId),
-        sql`${users.deletedAt} IS NULL`,
-        eq(users.isSysAdmin, false),
-      ),
-    )
+    .leftJoin(users, and(eq(users.id, classMembers.userId), sql`${users.deletedAt} IS NULL`))
     .where(ne(classes.id, EVERYONE_CLASS_ID))
     .groupBy(classes.id)
     .orderBy(asc(sql`lower(${classes.name})`));
@@ -316,12 +310,12 @@ export async function archiveClass(ctx: AppContext, id: string, archived: boolea
  * Deletes a class made by mistake. Only an empty one: 409 class_not_empty if anyone has written anything there,
  * drafts included, since that is theirs; such a class is archived instead. Members' roles there go with it.
  */
-export async function deleteClass(ctx: AppContext, id: string): Promise<void> {
+export async function deleteClass(ctx: AppContext, id: string): Promise<RoleChange[]> {
   if (id === EVERYONE_CLASS_ID) throw classNotFound();
-  const signOut = await ctx.db.transaction(async (tx) => {
+  const { signOut, changes } = await ctx.db.transaction(async (tx) => {
     // The lock also holds back anyone posting there meanwhile (their row's foreign key needs the class).
     const [row] = await tx
-      .select({ id: classes.id })
+      .select({ id: classes.id, name: classes.name })
       .from(classes)
       .where(eq(classes.id, id))
       .for('update');
@@ -344,13 +338,24 @@ export async function deleteClass(ctx: AppContext, id: string): Promise<void> {
       .where(eq(classMembers.classId, id))
       .returning({ userId: classMembers.userId });
     await tx.delete(classes).where(eq(classes.id, id));
-    const changed: string[] = [];
+    const signOut: string[] = [];
     for (const { userId } of members) {
-      if (await syncRole(tx, userId, ctx.clock())) changed.push(userId);
+      if (await syncRole(tx, userId, ctx.clock())) signOut.push(userId);
     }
-    return changed;
+    const left = await tx
+      .select({ id: users.id, username: users.username })
+      .from(users)
+      .where(
+        inArray(
+          users.id,
+          members.map((m) => m.userId),
+        ),
+      );
+    const changes = left.map((user) => ({ user, role: 'none' as const, className: row.name }));
+    return { signOut, changes };
   });
   for (const userId of signOut) await revokeUserSessions(ctx, userId);
+  return changes;
 }
 
 /** The class, for someone who manages its members: a SYS_ADMIN, or one of its admins. 404 otherwise. */
@@ -359,7 +364,7 @@ async function managedClass(db: Reader, actor: Actor, id: string) {
     .select({ id: classes.id, name: classes.name, archived: isArchived })
     .from(classes)
     .where(and(eq(classes.id, id), ne(classes.id, EVERYONE_CLASS_ID)));
-  if (!row || (actor.role !== 'SYS_ADMIN' && !isAdminIn(actor, id))) throw classNotFound();
+  if (!row || (!actor.isSysAdmin && !isAdminIn(actor, id))) throw classNotFound();
   return row;
 }
 
@@ -370,13 +375,7 @@ export async function classMembersOf(ctx: AppContext, actor: Actor, id: string) 
     .select({ userId: classMembers.userId, role: classMembers.role })
     .from(classMembers)
     .innerJoin(users, eq(users.id, classMembers.userId))
-    .where(
-      and(
-        eq(classMembers.classId, id),
-        sql`${users.deletedAt} IS NULL`,
-        eq(users.isSysAdmin, false),
-      ),
-    );
+    .where(and(eq(classMembers.classId, id), sql`${users.deletedAt} IS NULL`));
   const people = await peopleByIds(
     ctx,
     found.map((m) => m.userId),
@@ -401,19 +400,18 @@ export async function addMember(
   actor: Actor,
   classId: string,
   input: { username: string; role: ClassRole },
-): Promise<{ userId: string }> {
-  await managedClass(ctx.db, actor, classId);
-  const admin = actor.role === 'SYS_ADMIN';
+): Promise<{ userId: string; changes: RoleChange[] }> {
+  const { name: className } = await managedClass(ctx.db, actor, classId);
+  const admin = actor.isSysAdmin;
   if (!admin && input.role !== 'student') throw forbidden();
   const result = await ctx.db.transaction(async (tx) => {
     const [user] = await tx
-      .select({ id: users.id })
+      .select({ id: users.id, username: users.username })
       .from(users)
       .where(
         and(
           sql`lower(${users.username}) = lower(${input.username})`,
           sql`${users.deletedAt} IS NULL`,
-          eq(users.isSysAdmin, false),
         ),
       )
       .for('update');
@@ -424,10 +422,12 @@ export async function addMember(
     }
     const now = ctx.clock();
     await putMember(tx, classId, user.id, input.role, now);
-    return { userId: user.id, roleChanged: await syncRole(tx, user.id, now) };
+    const changes = current === input.role ? [] : [{ user, role: input.role, className }];
+    return { userId: user.id, changes, roleChanged: await syncRole(tx, user.id, now) };
   });
-  if (result.roleChanged) await revokeUserSessions(ctx, result.userId);
-  return { userId: result.userId };
+  const { userId, changes } = result;
+  if (result.roleChanged) await revokeUserSessions(ctx, userId);
+  return { userId, changes };
 }
 
 /**
@@ -439,17 +439,23 @@ export async function removeMember(
   actor: Actor,
   classId: string,
   userId: string,
-): Promise<void> {
-  await managedClass(ctx.db, actor, classId);
-  const roleChanged = await ctx.db.transaction(async (tx) => {
-    await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update');
+): Promise<RoleChange[]> {
+  const { name: className } = await managedClass(ctx.db, actor, classId);
+  const { user, roleChanged } = await ctx.db.transaction(async (tx) => {
+    const [user] = await tx
+      .select({ id: users.id, username: users.username })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update');
     const role = (await membershipsOf(tx, userId)).get(classId);
-    if (role === undefined) throw new HttpError(404, ErrorCode.NotFound, 'Not in this class');
-    if (role !== 'student' && actor.role !== 'SYS_ADMIN') throw forbidden();
+    if (!user || role === undefined)
+      throw new HttpError(404, ErrorCode.NotFound, 'Not in this class');
+    if (role !== 'student' && !actor.isSysAdmin) throw forbidden();
     await tx
       .delete(classMembers)
       .where(and(eq(classMembers.classId, classId), eq(classMembers.userId, userId)));
-    return syncRole(tx, userId, ctx.clock());
+    return { user, roleChanged: await syncRole(tx, userId, ctx.clock()) };
   });
   if (roleChanged) await revokeUserSessions(ctx, userId);
+  return [{ user, role: 'none', className }];
 }

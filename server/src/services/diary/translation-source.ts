@@ -21,8 +21,7 @@ async function readableDocument(ctx: AppContext, actor: Actor, id: string) {
   const [row] = await ctx.db.select().from(documents).where(eq(documents.id, id)).limit(1);
   if (!row) throw notFound();
   const view = documentView(actor, await loadFacts(ctx.db, row));
-  // SYS_ADMIN's metadata view never includes text.
-  if (view === null || view === 'metadata') throw notFound();
+  if (view === null) throw notFound();
   return { row, view, dek: documentKey(ctx, row.id, row.dekWrapped) };
 }
 

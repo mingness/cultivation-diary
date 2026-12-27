@@ -353,7 +353,7 @@ describe('To leaders (D42): a month of entries sent to leaders only', () => {
     for (const [who, status, commentStatus] of [
       [null, 401, 401],
       [await person(), 403, 404],
-      [await signedInAdmin(t), 403, 403],
+      [await signedInAdmin(t), 403, 404],
     ] as const) {
       for (const url of [
         '/api/leader/documents?month=2026-10&audience=leaders',

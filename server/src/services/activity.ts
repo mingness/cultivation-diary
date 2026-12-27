@@ -7,6 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, count, eq, gte, sql } from 'drizzle-orm';
 import type { FastifyBaseLogger } from 'fastify';
+import type { ClassRole } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { activityEvents, alerts } from '../db/schema.js';
 import {
@@ -20,6 +21,14 @@ import {
 export interface ActivitySubject {
   readonly id: string;
   readonly username: string;
+}
+
+/** A place in a class or the SYS_ADMIN switch, given or taken away (D50, D53). */
+export interface RoleChange {
+  readonly user: ActivitySubject;
+  /** The role they now have in `className` (`none`: no longer in it), or the switch. */
+  readonly role: ClassRole | 'none' | 'sys_admin' | 'not_sys_admin';
+  readonly className?: string;
 }
 
 type Detail = Record<string, string | number | boolean>;
@@ -97,6 +106,24 @@ export async function recordLogin(
     );
   await recordActivity(ctx, user, 'login', { device });
   if ((seen?.n ?? 0) === 0) await recordActivity(ctx, user, 'new_device', { device });
+}
+
+/**
+ * Records who changed whose role. SYS_ADMINs can put themselves in a class and so read what its leaders read; the
+ * log is where the others see it.
+ */
+export async function recordRoleChanges(
+  ctx: AppContext,
+  by: ActivitySubject,
+  changes: readonly RoleChange[],
+): Promise<void> {
+  for (const { user, role, className } of changes) {
+    await recordActivity(ctx, user, 'role_changed', {
+      role,
+      ...(className === undefined ? {} : { class: className }),
+      byUser: by.username,
+    });
+  }
 }
 
 /**

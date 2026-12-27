@@ -236,9 +236,11 @@ describe('privacy', () => {
     expect(doc(await read(owner, id)).submitted?.title).toBe('mine');
   });
 
-  it('SYS_ADMINs have no diary of their own and cannot use these endpoints', async () => {
+  it('a SYS_ADMIN keeps a diary like anyone (D50)', async () => {
     const admin = await signedInAdmin(t);
-    expect((await create(admin, { title: 'x' })).statusCode).toBe(403);
+    const { id } = doc(await create(admin, { title: 'x' }));
+    expect((await submit(admin, id, 'x', '<p>x</p>')).statusCode).toBe(200);
+    expect((await read(await writer('COURSE_LEADER'), id)).statusCode).toBe(404);
   });
 });
 

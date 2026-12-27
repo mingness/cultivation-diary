@@ -1,8 +1,14 @@
 import { z } from 'zod';
 
-/** Account roles. Each account has exactly one (docs/project_prompt.md §2; TA added by D41). */
+/**
+ * The highest role an account has in any class (docs/project_prompt.md §2; TA added by D41), or SYS_ADMIN. That one is a
+ * switch beside the class roles since D50 (`isSysAdmin`), so it is a role only where both are shown as one.
+ */
 export const Role = z.enum(['NORMAL_USER', 'TA', 'COURSE_LEADER', 'SYS_ADMIN']);
 export type Role = z.infer<typeof Role>;
+
+export const HighestRole = Role.exclude(['SYS_ADMIN']);
+export type HighestRole = z.infer<typeof HighestRole>;
 
 /**
  * Class admins run the class (docs/ARCHITECTURE.md §8.16): leaders and TAs. A TA does everything a leader

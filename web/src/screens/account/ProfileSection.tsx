@@ -106,7 +106,7 @@ export function ProfileSection() {
           onChange={setContact}
           checked={checked}
           emailError={error?.code === ErrorCode.EmailTaken ? tError(error.code) : null}
-          alertsByEmail={me.role === 'SYS_ADMIN'}
+          alertsByEmail={me.isSysAdmin}
         />
         {error && error.code !== ErrorCode.EmailTaken && (
           <Notice kind="error" requestId={error.requestId}>

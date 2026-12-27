@@ -45,7 +45,7 @@ export function CountScreen() {
   const me = useMe();
   const summary = useCountSummary();
   const [changing, setChanging] = useState(false);
-  const canChange = isClassAdmin(me.role) || me.role === 'SYS_ADMIN';
+  const canChange = isClassAdmin(me.highestRole) || me.isSysAdmin;
   const data = summary.data;
   return (
     <div className={styles.page}>
@@ -79,7 +79,7 @@ export function CountScreen() {
         </>
       )}
       <Latest />
-      {me.role === 'SYS_ADMIN' && (
+      {me.isSysAdmin && (
         <Link to="/admin/count" className={`${buttonClass('secondary')} ${styles.manage}`}>
           {t('count.manage')}
         </Link>

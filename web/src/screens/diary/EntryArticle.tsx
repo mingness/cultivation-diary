@@ -85,7 +85,7 @@ export function EntryArticle({
       ? entry.access === 'private' || entry.canUnshare
       : entry.view === 'owner' &&
         session?.status === 'ready' &&
-        isClassAdmin(session.me.role) &&
+        isClassAdmin(session.me.highestRole) &&
         (entry.classId === null || runsItsClass);
 
   const location = useLocation();
@@ -111,7 +111,7 @@ export function EntryArticle({
   const myName =
     session?.status === 'ready' ? shownName(session.me.profile, session.me.username) : null;
   const myColour = session?.status === 'ready' ? session.me.leaderColour : null;
-  const iAmTa = session?.status === 'ready' && session.me.role === 'TA';
+  const iAmTa = session?.status === 'ready' && session.me.highestRole === 'TA';
   /** A class admin's name as the class reads it: "Leader …" or, for a TA (D41), "TA …". */
   const adminName = (name: string, ta: boolean) => t(ta ? 'entry.ta' : 'entry.leader', { name });
   // When it was first posted (or, until then, started), in the reader's current time zone, like announcements.

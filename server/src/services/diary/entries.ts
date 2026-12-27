@@ -160,11 +160,7 @@ export async function readEntry(ctx: AppContext, reader: Reader, id: string): Pr
       myComment: mine,
     };
   }
-  if (view === 'reader') {
-    return { view: 'reader', ...submitted, comments: shownComments, myComment: mine };
-  }
-  // SYS_ADMIN's metadata view isn't served here (the route doesn't admit them anyway).
-  throw notFound();
+  return { view: 'reader', ...submitted, comments: shownComments, myComment: mine };
 }
 
 /** Earlier submitted versions, newest first (spec §5.2 历史版本): for the owner and for leaders. */

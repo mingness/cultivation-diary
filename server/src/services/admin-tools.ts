@@ -4,10 +4,17 @@
  * it can be tested directly.
  */
 import { eq } from 'drizzle-orm';
+import {
+  SYS_ADMIN_PASSWORD_MIN,
+  sysAdminPasswordProblem,
+  type PasswordOwner,
+  type PasswordProblem,
+} from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { users } from '../db/schema.js';
 import { hashPassword } from '../domain/auth/passwords.js';
 import { checkTotp } from '../domain/auth/totp.js';
+import { passwordOwner } from './admin-passwords.js';
 import { EMPTY_PROFILE, sealTotpSecret } from './profiles.js';
 import { revokeUserSessions } from './sessions.js';
 import { createUser, findUserByUsername, type UserRow } from './users.js';
@@ -17,6 +24,18 @@ export class AdminToolError extends Error {
     super(message);
     this.name = 'AdminToolError';
   }
+}
+
+const WEAK: Record<PasswordProblem, string> = {
+  short: `A SYS_ADMIN's password needs at least ${SYS_ADMIN_PASSWORD_MIN} characters.`,
+  personal: "The password can't contain the person's name, username or email.",
+  simple: 'The password is too simple: mostly repeated or neighbouring characters.',
+  common: 'The password is made of very common words.',
+};
+
+function refuseWeak(password: string, owner: PasswordOwner): void {
+  const problem = sysAdminPasswordProblem(password, owner);
+  if (problem) throw new AdminToolError(WEAK[problem]);
 }
 
 /** Turns on TOTP for a user with an already-verified secret (also used by the development seed). */
@@ -40,8 +59,10 @@ export async function enableTotp(
  */
 export async function createSysadmin(
   ctx: AppContext,
-  input: { username: string; password: string; totpSecret: string; totpCode: string },
+  input: { username: string; name: string; password: string; totpSecret: string; totpCode: string },
 ): Promise<UserRow> {
+  const { username, name } = input;
+  refuseWeak(input.password, { username, name });
   const check = checkTotp(input.totpSecret, input.totpCode, ctx.clock(), null);
   if (!check.ok) throw new AdminToolError('That authenticator code is wrong; nothing was created.');
   if (await findUserByUsername(ctx, input.username)) {
@@ -51,7 +72,7 @@ export async function createSysadmin(
     username: input.username,
     password: input.password,
     role: 'SYS_ADMIN',
-    profile: EMPTY_PROFILE,
+    profile: { ...EMPTY_PROFILE, name },
   });
   await enableTotp(ctx, user, input.totpSecret, check.step);
   return user;
@@ -82,10 +103,12 @@ export async function setPassword(
 ): Promise<void> {
   const user = await findUserByUsername(ctx, username);
   if (!user) throw new AdminToolError(`No user called ${username}.`);
+  if (user.isSysAdmin) refuseWeak(password, passwordOwner(ctx, user));
   await ctx.db
     .update(users)
     .set({
       passwordHash: await hashPassword(password),
+      passwordOutdated: false,
       resetPending: false,
       updatedAt: ctx.clock(),
     })

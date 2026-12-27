@@ -245,7 +245,7 @@ describe('who may record, remove and play', () => {
     await share(leader, leaders.id);
     expect((await upload(otherLeader, leaders.id, mp3())).statusCode).toBe(403);
     expect((await upload(student, leaders.id, mp3())).statusCode).toBe(403);
-    expect((await upload(admin, leaders.id, mp3())).statusCode).toBe(403);
+    expect((await upload(admin, leaders.id, mp3())).statusCode).toBe(404);
     expect(
       (
         await t.app.inject({
@@ -262,7 +262,7 @@ describe('who may record, remove and play', () => {
     await submit(leader, leaders.id);
     expect((await remove(otherLeader, leaders.id, a.id)).statusCode).toBe(403);
     expect((await remove(student, leaders.id, a.id)).statusCode).toBe(403);
-    expect((await play(admin, leaders.id, a.id)).statusCode).toBe(403);
+    expect((await play(admin, leaders.id, a.id)).statusCode).toBe(404);
     // A note can't be fetched through another entry's address.
     expect((await play(student, own.id, a.id)).statusCode).toBe(404);
   });

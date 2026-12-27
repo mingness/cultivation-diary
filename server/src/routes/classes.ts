@@ -16,6 +16,7 @@ import {
   SaveClassRequest,
 } from '@diary/shared';
 import type { AppContext } from '../context.js';
+import { recordRoleChanges, safely } from '../services/activity.js';
 import { Capability } from '../domain/authz/policy.js';
 import { authOf, requireAuth, requireCapability } from '../plugins/auth.js';
 import {
@@ -116,7 +117,8 @@ export function classRoutes(app: FastifyInstance, ctx: AppContext): void {
       },
     },
     async (request) => {
-      await deleteClass(ctx, request.params.id);
+      const changes = await deleteClass(ctx, request.params.id);
+      await safely(request.log, () => recordRoleChanges(ctx, authOf(request).user, changes));
       request.log.info({ classId: request.params.id }, 'class deleted');
       return { ok: true as const };
     },
@@ -152,8 +154,9 @@ export function classRoutes(app: FastifyInstance, ctx: AppContext): void {
       },
     },
     async (request) => {
-      const { actor } = authOf(request);
-      const { userId } = await addMember(ctx, actor, request.params.id, request.body);
+      const { actor, user } = authOf(request);
+      const { userId, changes } = await addMember(ctx, actor, request.params.id, request.body);
+      await safely(request.log, () => recordRoleChanges(ctx, user, changes));
       request.log.info(
         { actorId: actor.id, userId, classId: request.params.id, role: request.body.role },
         'class member set',
@@ -175,8 +178,9 @@ export function classRoutes(app: FastifyInstance, ctx: AppContext): void {
       },
     },
     async (request) => {
-      const { actor } = authOf(request);
-      await removeMember(ctx, actor, request.params.id, request.params.userId);
+      const { actor, user } = authOf(request);
+      const changes = await removeMember(ctx, actor, request.params.id, request.params.userId);
+      await safely(request.log, () => recordRoleChanges(ctx, user, changes));
       request.log.info(
         { actorId: actor.id, userId: request.params.userId, classId: request.params.id },
         'class member removed',

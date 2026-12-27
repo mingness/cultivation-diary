@@ -85,7 +85,7 @@ meaning. Light / dark:
 |---|---|---|
 | NORMAL_USER | 日記 · 社群 (badge) · 持誦 · 我的 | same four, as top links |
 | COURSE_LEADER, TA | 日記 · 社群 (badge) · 持誦 · 我的 | 我的日記 · 社群 (badge) · 持誦 · 我的 (they review in 社群, D42; landing there) |
-| SYS_ADMIN | 注意 (badge) · 用戶 (badge) · 筆記 · 持誦 · 我的 | 注意 (badge) · 用戶 (badge) · 筆記管理 · 持誦 · 我的 (報數管理 is a link on 持誦; admins take part too) |
+| + SYS_ADMIN (D50) | their own tabs, with 管理 (badge) before 我的 | the same (報數管理 is a link on 持誦) |
 
 
 - **The menu names the page (2026-12-27):** the current item is highlighted (tinted, bold, with an edge), and the
@@ -334,6 +334,12 @@ and **my comment**. A shared entry shows its 已開放 chip with a small 取消�
 
 ### 4.8 SYS_ADMIN (desktop first; revised 2026-10-15)
 
+- **管理 / Manage (D50, slice 49):** a SYS_ADMIN also has a member's tabs, so management is one tab; its badge adds up open
+  flags and waiting resets. Its screens have a small menu of their own on top: 注意 · 用戶 · 筆記. Sign-in lands where the
+  class role does. While there is only one SYS_ADMIN, a notice there asks for a second.
+- **A weak password** (§4.3): a strip at the top of every page asks the SYS_ADMIN to change it; "Later" hides it until the
+  app is next opened.
+
 - **注意 (Attention):** its own tab with the open-flag count as its badge. Flags newest first (待處理 /
   已處理 / 全部): username, rule ("已達每日上限", "活動異常頻繁", "多次登入失敗", "一天內多個新裝置"), time, email
   state, and 查看活動 / 登出所有裝置 (confirm) / 鎖定帳戶 (confirm) / 已處理. A status line says whether email
@@ -355,7 +361,10 @@ and **my comment**. A shared entry shows its 已開放 chip with a small 取消�
 - **Since slice 47 (D52):** lists and dialogs show the Name, with the username small beside it; the search finds names,
   usernames and emails; Name is required on the form; a username left empty is made up and shown once with the
   password.
-- **Phase M (D50–D52), still to come:** the form has a class role and a separate SYS_ADMIN switch, with Name and a contact
+- **The SYS_ADMIN switch (D50, slice 49)** is a checkbox under the role, saying it gives no access to diaries. Turning it on
+  shows the new password once. With several classes an existing account's role is shown, not chosen. In the list it is
+  a chip beside the role, and the role filter finds someone under both.
+- **Phase M (D51–D52), still to come:** the form has Name and a contact
   required and no username or password to type; lists show the Name first; a filter shows who has no confirmed
   way to sign in; 等待重設 becomes locked accounts. **Issue sign-in code** is on the user's row here, and for class admins in
   the class's Members list, for students who have no email; the code shows once with a copy button.

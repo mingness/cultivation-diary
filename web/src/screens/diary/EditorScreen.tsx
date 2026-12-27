@@ -268,9 +268,9 @@ function EntryEditor({
   const notes = live?.view === 'owner' ? live.audio : (initial?.audio ?? []);
   const pendingAudio = notes.some((n) => n.pending !== null);
   const { data: session } = useSession();
-  const canRecord = session?.status === 'ready' && isClassAdmin(session.me.role);
+  const canRecord = session?.status === 'ready' && isClassAdmin(session.me.highestRole);
   // A TA's own entries go to the leaders, like a student's (D41); only a leader's go to "the other leaders".
-  const isLeader = session?.status === 'ready' && session.me.role === 'COURSE_LEADER';
+  const isLeader = session?.status === 'ready' && session.me.highestRole === 'COURSE_LEADER';
 
   const dirty = (view?.bodyChanged ?? false) || title !== savedTitle;
   useReportUnsaved(dirty);

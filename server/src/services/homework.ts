@@ -138,9 +138,7 @@ export async function homeworkResponses(
       and(eq(classMembers.userId, users.id), eq(classMembers.classId, classId)),
     )
     // A deleted account (D47) is no longer one of the class; what it sent is still listed below.
-    .where(
-      and(eq(classMembers.role, 'student'), eq(users.isSysAdmin, false), isNull(users.deletedAt)),
-    );
+    .where(and(eq(classMembers.role, 'student'), isNull(users.deletedAt)));
   const people = await peopleByIds(ctx, [
     ...students.map((u) => u.id),
     ...sent.map((d) => d.ownerId),

@@ -60,12 +60,17 @@ export const users = pgTable(
     pendingEmail: text('pending_email'),
     /** Keyed hash of the phone number, to find the account by it (D51). Written from slice 52. */
     phoneLookup: bytea('phone_lookup'),
-    /** The highest role they have in any class (D53), never SYS_ADMIN. Use `accountRole` for what they are now. */
+    /** The highest role they have in any class (D53), never SYS_ADMIN. */
     highestRole: roleEnum('role').$type<HighestRole>().notNull(),
-    /** A SYS_ADMIN (D50): kept apart from the class roles. */
+    /** A SYS_ADMIN (D50): a switch on top of the class roles. */
     isSysAdmin: boolean('is_sys_admin').notNull().default(false),
     /** argon2id PHC string, with its own parameters so they can be raised later. Null: no password signs in. */
     passwordHash: text('password_hash'),
+    /**
+     * A SYS_ADMIN's password broke the rules (`sysAdminPasswordProblem`) when last typed: a hash can't be checked, so
+     * sign-in does it. The app then asks them to change it.
+     */
+    passwordOutdated: boolean('password_outdated').notNull().default(false),
     /** Forgot-password lock-out (spec §4.3): login is refused until a SYS_ADMIN sets a new password. */
     resetPending: boolean('reset_pending').notNull().default(false),
     /** TOTP secret, encrypted with the user's profile DEK. */
@@ -171,6 +176,7 @@ export const activityKindEnum = pgEnum('activity_kind', [
   'announcement_published',
   'announcement_reply',
   'comment_unpublished',
+  'role_changed',
 ]);
 
 export const activityEvents = pgTable(

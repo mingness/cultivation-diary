@@ -27,6 +27,7 @@ import { HttpError } from '../http-errors.js';
 import { authOf, clearSessionCookie, requireAuth } from '../plugins/auth.js';
 import { changePassword, listMySessions, revokeMySession, updateMe } from '../services/account.js';
 import { recordActivity, safely } from '../services/activity.js';
+import { countSysAdmins, MIN_SYS_ADMINS } from '../services/admin-users.js';
 import { openProfile, openTotpSecret, sealTotpSecret } from '../services/profiles.js';
 import { setSessionMfa, type SessionRow } from '../services/sessions.js';
 import { storageBytesFor } from '../services/storage.js';
@@ -56,6 +57,10 @@ export function meRoutes(app: FastifyInstance, ctx: AppContext, throttles: AuthT
       features: { translation: ctx.translator !== null, recitation: ctx.config.recitation },
       classes: await myClasses(ctx, await actorFor(ctx.db, user)),
       hasLeaders: await hasLeaders(ctx.db, user.id),
+      reminders: {
+        strongerPassword: user.isSysAdmin && user.passwordOutdated,
+        secondSysAdmin: user.isSysAdmin && (await countSysAdmins(ctx)) < MIN_SYS_ADMINS,
+      },
       csrfToken: session.csrfToken,
     };
   }

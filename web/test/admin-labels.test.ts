@@ -10,6 +10,9 @@ describe('describeDetail (activity facts in words; metadata only)', () => {
     expect(describeDetail({ limit: 'submit' }, t)).toBe('上限：首次提交');
     expect(describeDetail({ reason: 'totp' }, t)).toBe('驗證碼錯誤');
     expect(describeDetail({ by: 'admin' }, t)).toBe('由管理員設定');
+    expect(describeDetail({ role: 'ta', class: 'Sunday', byUser: 'm-abc234' }, t)).toBe(
+      '助教 · Sunday · 由 m-abc234 更改',
+    );
     expect(describeDetail({ device: 'iPhone · Safari' }, t)).toBe('iPhone · Safari');
   });
 

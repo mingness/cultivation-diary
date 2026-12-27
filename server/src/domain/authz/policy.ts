@@ -13,13 +13,15 @@ import {
   type Access,
   type ClassRole,
   type Origin,
-  type Role,
 } from '@diary/shared';
+import type { HighestRole } from './roles.js';
 
 export interface Actor {
   readonly id: string;
-  /** The highest role they have in any class, or SYS_ADMIN. */
-  readonly role: Role;
+  /** The highest role they have in any class. */
+  readonly role: HighestRole;
+  /** The switch beside it (D50): adds the management screens, and nothing that reads content. */
+  readonly isSysAdmin: boolean;
   /** Their role in each class they belong to (D53), by class ID; Everyone isn't listed (see `roleIn`). */
   readonly classes: ReadonlyMap<string, ClassRole>;
 }
@@ -29,7 +31,7 @@ export interface Actor {
  * in any class does the same there (D53).
  */
 export function roleIn(actor: Actor, classId: string | null): ClassRole | null {
-  if (classId === null || actor.role === 'SYS_ADMIN') return null;
+  if (classId === null) return null;
   if (classId !== EVERYONE_CLASS_ID) return actor.classes.get(classId) ?? null;
   if (actor.role === 'COURSE_LEADER') return 'leader';
   return actor.role === 'TA' ? 'ta' : 'student';
@@ -127,7 +129,7 @@ const CLASS_ADMIN: ReadonlySet<Capability> = new Set([
   C.Translate,
 ]);
 
-const ROLE_CAPABILITIES: Readonly<Record<Role, ReadonlySet<Capability>>> = {
+const ROLE_CAPABILITIES: Readonly<Record<HighestRole, ReadonlySet<Capability>>> = {
   NORMAL_USER: new Set([
     C.WriteDiary,
     C.ReadOpenDiaries,
@@ -137,40 +139,42 @@ const ROLE_CAPABILITIES: Readonly<Record<Role, ReadonlySet<Capability>>> = {
   ]),
   TA: CLASS_ADMIN,
   COURSE_LEADER: CLASS_ADMIN,
-  // SYS_ADMIN never gets anything that reads diary content: no diary, no open diaries, no translation.
-  SYS_ADMIN: new Set([
-    C.ManageUsers,
-    C.ManagePasswordResets,
-    C.ManageDocuments,
-    C.ManageAnnouncements,
-    C.ManageCount,
-    C.ReviewActivity,
-    C.Count,
-    C.SetRecitation,
-  ]),
 };
 
+/** What the SYS_ADMIN switch adds to the class role (D50): never anything that reads diary content. */
+const SYS_ADMIN_CAPABILITIES: ReadonlySet<Capability> = new Set([
+  C.ManageUsers,
+  C.ManagePasswordResets,
+  C.ManageDocuments,
+  C.ManageAnnouncements,
+  C.ManageCount,
+  C.ReviewActivity,
+  C.SetRecitation,
+]);
+
 export function hasCapability(actor: Actor, capability: Capability): boolean {
-  return ROLE_CAPABILITIES[actor.role].has(capability);
+  return (
+    ROLE_CAPABILITIES[actor.role].has(capability) ||
+    (actor.isSysAdmin && SYS_ADMIN_CAPABILITIES.has(capability))
+  );
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // Documents
 
 /**
- * How much of an entry the actor may see:
+ * How much of an entry the actor may see. The class role alone decides: a SYS_ADMIN's switch adds nothing here, and
+ * the metadata they manage entries by comes from the admin list only (services/admin-documents.ts).
  *  - `owner`: everything, including the unsubmitted draft and history.
  *  - `leader`: the last submitted content, history, all submitted comments and their own draft comment. A
  *    class admin's view: a leader gets it on what their classes' members sent (`leadersOf`), a TA only on
  *    entries they reach in their class (`taReaches`).
  *  - `reader`: a shared entry's submitted content and submitted comments.
- *  - `metadata`: title, date, owner and state only (SYS_ADMIN).
  *  - `null`: nothing; the entry doesn't exist as far as this actor is concerned.
  */
-export type DocumentView = 'owner' | 'leader' | 'reader' | 'metadata';
+export type DocumentView = 'owner' | 'leader' | 'reader';
 
 export function documentView(actor: Actor, doc: DocumentFacts): DocumentView | null {
-  if (actor.role === 'SYS_ADMIN') return 'metadata';
   if (actor.id === doc.ownerId) return 'owner';
   if (!doc.submitted) return null;
   if (leadersOf(doc).some((id) => roleIn(actor, id) === 'leader')) return 'leader';
@@ -229,7 +233,7 @@ export type DocumentAction = (typeof DocumentAction)[keyof typeof DocumentAction
  * state allows the change (e.g. unsharing a private entry) is the sharing state machine's job.
  */
 export function canOnDocument(actor: Actor, action: DocumentAction, doc: DocumentFacts): boolean {
-  const isOwner = actor.id === doc.ownerId && actor.role !== 'SYS_ADMIN';
+  const isOwner = actor.id === doc.ownerId;
   // Class admins act on every submitted entry they reach, their own included (agreed 2026-10-15; D41).
   const asLeader =
     isClassAdmin(actor.role) && doc.submitted && (isOwner || documentView(actor, doc) === 'leader');
@@ -264,7 +268,7 @@ export function canOnDocument(actor: Actor, action: DocumentAction, doc: Documen
       return isOwner && isClassAdmin(actor.role);
     case DocumentAction.Delete:
       // The spec gives deleting entries to SYS_ADMIN (§6.5), which needs no access to content.
-      return actor.role === 'SYS_ADMIN';
+      return actor.isSysAdmin;
     default:
       return false;
   }
@@ -284,7 +288,7 @@ export interface AnnouncementFacts {
 
 /**
  * Whether the actor may read the announcement: its author always (a draft is visible only to them), and
- * once it's published, everyone in its class. SYS_ADMIN gets metadata through the admin list only, never here.
+ * once it's published, everyone in its class. The SYS_ADMIN switch adds nothing: metadata comes through the admin list only.
  */
 export function canReadAnnouncement(actor: Actor, a: AnnouncementFacts): boolean {
   if (!hasCapability(actor, C.ReadAnnouncements)) return false;

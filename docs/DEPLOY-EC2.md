@@ -156,7 +156,10 @@ for a password, then shows a QR code for your authenticator app and asks for a c
 docker compose -f deploy/compose.yaml exec server node server/dist/cli.js create-sysadmin <username>
 ```
 
-Sign in at `https://<domain>` as that admin, and create the diary's accounts under 用戶: the diary is
+It asks for their name and a password of at least 14 characters. Add a second SYS_ADMIN in the app soon after, so that
+each can recover the other.
+
+Sign in at `https://<domain>` as that admin, and create the diary's accounts under 管理 → 用戶: the diary is
 curated, so nobody registers for it.
 
 To install the app on a phone, open the address in Chrome (Android: menu → Install app) or Safari (iPhone:

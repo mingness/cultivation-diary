@@ -189,6 +189,7 @@ export async function signedInAdmin(
   const secret = generateTotpSecret();
   const user = await createSysadmin(t.ctx, {
     username,
+    name: '',
     password: TEST_PASSWORD,
     totpSecret: secret,
     totpCode: currentTotpCode(secret, t.clock.now()),

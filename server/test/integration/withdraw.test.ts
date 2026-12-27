@@ -144,7 +144,7 @@ describe('taking an entry back (D37)', () => {
     const admin = await signedInAdmin(t);
     expect((await withdraw(leader, id)).statusCode).toBe(404);
     expect((await withdraw(other, id)).statusCode).toBe(404);
-    expect((await withdraw(admin, id)).statusCode).toBe(403);
+    expect((await withdraw(admin, id)).statusCode).toBe(404);
     expect((await withdraw(null, id)).statusCode).toBe(401);
     await shiftEntriesBack(t, owner.id);
     const draft = (await call(owner, 'POST', '/api/documents', { title: 'd', body: '' })).json().id;

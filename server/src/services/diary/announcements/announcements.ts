@@ -83,8 +83,8 @@ const A = {
   classId: sql.raw('"announcements"."class_id"'),
 };
 
-/** A live diary member (`u`) of the announcement's class other than its author; Everyone holds them all (D53). */
-const AUDIENCE = sql`(NOT u.is_sys_admin AND u.deleted_at IS NULL
+/** A live account (`u`) of the announcement's class other than its author; Everyone holds them all (D53). */
+const AUDIENCE = sql`(u.deleted_at IS NULL
   AND u.id IS DISTINCT FROM ${A.authorId}
   AND (${A.classId} = ${EVERYONE_CLASS_ID} OR EXISTS (
     SELECT 1 FROM class_members m WHERE m.class_id = ${A.classId} AND m.user_id = u.id)))`;

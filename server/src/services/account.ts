@@ -10,6 +10,7 @@ import { sessions, users } from '../db/schema.js';
 import { hashPassword, verifyPassword } from '../domain/auth/passwords.js';
 import type { FailureThrottle } from '../domain/auth/throttle.js';
 import { HttpError, rateLimited } from '../http-errors.js';
+import { passwordOwner, requireStrongPassword } from './admin-passwords.js';
 import { resealProfile } from './profiles.js';
 import { revokeSession, revokeUserSessions, type SessionRow } from './sessions.js';
 import { isUniqueViolation, type UserRow } from './users.js';
@@ -74,9 +75,14 @@ export async function changePassword(
     throw new HttpError(403, ErrorCode.WrongPassword, 'The current password is wrong');
   }
   throttle.reset(key);
+  if (user.isSysAdmin) requireStrongPassword(passwords.newPassword, passwordOwner(ctx, user));
   await ctx.db
     .update(users)
-    .set({ passwordHash: await hashPassword(passwords.newPassword), updatedAt: ctx.clock() })
+    .set({
+      passwordHash: await hashPassword(passwords.newPassword),
+      passwordOutdated: false,
+      updatedAt: ctx.clock(),
+    })
     .where(eq(users.id, user.id));
   await revokeUserSessions(ctx, user.id, current.idHash);
 }

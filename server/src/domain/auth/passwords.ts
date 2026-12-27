@@ -53,6 +53,9 @@ export function verifyAgainstDummy(password: string): Promise<boolean> {
 /** Letters and digits without look-alikes (0/O, 1/l/I), for passwords shown to and typed by people (§4.3). */
 export const UNAMBIGUOUS_ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+/** How long a generated password is for a SYS_ADMIN: past any rule (`sysAdminPasswordProblem`) but still typeable. */
+export const SYS_ADMIN_GENERATED_LENGTH = 16;
+
 export function generatePassword(length = 8): string {
   let out = '';
   for (let i = 0; i < length; i++)

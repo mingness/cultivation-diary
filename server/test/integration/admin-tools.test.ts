@@ -33,6 +33,7 @@ describe('create-sysadmin', () => {
     await expect(
       createSysadmin(t.ctx, {
         username: 'root1',
+        name: 'Root',
         password: TEST_PASSWORD,
         totpSecret: generateTotpSecret(),
         totpCode: '000000',
@@ -45,6 +46,7 @@ describe('create-sysadmin', () => {
     const secret = generateTotpSecret();
     await createSysadmin(t.ctx, {
       username: 'root2',
+      name: 'Root',
       password: TEST_PASSWORD,
       totpSecret: secret,
       totpCode: currentTotpCode(secret, t.clock.now()),
@@ -66,6 +68,7 @@ describe('create-sysadmin', () => {
     await expect(
       createSysadmin(t.ctx, {
         username: 'ROOT2',
+        name: 'Root',
         password: TEST_PASSWORD,
         totpSecret: secret,
         totpCode: currentTotpCode(secret, t.clock.now()),
