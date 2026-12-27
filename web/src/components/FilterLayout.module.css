@@ -31,8 +31,16 @@
   .side {
     position: sticky;
     top: 5rem;
-    max-height: calc(100dvh - 6rem);
+    /* Tablets: end above the fixed bottom tab bar (AppShell), or it covers the end of the list. */
+    max-height: calc(100dvh - 10rem - env(safe-area-inset-bottom));
     overflow-y: auto;
+  }
+}
+
+/* Desktop: the tabs are in the top bar, so the column can use the full height. */
+@media (min-width: 1024px) {
+  .side {
+    max-height: calc(100dvh - 6rem);
   }
 }
 
