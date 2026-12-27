@@ -88,6 +88,11 @@ meaning. Light / dark:
 | SYS_ADMIN | 注意 (badge) · 用戶 (badge) · 筆記 · 持誦 · 我的 | 注意 (badge) · 用戶 (badge) · 筆記管理 · 持誦 · 我的 (報數管理 is a link on 持誦; admins take part too) |
 
 
+- **The menu names the page (2026-12-27):** the current item is highlighted (tinted, bold, with an edge), and the
+  screens that are menu destinations show no title row of their own, which gives the space to their content. On
+  phones the page's name takes the app name's place in the top bar; the app name shows on desktop and the
+  sign-in pages. Each screen keeps its `h1` for screen readers (`visually-hidden`). A visible title stays where it says
+  more than the menu: what is recited on 持誦, and sub-pages such as Classes or Activity.
 - **持誦 only when switched on (2026-12-09):** the tab, `/count` and `/admin/count` exist only while the
   server has `RECITATION_ENABLED=true` (ARCHITECTURE.md §8.5); it is off for now.
 - **班級 holds announcements too (D32, merged 2026-12-01):** one tab for the class's announcements and

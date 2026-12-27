@@ -95,7 +95,7 @@ export function UsersScreen() {
   return (
     <div className={styles.page}>
       <div className={styles.sectionHead}>
-        <h1>{t('users.title')}</h1>
+        <h1 className="visually-hidden">{t('users.title')}</h1>
         <span className={styles.actions}>
           <Link to="/admin/users/classes" className={buttonClass('secondary')}>
             <Icon name="community" />

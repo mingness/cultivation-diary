@@ -59,7 +59,7 @@ export function DocumentsScreen() {
 
   return (
     <div className={styles.page}>
-      <h1>{t('docs.title')}</h1>
+      <h1 className="visually-hidden">{t('docs.title')}</h1>
       <p className={styles.muted}>{t('docs.hint')}</p>
       <form className={styles.filters} onSubmit={search} role="search">
         <div className={styles.grow}>

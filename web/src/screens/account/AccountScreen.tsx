@@ -37,7 +37,7 @@ export function AccountScreen() {
 
   return (
     <div className={styles.page}>
-      <h1>{t('account.title')}</h1>
+      <h1 className="visually-hidden">{t('account.title')}</h1>
       <div className={styles.who}>
         <Avatar photo={me.profile.photo} name={shownName(me.profile, me.username)} />
         <div>

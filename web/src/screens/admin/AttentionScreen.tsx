@@ -50,7 +50,7 @@ export function AttentionScreen() {
 
   return (
     <div className={styles.page}>
-      <h1>{t('attention.title')}</h1>
+      <h1 className="visually-hidden">{t('attention.title')}</h1>
       {emailLine && <p className={styles.muted}>{emailLine}</p>}
       <SegmentedControl<Show>
         legend={t('attention.show')}
