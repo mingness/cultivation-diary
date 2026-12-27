@@ -1,9 +1,9 @@
 /**
- * Servers hold real data on older schemas: main's was up to 0014, the test server's is up to 0023 (2026-12-27). Fresh test databases never hold what a live
- * one can, such as several entries by one writer on one day from before D43, so these build the older schema,
+ * Servers hold real data on older schemas: main's was up to 0014, the test server's is up to 0023 (2026-12-27).
+ * Fresh test databases never hold what a live one can, such as several entries by one writer on one day from before D43, so these build the older schema,
  * fill it, and apply the rest of the migrations as the server does at start.
  */
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,7 +11,12 @@ import { sql } from 'drizzle-orm';
 import { afterAll, expect, it } from 'vitest';
 import { runMigrations } from '../../src/db/migrate.js';
 import { EVERYONE_CLASS_ID } from '@diary/shared';
-import { testConfig } from '../helpers/app.js';
+import { sealText } from '../../src/domain/crypto/aead.js';
+import { dekContext, fieldAad } from '../../src/domain/crypto/contexts.js';
+import { generateDek, wrapDek } from '../../src/domain/crypto/dek.js';
+import { newSessionToken } from '../../src/domain/auth/sessions.js';
+import { EMPTY_PROFILE, sealProfile } from '../../src/services/profiles.js';
+import { createTestApp, testConfig } from '../helpers/app.js';
 import { createTestDatabase, type TestDatabase } from '../helpers/database.js';
 
 const migrationsDir = testConfig().migrationsDir;
@@ -193,4 +198,78 @@ it('puts everybody and everything in one class, plus Everyone (D53)', async () =
   expect(placed.map((id) => classOf.get(id))).toEqual(placed.map(() => theClass));
   const posted = await db.execute<{ class_id: string }>(sql`SELECT class_id FROM announcements`);
   expect(posted.rows).toEqual([{ class_id: theClass }]);
+});
+
+it('keeps everyone signed in, with the same entries and permissions (D50–D52)', async () => {
+  const testDb = await databaseAt('0023_kept_accounts');
+  const db = testDb.database.db;
+  const env = {
+    DIARY_KEYRING: `v1:${randomBytes(32).toString('hex')}`,
+    PROFILE_KEYRING: `v1:${randomBytes(32).toString('hex')}`,
+  };
+  const { diaryKeyring, profileKeyring } = testConfig(env);
+
+  /** An account with a remembered device: the cookie that device still sends after the upgrade. */
+  const signedIn = async (username: string, role: string) => {
+    const id = randomUUID();
+    const p = sealProfile(profileKeyring, id, { ...EMPTY_PROFILE, name: `Name of ${username}` });
+    const { token, idHash } = newSessionToken();
+    await db.execute(sql`
+      INSERT INTO users (id, username, role, password_hash, profile_ct, profile_nonce, profile_dek_wrapped)
+      VALUES (${id}, ${username}, ${role}, 'h', ${p.profileCt}, ${p.profileNonce}, ${p.profileDekWrapped})`);
+    await db.execute(sql`
+      INSERT INTO sessions (id_hash, user_id, kind, device_label, csrf_token, mfa, created_at, last_seen_at, expires_at)
+      VALUES (${idHash}, ${id}, 'device', 'iPhone · Safari', 'csrf',
+        ${role === 'SYS_ADMIN' ? 'verified' : 'not_required'},
+        '2026-10-13T00:00:00Z', '2026-10-13T00:00:00Z', '2026-10-30T00:00:00Z')`);
+    return { id, headers: { cookie: `sid=${token}` } };
+  };
+  const writer = await signedIn('writer', 'NORMAL_USER');
+  const classmate = await signedIn('classmate', 'NORMAL_USER');
+  const ta = await signedIn('ta', 'TA');
+  const leader = await signedIn('leader', 'COURSE_LEADER');
+  const admin = await signedIn('admin', 'SYS_ADMIN');
+
+  // Sent to leaders only, so each role should get a different answer.
+  const entry = randomUUID();
+  const dek = generateDek();
+  const content = sealText(
+    dek,
+    '<p>written before the upgrade</p>',
+    fieldAad.documentContent(entry),
+  );
+  await db.execute(sql`
+    INSERT INTO documents (id, owner_id, title, diary_date, origin, access, content_ct, content_nonce,
+      first_submitted_at, last_submitted_at, dek_wrapped, key_version, created_at, updated_at)
+    VALUES (${entry}, ${writer.id}, 'old', '2026-10-12', 'diary', 'private', ${content.ciphertext},
+      ${content.nonce}, '2026-10-12T01:00:00Z', '2026-10-12T01:00:00Z',
+      ${wrapDek(diaryKeyring, dek, dekContext.document(entry))}, 1, '2026-10-12T01:00:00Z', '2026-10-12T01:00:00Z')`);
+
+  // Building the app applies the remaining migrations, as the server does at start. `afterAll` drops the database.
+  const t = await createTestApp({ testDb, env });
+  try {
+    const get = (url: string, who: { headers: { cookie: string } }) =>
+      t.app.inject({ method: 'GET', url, headers: who.headers });
+
+    for (const who of [writer, classmate, ta, leader, admin]) {
+      const me = await get('/api/me', who);
+      expect(me.statusCode).toBe(200);
+      expect(me.json().user.id).toBe(who.id);
+      expect(me.json().user.profile.name).toMatch(/^Name of /);
+    }
+    for (const who of [writer, leader]) {
+      const read = await get(`/api/documents/${entry}`, who);
+      expect(read.statusCode).toBe(200);
+      expect(read.body).toContain('written before the upgrade');
+    }
+    for (const who of [classmate, ta, admin]) {
+      const refused = await get(`/api/documents/${entry}`, who);
+      expect([403, 404]).toContain(refused.statusCode);
+      expect(refused.body).not.toContain('written before the upgrade');
+    }
+    expect((await get('/api/admin/users', admin)).statusCode).toBe(200);
+    expect((await get('/api/admin/users', leader)).statusCode).toBe(403);
+  } finally {
+    await t.app.close();
+  }
 });

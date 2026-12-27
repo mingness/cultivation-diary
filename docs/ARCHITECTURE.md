@@ -291,7 +291,7 @@ entries one by one (D24).
 | `DIARY_KEYRING` | Server secret: `v2:<hex>,v1:<hex>`, current key first | Wraps each document DEK |
 | `PROFILE_KEYRING` | Server secret, same format | Wraps each profile DEK |
 | `SESSION_SECRET` | Server secret | CSRF token derivation |
-| `PHONE_LOOKUP_KEY` | Server secret, from slice 49 (D51) | Keyed hash of phone numbers, to find an account by phone |
+| `PHONE_LOOKUP_KEY` | Server secret, from slice 48 (D51) | Keyed hash of phone numbers, to find an account by phone |
 | `CRON_SECRET` | Server secret | Bearer token for `/internal/count/auto-run` |
 | `SMTP_URL` | Server secret, optional | Sending admin alert emails; holds the mailbox's SMTP authorization code (授权码), never its password |
 | DEK | 32 random bytes per document and per profile, stored wrapped | AES-256-GCM over content, drafts, versions, comments and profiles |
@@ -417,7 +417,7 @@ the caller's only class, and 400 with several. `GET`/`POST /api/admin/classes` a
 `GET`/`POST /api/classes/:id/members` and `DELETE …/:userId` are for SYS_ADMINs and the class's own admins, who
 may only add and remove students; anyone else gets 404.
 
-*(D50 replaces the next paragraph when slice 48 ships: SYS_ADMIN becomes a switch on a TA or leader, §8.19.)*
+*(D50 replaces the next paragraph when slice 48 ships: SYS_ADMIN becomes a switch beside the class roles, §8.19. Slice 49 lets them have one.)*
 Because each account has exactly one role, separation of duties is automatic: a SYS_ADMIN account can never read
 diaries. A leader's own entries follow the owner rows and the leader rows alike: leaders may comment on and unshare
 any submitted entry, their own included, and the review lists include their own entries.
@@ -1105,10 +1105,10 @@ to need that route.
 
 **D50: the SYS_ADMIN switch.**
 
-- `users.is_sys_admin BOOL`; `role` keeps only the class role. A CHECK allows the switch only on TA or
-  COURSE_LEADER. `hasCapability` becomes the class role's capabilities plus the admin ones when the switch is on;
+- `users.is_sys_admin BOOL`, independent of classes (revised after D53): a new server has no class when its first admin
+  is made, and leaving a class must not end someone's admin rights. `role` keeps only the highest class role. `hasCapability` becomes the class role's capabilities plus the admin ones when the switch is on;
   `documentView` looks at the class role alone, and gives `metadata` only to the management endpoints.
-- With several classes (D46) the class role moves to `class_members`; the switch stays on the account.
+- Class roles are in `class_members` (D53); the switch stays on the account.
 - Everything that tests `role = SYS_ADMIN` must follow the switch: the authenticator requirement
   (`initialMfaState`), the 30-day device limit, alert recipients, the last-admin rules, the CLI and the seed. Missing the
   first would silently drop the second factor, so it gets its own test.
@@ -1137,7 +1137,8 @@ sign_in_codes  id, kind ENUM(email, issued, device, confirm_email), user_id NULL
   response carries the row's ID, and the code works only with it, so nobody can use up another person's tries.
   An unknown address gets an ID too (`user_id` NULL) and no email.
 - **Limits:** per account, one email code a minute and five an hour, and five wrong codes of any kind in 15
-  minutes block further tries (today's password throttle); per IP as for sign-in today.
+  minutes block further tries (today's password throttle). Per IP, ten email codes a minute and sixty an hour:
+  one a minute per IP would stop a class joining together on one Wi-Fi network, or behind one mobile carrier address.
 - An issued or device code is entered with the person's email or phone. Issuing replaces the last issued code. Locking or
   deleting an account voids its codes and deleting also clears `phone_lookup`.
 - Every sign-in checks `is_sys_admin` again when the code is used, not only when it was issued.
@@ -1160,9 +1161,11 @@ ambiguous (曾 is Zeng or Ceng). Name is required, so the username is never show
   roles or sign-in details signs nobody out and moves no entry. The web address must stay the same: the cookie
   and the installed app belong to it.
 - An installed app keeps its old screens until the person taps Reload. The server therefore keeps the old
-  sign-in request and response shapes until slice 52, and new fields are only added.
+  sign-in request and response shapes until slice 53, and new fields are only added.
 - Each slice adds before anything is removed, and is deployed on its own after a backup.
-- Existing SYS_ADMINs become TA + SYS_ADMIN, with their sessions, password and authenticator kept.
+- Existing SYS_ADMINs keep their admin tools, sessions, password and authenticator, and get no class role by themselves:
+  someone adds them to a class as TA. From slice 49 they are ordinary members of Everyone, so they read what is
+  shared there.
 - SYS_ADMINs can keep signing in with their username until they have an email or phone number on file.
 - Existing emails count as unconfirmed, because a typing mistake could send a code to a stranger. Phone numbers are
   inside encrypted profiles, which SQL can't read, and many have no country code: people confirm theirs in the app,
@@ -1217,8 +1220,38 @@ Stored data (migration `0024_classes`):
 - **Deleting is for a class made by mistake:** SYS_ADMINs only, and only while nothing is written in it, drafts
   included (409 `class_not_empty`), so it never destroys anyone's writing.
 
-**Later, with onboarding (separate work):** how people join classes, and class admins setting up a class that is
-staged before it opens. The Classes screens may be replaced then.
+**Onboarding** is §8.21. Still later: class admins setting up a class that is staged before it opens.
+
+### 8.21 Joining a class by invite link; City (D55, D56, agreed 2026-12-27; not built)
+
+The rules are in the spec (§4.5).
+
+```
+class_invites  id, class_id FK CASCADE, created_by, created_at, expires_at, cancelled_at NULL
+               UNIQUE (class_id) WHERE cancelled_at IS NULL
+join_requests  id, invite_id FK, class_id FK CASCADE, kind ENUM(email, phone), contact_lookup,
+               profile_ct, profile_nonce, profile_dek_wrapped, created_at, expires_at, answered_by NULL, answered_at NULL
+class_members  + invite_id NULL            -- how they joined, for the member list
+profile        + city ''                   -- inside the encrypted JSON
+```
+
+- **The link's code** is an HMAC of the invite's ID under `SESSION_SECRET`, with the ID: nothing secret is stored, and
+  a class admin can copy the same link again. The address goes into request logs unless redacted, so it is.
+- **A join link is not a sign-in link** (§8.19 rejects those): holding it lets a new person in and signs nobody in.
+- **A new person's details wait in `join_requests`**, encrypted as a profile is, until their code is entered. The
+  account, its membership and the end of the request are one transaction, and the invite's expiry and the class's
+  archiving are checked again there. An email request is deleted with its code, a phone request after 14 days; a daily job does it.
+- **Same answer for everyone:** the page never says whether an email or phone number has an account. An existing email gets a
+  code that signs in to its account. An existing phone number shows only to the class admin, and refuses a code.
+- **A SYS_ADMIN's email** on a join page gets no code (D51). They sign in as usual and open the link again.
+- **Telling class admins** reuses `ctx.mailer` and the retry pattern of alert emails, outside the request. Without
+  `SMTP_URL`, or for an admin with no confirmed email, the badge is the only notice.
+- **WeChat and iPhones:** WeChat's browser shows the "open in your browser" guide first, with the link kept. An app added
+  to an iPhone's home screen may not share the browser's sign-in, so the last step says to sign in once more there
+  if asked. To be checked on real phones before release.
+- **City** isn't secret (anyone may see it), but is stored in the encrypted profile with the name. It shows in member
+  lists, "Waiting to join" and the user list, not beside every entry. Required when joining; existing people start
+  with none and may fill it in on the account page.
 
 ### 8.8 Android fallback (only if D10 says so)
 
@@ -1599,34 +1632,44 @@ Built before Phase E's recordings (slices 29–30), which are set aside for now.
     account's name shows; people shown with their current role; the seed's former leader becomes a deleted
     account (docs/DEVELOPING.md).
 
-### Phase M: signing in without passwords (D50–D52, agreed 2026-12-27; not started)
+### Phase M: signing in without passwords (D50–D52, agreed 2026-12-27; started 2026-12-27)
 
 Each slice is a separate deploy, after a backup (§8.19).
 
-47. **Names and usernames:** the upgrade test starts from 0023 and checks that an existing session still works,
-    opens the same entries and has the right permissions; Name required for new accounts; random usernames; admin
-    screens show and search names.
-48. **The SYS_ADMIN switch:** `is_sys_admin`, the policy and every check that follows it, the migration of existing
-    SYS_ADMINs to TA + SYS_ADMIN, at least two SYS_ADMINs, the 14-character password rules, the CLI and the seed.
-49. **Contacts:** confirming an email, phone numbers with a country code and `phone_lookup`, a banner asking
-    signed-in people to confirm theirs, and the admin list of who hasn't. Everyone still signs in as before.
-50. **Email codes**, beside passwords. Check QQ and 163 delivery first.
-51. **Issued and device codes:** issuing by class admins and SYS_ADMINs, the notice to the person, activity
-    events, Add a device.
-52. **Passwords retired for members:** a member's password is cleared after their first sign-in with a code, then for
-    everyone once the admin list shows nobody without a confirmed contact; the username sign-in for members, Forgot password and the
-    reset list are removed.
+47. **Names and usernames:** Name required for new accounts; random usernames; admin screens show and search names;
+    an upgrade test from 0023 checks that a signed-in device stays signed in, opens the same entries and has the
+    same permissions.
+    *(Built 2026-12-27, no migration: `domain/auth/usernames.ts`; `searchMatcher` in `domain/admin/search.ts`, run on
+    opened profiles because names are encrypted (accents needn't be typed); `name` beside `username` in the activity,
+    Attention, entry and announcement lists. The username can still be typed for a new account, and is shown with its
+    password, because people sign in with it until slice 50; the field goes in slice 53. Alert emails still name
+    accounts by username only.)*
+48. **The shape of existing data**, with no change in what anyone can do except City: `is_sys_admin` written for today's
+    SYS_ADMINs, with the policy reading it and keeping today's rules, and `/api/me` still sending the old role to installed apps;
+    `email_verified_at`, `pending_email`, `phone_lookup` and a `password_hash` that may be empty; `city` in the profile and on the
+    account and user forms. New tables wait for the slice that uses them: adding an empty one later costs nothing.
+49. **SYS_ADMINs with class roles:** the switch on the user form, at least two SYS_ADMINs, the 14-character
+    password rules, the CLI and the seed.
+50. **Email codes**, beside passwords: `sign_in_codes`, confirming an email, a banner asking signed-in people to
+    confirm theirs, the admin list of who hasn't. Check QQ and 163 delivery first.
+51. **Invite links** for people with an email, or already signed in (§8.21); the class admins' Members screen returns.
+52. **People with no email:** phone numbers with a country code, "Waiting to join" with its badge and email, issued
+    codes, the notice to the person; Add a device.
+53. **Passwords retired for members:** a member's password is cleared after their first sign-in with a code, then for
+    everyone once the admin list shows nobody without a confirmed contact; the username sign-in for members, Forgot
+    password and the reset list are removed.
+
+Order: `multi-class` (Phase N) is released first, on its own; then 47 and 48 together; then each slice by itself.
 
 ### Phase N: several classes (D53, agreed 2026-12-27; built 2026-12-27)
 
-53. **Community and the server:** the new name and icons; `0024_classes`; roles per class in the policy; `classId` on the
+N1. **Community and the server:** the new name and icons; `0024_classes`; roles per class in the policy; `classId` on the
     class's lists and writes; the management endpoints; sample data with two classes.
-54. **Tabs:** Community's tabs with their unread counts, the who-can-read choice and both editors naming the class, and
+N2. **Tabs:** Community's tabs with their unread counts, the who-can-read choice and both editors naming the class, and
     what each person may do following their role in that class.
-55. **Managing classes:** Classes under Users for SYS_ADMINs, Members in each tab for its leaders and TAs, the class
+N3. **Managing classes:** Classes under Users for SYS_ADMINs, Members in each tab for its leaders and TAs, the class
     choice for a new account.
 
-Phase M's slice 47 upgrade test then starts from 0024.
 
 ### Phase C: production
 
@@ -1693,9 +1736,11 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D47 | Deleted accounts | **Agreed** (2026-12-10): an account is never removed. Deleting marks it (`users.deleted_at`): it can't sign in, and everything it wrote stays, under the same ID, its name greyed and marked Former. Tools to remove a deleted account's writing may come later. People are shown with their current role; Former is only for deleted accounts. §8.18 |
 | D48 | Less to count | **Agreed** (2026-12-10): homework responses take **no comments** (anyone wanting a conversation writes a new entry), and the student sees only **Sent**, never Reviewed, to keep counting, grading and attachment low. **To do** holds only upcoming prompts, for everyone: due today or later, or posted in the last two weeks if undated; older ones stay answerable in the class stream, so a new student doesn't inherit the class's history. Class admins keep who-has-responded and seen-by counts (never shown to students); comments on shared entries stay as D44. Licences move from Me to an About page. §8.16, §8.17 |
 | D49 | One name, one contact | **Agreed** (2026-12-10): the profile has **one Name** field, written as the person wants their class to see it, in place of family and given names (the app ordered those itself and got Vietnamese names wrong: Nguyễn + Văn An showed as “Văn An Nguyễn”). **One preferred contact**: Email (the default) or Phone (`profile.contact`), only the chosen one shown; on the account page Name and that contact are **required**. The other contact, if given before, is **kept**, so switching back needs no retyping (alerts still go to a SYS_ADMIN's email if there is one; one choosing Phone with no email is told they get none). An admin's user form may leave both empty. **No address.** Without a photo, an avatar shows the name's initials (built in; an avatar library was declined as a runtime dependency). FRONTEND.md §4.6, §4.8 |
-| D50 | SYS_ADMIN is a switch | **Agreed** (2026-12-27; Phase M): SYS_ADMIN is added to a TA's or leader's account, so each maintainer has one account; usually a TA. The switch gives no access to diaries, only the class role does. **At least two** SYS_ADMINs must remain (was: the last one can't go). Replaces "one role per account". §8.19 |
-| D51 | Signing in without passwords | **Agreed** (2026-12-27; Phase M): members, TAs and leaders sign in with an email or phone number and a one-time code: emailed, issued by a class admin (students with no email only) or a SYS_ADMIN and passed on by hand, or shown on another signed-in device. **SYS_ADMINs keep a password**, now at least 14 characters and checked for strength, plus the authenticator (D12); no code works for them. No SMS or WeChat login. Remembered devices unchanged: 90 days, renewed by use (30 for class admins and SYS_ADMINs). §8.19 |
+| D50 | SYS_ADMIN is a switch | **Agreed** (2026-12-27, revised the same day after D53; Phase M): SYS_ADMIN is a switch on the account, **independent of class roles**, so each maintainer has one account; usually also a TA. The switch gives no access to diaries, only a class role does. **At least two** SYS_ADMINs must remain (was: the last one can't go). Replaces "one role per account". §8.19 |
+| D51 | Signing in without passwords | **Agreed** (2026-12-27; Phase M): members, TAs and leaders sign in with an email or phone number and a one-time code: emailed, issued by a class admin (only students with no email, in a class they run) or a SYS_ADMIN and passed on by hand, or shown on another signed-in device. **SYS_ADMINs keep a password**, now at least 14 characters and checked for strength, plus the authenticator (D12); no code works for them. No SMS or WeChat login. Remembered devices unchanged: 90 days, renewed by use (30 for class admins and SYS_ADMINs). §8.19 |
 | D52 | Usernames | **Agreed** (2026-12-27; Phase M): kept internally, random for new accounts, never made from a name or email; Name required. §8.19 |
 | D53 | Several classes and Everyone | **Agreed and built** (2026-12-27): Class is renamed Community, with a tab for each of my classes and one for Everyone (announcements and entries, no homework, run by all leaders and TAs). SYS_ADMINs create classes and assign leaders and TAs; a class's admins add its students. Roles belong to a class. An entry is in one place at a time (`documents.class_id` instead of D46's `document_shares`). §8.20 |
 | D54 | Colour palettes | **Agreed and built** (2026-12-27): four named palettes (Paper, the default; Lotus; Bamboo; Lake), saved per user beside the theme, each with a light and a dark version. No free colour picker: every pair is checked for contrast. Status and leader colours never change. FRONTEND.md §2.1 |
+| D55 | Joining by invite link | **Agreed** (2026-12-27; Phase M, slices 51–52): a class admin makes a link to one class, live for 7 days, and anyone with it can join as a student. An emailed code creates the account; someone signed in joins with one tap; someone with no email makes a request, which class admins see as a badge and an email, and answer with a code. Without a link, an unknown email gets nothing. §8.21 |
+| D56 | City | **Agreed** (2026-12-27; slice 48): the profile has a City, so class admins can tell people apart. Anyone may see it, like the name. No address (D49). §8.21 |
 | F1–F6 | Frontend decisions | **Agreed**: see FRONTEND.md §11 |

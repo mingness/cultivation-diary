@@ -23,16 +23,17 @@ test('a new user gets a generated password, shown once, that works', async ({
   browser,
   t,
 }) => {
-  const username = unusedUsername('new');
   await page.goto('/admin/users');
   await page.getByRole('link', { name: t('users.new') }).click();
-  await page.getByLabel(t('userForm.username')).fill(username);
   await page.getByRole('textbox', { name: new RegExp(`^${t('profile.name')}`) }).fill('新');
   await page.getByRole('button', { name: t('userForm.create') }).click();
 
   const dialog = page.getByRole('dialog', { name: t('password.title') });
   const password = ((await dialog.locator('p').last().textContent()) ?? '').trim();
   expect(password).toMatch(/^\S{8}$/);
+  // Made up by the server, and shown here so it can be passed on with the password.
+  const username = ((await dialog.locator('strong').textContent()) ?? '').trim();
+  expect(username).toMatch(/^m-\S{6}$/);
   await dialog.getByRole('button', { name: t('password.done') }).click();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/admin\/users\/[0-9a-f-]{36}$/);
@@ -51,7 +52,7 @@ test('a SYS_ADMIN creates a class and puts someone in it as its leader (D53)', a
   const me = await (await page.request.get('/api/me')).json();
   const created = await page.request.post('/api/admin/users', {
     headers: { 'x-csrf-token': me.csrfToken as string },
-    data: { username, credentials: { generate: true } },
+    data: { username, profile: { name: username }, credentials: { generate: true } },
   });
   expect(created.ok()).toBe(true);
   const name = `Class ${username}`;

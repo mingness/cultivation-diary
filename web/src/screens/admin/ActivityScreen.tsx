@@ -12,6 +12,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/States.js
 import { useI18n } from '../../i18n/index.js';
 import { formatDateTime } from '../../lib/dates.js';
 import { describeDetail, kindKey } from './labels.js';
+import { PersonCell } from './PersonCell.js';
 import styles from './admin.module.css';
 
 const SIZE = 50;
@@ -48,7 +49,7 @@ export function ActivityScreen() {
   return (
     <div className={styles.page}>
       <DetailHeader fallback="/admin/attention" />
-      <h1>{user ? t('activity.titleFor', { name: user.username }) : t('activity.title')}</h1>
+      <h1>{user ? t('activity.titleFor', { name: user.displayName }) : t('activity.title')}</h1>
       <p className={styles.muted}>{t('activity.hint')}</p>
       <div className={styles.filters}>
         <label className={styles.label}>
@@ -87,7 +88,11 @@ export function ActivityScreen() {
             {activity.data.events.map((event) => (
               <tr key={event.id}>
                 <td>{formatDateTime(event.createdAt, lang)}</td>
-                {!userId && <td>{event.username}</td>}
+                {!userId && (
+                  <td>
+                    <PersonCell name={event.name} username={event.username} />
+                  </td>
+                )}
                 <td>{t(kindKey(event.kind))}</td>
                 <td>{describeDetail(event.detail, t)}</td>
               </tr>

@@ -56,8 +56,6 @@ export const en: Messages = {
   'enrol.submit': 'Finish setup',
   'enrol.done': 'Authenticator set up. You’ll need a code from it each time you sign in.',
 
-  'register.usernameHint':
-    '3–32 characters: letters, digits or . _ -, starting with a letter or digit. It can’t be changed later.',
   'profile.name': 'Name',
   'profile.nameHint': 'As the class will see it.',
   'contact.label': 'Preferred contact',
@@ -513,7 +511,7 @@ export const en: Messages = {
 
   'users.title': 'Users',
   'users.new': 'New user',
-  'users.search': 'Search usernames',
+  'users.search': 'Search names, usernames or emails',
   'users.searchHint': '? matches one character, * any',
   'users.role': 'Role',
   'users.allRoles': 'All roles',
@@ -540,6 +538,8 @@ export const en: Messages = {
   'userForm.newTitle': 'New user',
   'userForm.editTitle': 'Edit user',
   'userForm.username': 'Username',
+  'userForm.usernameHint':
+    'Leave empty and one is made for them. For now they sign in with it. It can’t be changed later.',
   'userForm.usernameFixed': 'The username can’t be changed.',
   'userForm.photo': 'Photo',
   'userForm.choosePhoto': 'Choose a photo',
@@ -578,7 +578,7 @@ export const en: Messages = {
 
   'docs.title': 'Entries',
   'docs.hint': 'Title, date, author and state only: never the content or comments.',
-  'docs.username': 'Username',
+  'docs.username': 'Author’s name or username',
   'docs.date': 'Date',
   'docs.search': 'Search',
   'docs.titleCol': 'Title',

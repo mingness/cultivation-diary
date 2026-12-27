@@ -8,15 +8,16 @@
  * Deleting an account keeps it (D47): it is closed for good and leaves every list, but everything it wrote
  * stays under its name. A deleted account counts for nothing here, the last-admin rule included.
  */
-import { and, asc, count, eq, inArray, isNotNull, isNull, ne, sql, type SQL } from 'drizzle-orm';
+import { and, count, eq, inArray, isNotNull, isNull, ne, type SQL } from 'drizzle-orm';
 import { ErrorCode, type AdminUser, type Profile, type Role } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import type { Db } from '../db/client.js';
 import { countSettings, users } from '../db/schema.js';
-import { usernamePatternToLike } from '../domain/admin/search.js';
 import { generatePassword, hashPassword } from '../domain/auth/passwords.js';
+import { generateUsername } from '../domain/auth/usernames.js';
 import { HttpError } from '../http-errors.js';
 import { placeUser } from './classes.js';
+import { idsMatching } from './people.js';
 import { displayName, openProfile, sealProfile } from './profiles.js';
 import { revokeUserSessions } from './sessions.js';
 import { storageBytesByUser, storageBytesFor } from './storage.js';
@@ -25,6 +26,7 @@ import {
   EmailTakenError,
   isUniqueViolation,
   UsernameTakenError,
+  type NewUser,
   type UserRow,
 } from './users.js';
 
@@ -78,11 +80,10 @@ export interface UserSearch {
   size: number;
 }
 
+/** Sorted by the name shown, which SQL can't do: names are encrypted, and usernames are random (D52). */
 export async function searchUsers(ctx: AppContext, search: UserSearch) {
   const conditions: SQL[] = [];
-  if (search.q) {
-    conditions.push(sql`${users.username} ILIKE ${usernamePatternToLike(search.q)} ESCAPE '\\'`);
-  }
+  if (search.q) conditions.push(inArray(users.id, await idsMatching(ctx, search.q)));
   if (search.role) conditions.push(eq(users.role, search.role));
   // Deleted accounts (D47) only when the filter asks for them.
   if (search.status === 'deleted') conditions.push(isNotNull(users.deletedAt));
@@ -90,26 +91,30 @@ export async function searchUsers(ctx: AppContext, search: UserSearch) {
     conditions.push(isNull(users.deletedAt));
     if (search.status) conditions.push(eq(users.resetPending, search.status === 'reset_pending'));
   }
-  const where = conditions.length ? and(...conditions) : undefined;
-
-  const [{ total } = { total: 0 }] = await ctx.db
-    .select({ total: count() })
-    .from(users)
-    .where(where);
-  const rows = await ctx.db
+  const found = await ctx.db
     .select()
     .from(users)
-    .where(where)
-    .orderBy(asc(sql`lower(${users.username})`))
-    .limit(search.size)
-    .offset((search.page - 1) * search.size);
+    .where(and(...conditions));
+  const nameOf = new Map(
+    found.map((r) => [
+      r.id,
+      displayName(openProfile(ctx.config.profileKeyring, r.id, r), r.username),
+    ]),
+  );
+  found.sort(
+    (a, b) =>
+      (nameOf.get(a.id) ?? '').localeCompare(nameOf.get(b.id) ?? '') ||
+      a.username.localeCompare(b.username),
+  );
+  const start = (search.page - 1) * search.size;
+  const rows = found.slice(start, start + search.size);
   const storage = await storageBytesByUser(
     ctx,
     rows.map((r) => r.id),
   );
   return {
     users: rows.map((r) => toAdminUser(ctx, r, storage.get(r.id) ?? 0)),
-    total,
+    total: found.length,
     page: search.page,
     size: search.size,
   };
@@ -126,7 +131,7 @@ function resolvePassword(credentials: Credentials): { password: string; generate
 export async function adminCreateUser(
   ctx: AppContext,
   input: {
-    username: string;
+    username?: string | undefined;
     role: Role;
     classId?: string | undefined;
     email: string | null;
@@ -136,7 +141,9 @@ export async function adminCreateUser(
 ): Promise<{ user: AdminUser; generatedPassword?: string }> {
   const { password, generated } = resolvePassword(input.credentials);
   try {
-    const row = await createUser(ctx, { ...input, password });
+    const row = input.username
+      ? await createUser(ctx, { ...input, username: input.username, password })
+      : await createWithRandomUsername(ctx, { ...input, password });
     return {
       user: await adminView(ctx, row),
       ...(generated ? { generatedPassword: generated } : {}),
@@ -147,6 +154,20 @@ export async function adminCreateUser(
     }
     if (err instanceof EmailTakenError) throw emailTaken();
     throw err;
+  }
+}
+
+/** Tries again when the random username is taken: rare, with about 890 million to choose from. */
+async function createWithRandomUsername(
+  ctx: AppContext,
+  input: Omit<NewUser, 'username'>,
+): Promise<UserRow> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await createUser(ctx, { ...input, username: generateUsername() });
+    } catch (err) {
+      if (!(err instanceof UsernameTakenError) || attempt >= 5) throw err;
+    }
   }
 }
 

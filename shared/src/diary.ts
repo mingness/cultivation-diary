@@ -340,6 +340,7 @@ export const DocumentVersions = z.object({
 
 /** SYS_ADMIN document management (spec §6.5.2): metadata only, never content or comments. */
 export const AdminDocumentQuery = z.object({
+  /** Finds the author by name, username or email, as the user search does (`AdminUserListQuery`). */
   username: z.string().trim().max(64).optional(),
   date: z.iso.date().optional(),
   page: z.coerce.number().int().min(1).default(1),
@@ -353,6 +354,7 @@ export const AdminDocumentList = z.object({
       diaryDate: z.iso.date(),
       ownerId: z.uuid(),
       ownerUsername: z.string(),
+      ownerName: z.string(),
       state: DocumentState,
       access: Access,
       createdAt: z.iso.datetime(),

@@ -84,7 +84,12 @@ test.describe('administrators', () => {
     const username = unusedUsername('admin');
     const created = await adminPage.request.post('/api/admin/users', {
       headers: { 'x-csrf-token': me.csrfToken },
-      data: { username, role: 'SYS_ADMIN', credentials: { password: 'new-admin-pass' } },
+      data: {
+        username,
+        profile: { name: username },
+        role: 'SYS_ADMIN',
+        credentials: { password: 'new-admin-pass' },
+      },
     });
     expect(created.ok()).toBe(true);
 

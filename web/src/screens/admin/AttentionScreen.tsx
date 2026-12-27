@@ -24,6 +24,7 @@ import { useI18n, type MessageKey } from '../../i18n/index.js';
 import { formatDateTime } from '../../lib/dates.js';
 import { formatBytes } from '../../lib/images.js';
 import { roleKey, ruleKey } from './labels.js';
+import { PersonCell } from './PersonCell.js';
 import styles from './admin.module.css';
 
 type Show = 'open' | 'handled' | 'all';
@@ -94,14 +95,16 @@ function AlertCard({ alert }: { alert: Alert }) {
   const handled = useMarkHandled();
   const act = useUserAction(alert.userId ?? '');
   const emailChip = EMAIL_CHIP[alert.email];
-  const name = alert.username;
+  const name = alert.name;
   const run = (action: 'sign-out-all' | 'lock', done: MessageKey) =>
     act.mutate(action, { onSuccess: () => toast.show(t(done)), onError: toast.showError });
 
   return (
     <li className={`${styles.card} ${alert.handledAt ? styles.cardHandled : ''}`}>
       <div className={styles.cardHead}>
-        <span className={styles.cardTitle}>{name}</span>
+        <span className={styles.cardTitle}>
+          <PersonCell name={name} username={alert.username} />
+        </span>
         <span>{t(ruleKey(alert.rule))}</span>
         <span className={styles.muted}>{formatDateTime(alert.createdAt, lang)}</span>
         {emailChip && <Chip tone={alert.email === 'sent' ? 'green' : 'amber'}>{t(emailChip)}</Chip>}
@@ -210,7 +213,8 @@ function Summary() {
               return (
                 <tr key={row.userId}>
                   <td>
-                    <Link to={`/admin/activity?user=${row.userId}`}>{row.username}</Link>
+                    <Link to={`/admin/activity?user=${row.userId}`}>{row.name}</Link>{' '}
+                    <PersonCell name={row.name} username={row.username} usernameOnly />
                   </td>
                   <td>{t(roleKey(row.role))}</td>
                   <td className={tableStyles.num}>{tally.entries}</td>

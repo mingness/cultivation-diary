@@ -41,6 +41,8 @@ export const ActivityEvent = z.object({
   id: z.uuid(),
   userId: z.uuid().nullable(),
   username: z.string(),
+  /** Their Name now, or the username without one (D52). */
+  name: z.string(),
   kind: ActivityKind,
   /** Small facts such as {"device": "iPhone · Safari"} or {"reason": "password"}; never content. */
   detail: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).nullable(),
@@ -80,6 +82,7 @@ export const ActivitySummary = z.object({
     z.object({
       userId: z.uuid(),
       username: z.string(),
+      name: z.string(),
       role: Role,
       today: Tally,
       week: Tally,
@@ -92,6 +95,7 @@ export const AlertItem = z.object({
   id: z.uuid(),
   userId: z.uuid().nullable(),
   username: z.string(),
+  name: z.string(),
   rule: AlertRule,
   createdAt: z.iso.datetime(),
   handledAt: z.iso.datetime().nullable(),

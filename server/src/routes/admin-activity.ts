@@ -1,6 +1,6 @@
 /**
  * SYS_ADMIN activity log, summary and Attention list (spec §6.5.5, docs/ARCHITECTURE.md §8.9).
- * Metadata only: these routes never touch content, titles or profile fields.
+ * Metadata only: these routes never touch content or titles, and the only profile field they show is the name.
  */
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
@@ -21,6 +21,7 @@ import { Capability } from '../domain/authz/policy.js';
 import { HttpError } from '../http-errors.js';
 import { authOf, requireCapability } from '../plugins/auth.js';
 import { activitySummary, listActivity } from '../services/activity-admin.js';
+import { peopleByIds } from '../services/people.js';
 import {
   alertStatus,
   listAlerts,
@@ -56,11 +57,16 @@ export function adminActivityRoutes(app: FastifyInstance, ctx: AppContext): void
     },
     async (request) => {
       const rows = await listAlerts(ctx, request.query.status);
+      const people = await peopleByIds(
+        ctx,
+        rows.flatMap((a) => a.userId ?? []),
+      );
       return {
         alerts: rows.map((a) => ({
           id: a.id,
           userId: a.userId,
           username: a.username,
+          name: (a.userId && people.get(a.userId)?.name) || a.username,
           rule: a.rule,
           createdAt: a.createdAt.toISOString(),
           handledAt: a.handledAt?.toISOString() ?? null,

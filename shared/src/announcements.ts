@@ -160,6 +160,7 @@ export const AdminAnnouncementList = z.object({
       className: z.string(),
       /** Null once the leader's account is deleted. */
       authorUsername: z.string().nullable(),
+      authorName: z.string().nullable(),
       state: AnnouncementState,
       kind: AnnouncementKind,
       pinned: z.boolean(),

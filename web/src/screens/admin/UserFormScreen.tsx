@@ -1,6 +1,6 @@
 /**
- * 新增 / 編輯用戶 (spec §6.6, FRONTEND.md §4.8): role, one way to reach them, Name and photo; the username is set
- * once. A new account gets a password chosen here (a generated one is shown once). An existing one has its
+ * 新增 / 編輯用戶 (spec §6.6, FRONTEND.md §4.8): role, one way to reach them, Name (required, D52) and photo; the username
+ * is set once, and made up by the server when left empty. A new account gets a password chosen here (a generated one is shown once). An existing one has its
  * security actions below: a new password, removing the authenticator, signing out everywhere, locking, and
  * deleting the account. With several classes (D53) a new account is put in one here, and an existing one's role
  * is set in each class, on the Classes pages. The server keeps the last SYS_ADMIN and refuses actions on your own account.
@@ -92,7 +92,7 @@ function UserForm({ user }: { user: AdminUser | null }) {
   const [password, setPassword] = useState<PasswordChoice>(GENERATE);
   const [revealed, setRevealed] = useState<string | null>(null);
   /** The new account's page, opened once its generated password has been seen. */
-  const [createdId, setCreatedId] = useState<string | null>(null);
+  const [created, setCreated] = useState<AdminUser | null>(null);
   const openCreated = (id: string) => void navigate(`/admin/users/${id}`, { replace: true });
   const [problem, setProblem] = useState<{
     field: 'username' | 'email' | 'form';
@@ -112,7 +112,10 @@ function UserForm({ user }: { user: AdminUser | null }) {
   // Only a student can go without a class: they still have Everyone.
   const classMissing = asksClass && form.role !== 'NORMAL_USER' && form.classId === '';
 
-  const usernameBad = user === null && !Username.safeParse(form.username).success;
+  const typedUsername = form.username.trim();
+  const usernameBad =
+    user === null && typedUsername !== '' && !Username.safeParse(typedUsername).success;
+  const nameMissing = form.name.trim() === '';
   const contactWrong = contactProblem(form.contact, true) !== null;
   const passwordMissing = user === null && passwordBody(password) === null;
 
@@ -145,7 +148,7 @@ function UserForm({ user }: { user: AdminUser | null }) {
     event.preventDefault();
     setChecked(true);
     setProblem(null);
-    if (usernameBad || contactWrong || passwordMissing || classMissing) return;
+    if (usernameBad || nameMissing || contactWrong || passwordMissing || classMissing) return;
     const { email, phone, via } = contactToSave(form.contact);
     const common = {
       role: form.role,
@@ -156,20 +159,20 @@ function UserForm({ user }: { user: AdminUser | null }) {
       create.mutate(
         {
           ...common,
-          username: form.username.trim(),
+          ...(typedUsername ? { username: typedUsername } : {}),
           credentials: passwordBody(password),
           ...(asksClass && form.classId ? { classId: form.classId } : {}),
         },
         {
-          onSuccess: ({ user: created, generatedPassword }) => {
+          onSuccess: ({ user: newUser, generatedPassword }) => {
             toast.show(t('userForm.created'));
             // Show the password before leaving: the new account's page starts a fresh form, and the
             // password is never shown again.
             if (generatedPassword) {
-              setCreatedId(created.id);
+              setCreated(newUser);
               setRevealed(generatedPassword);
             } else {
-              openCreated(created.id);
+              openCreated(newUser.id);
             }
           },
           onError: fail,
@@ -194,9 +197,9 @@ function UserForm({ user }: { user: AdminUser | null }) {
       <form className={styles.section} onSubmit={submit} noValidate>
         {user ? (
           <div>
-            <p className={styles.cardTitle}>{user.username}</p>
+            <p className={styles.cardTitle}>{user.displayName}</p>
             <p className={styles.muted}>
-              {t('userForm.usernameFixed')}{' '}
+              {t('userForm.username')}: {user.username}. {t('userForm.usernameFixed')}{' '}
               {user.lastLoginAt
                 ? t('userForm.lastLogin', { time: formatDateTime(user.lastLoginAt, lang) })
                 : t('userForm.neverLoggedIn')}
@@ -205,7 +208,8 @@ function UserForm({ user }: { user: AdminUser | null }) {
         ) : (
           <TextField
             label={t('userForm.username')}
-            hint={t('register.usernameHint')}
+            hint={t('userForm.usernameHint')}
+            optional
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}
@@ -270,7 +274,7 @@ function UserForm({ user }: { user: AdminUser | null }) {
         <TextField
           label={t('profile.name')}
           hint={t('profile.nameHint')}
-          optional
+          error={checked && nameMissing ? t('auth.required', { field: t('profile.name') }) : null}
           autoComplete="off"
           maxLength={100}
           value={form.name}
@@ -328,9 +332,10 @@ function UserForm({ user }: { user: AdminUser | null }) {
       {user && <Security user={user} isMe={user.id === me.id} />}
       <PasswordReveal
         password={revealed}
+        username={created?.username ?? null}
         onClose={() => {
           setRevealed(null);
-          if (createdId) openCreated(createdId);
+          if (created) openCreated(created.id);
         }}
       />
     </div>
@@ -342,7 +347,7 @@ function Security({ user, isMe }: { user: AdminUser; isMe: boolean }) {
   const toast = useToast();
   const navigate = useNavigate();
   const act = useUserAction(user.id);
-  const name = user.username;
+  const name = user.displayName;
   const run = (
     action: 'sign-out-all' | 'lock' | 'remove-totp' | 'delete',
     done: MessageKey,

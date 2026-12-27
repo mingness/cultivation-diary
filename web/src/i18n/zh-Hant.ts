@@ -56,8 +56,6 @@ export const zhHant = {
   'enrol.submit': '完成設定',
   'enrol.done': '驗證器已設定。下次登入時需要輸入驗證碼。',
 
-  'register.usernameHint':
-    '3–32 個字元：英文字母、數字或 . _ -，以字母或數字開頭。註冊後不能更改。',
   'profile.name': '姓名',
   'profile.nameHint': '同學看到的寫法。',
   'contact.label': '聯絡方式',
@@ -494,7 +492,7 @@ export const zhHant = {
 
   'users.title': '用戶',
   'users.new': '新增用戶',
-  'users.search': '搜尋用戶名',
+  'users.search': '搜尋姓名、用戶名或電郵',
   'users.searchHint': '? 代表一個字元，* 代表任何字元',
   'users.role': '角色',
   'users.allRoles': '全部角色',
@@ -520,6 +518,7 @@ export const zhHant = {
   'userForm.newTitle': '新增用戶',
   'userForm.editTitle': '編輯用戶',
   'userForm.username': '用戶名',
+  'userForm.usernameHint': '留空會自動產生。目前登入時需要用它，之後不能更改。',
   'userForm.usernameFixed': '用戶名不能更改。',
   'userForm.photo': '相片',
   'userForm.choosePhoto': '選擇相片',
@@ -555,7 +554,7 @@ export const zhHant = {
 
   'docs.title': '筆記管理',
   'docs.hint': '只顯示標題、日期、作者和狀態，不會顯示內容或批注。',
-  'docs.username': '用戶名',
+  'docs.username': '作者姓名或用戶名',
   'docs.date': '日期',
   'docs.search': '搜尋',
   'docs.titleCol': '標題',

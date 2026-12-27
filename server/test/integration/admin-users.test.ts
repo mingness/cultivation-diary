@@ -134,6 +134,25 @@ describe('searching users', () => {
     expect(a.id).toBeDefined();
   });
 
+  it('finds people by their encrypted Name and by email, listed by name', async () => {
+    const make = async (shown: string, email?: string) =>
+      createUser(t.ctx, {
+        username: name('zz'),
+        password: TEST_PASSWORD,
+        role: 'NORMAL_USER',
+        email: email ?? null,
+        profile: { ...EMPTY_PROFILE, name: shown },
+      });
+    await make('Quyên Bùi');
+    await make('Quyên An', 'an.findme@example.com');
+    const names = async (q: string) =>
+      AdminUserList.parse(
+        (await call('GET', `/api/admin/users?q=${encodeURIComponent(q)}`)).json(),
+      ).users.map((u) => u.displayName);
+    expect(await names('quyen')).toEqual(['Quyên An', 'Quyên Bùi']);
+    expect(await names('findme@')).toEqual(['Quyên An']);
+  });
+
   it('pages results and reports the total', async () => {
     for (let i = 0; i < 5; i++) await plainUser();
     const page1 = AdminUserList.parse(
@@ -185,11 +204,29 @@ describe('creating users', () => {
   it('with a chosen password, without echoing it back', async () => {
     const res = await call('POST', '/api/admin/users', admin, {
       username: name('chosen'),
+      profile: { name: '新同學' },
       credentials: { password: 'chosen-password-1' },
     });
     expect(res.statusCode).toBe(201);
     expect(res.json().generatedPassword).toBeUndefined();
     expect(res.body).not.toContain('chosen-password-1');
+  });
+
+  it('needs a Name, and makes up a username that gives nothing away (D52)', async () => {
+    const credentials = { generate: true };
+    const nameless = await call('POST', '/api/admin/users', admin, {
+      profile: { name: '  ' },
+      credentials,
+    });
+    expect(nameless.statusCode).toBe(400);
+    const res = await call('POST', '/api/admin/users', admin, {
+      email: `${name('hidden')}@example.com`,
+      profile: { name: 'Mei Lin' },
+      credentials,
+    });
+    const { user, generatedPassword } = UserWithPassword.parse(res.json());
+    expect(user.username).toMatch(/^m-[a-hjkmnp-z2-9]{6}$/);
+    expect((await login(t.app, user.username, generatedPassword)).res.statusCode).toBe(200);
   });
 
   it('refuses a taken username or email', async () => {
@@ -198,6 +235,7 @@ describe('creating users', () => {
       code(
         await call('POST', '/api/admin/users', admin, {
           username: username.toUpperCase(),
+          profile: { name: '新同學' },
           credentials: { generate: true },
         }),
       ),
@@ -205,6 +243,7 @@ describe('creating users', () => {
     const email = `${name('m')}@example.com`;
     await call('POST', '/api/admin/users', admin, {
       username: name('e1'),
+      profile: { name: '新同學' },
       email,
       credentials: { generate: true },
     });
@@ -212,6 +251,7 @@ describe('creating users', () => {
       code(
         await call('POST', '/api/admin/users', admin, {
           username: name('e2'),
+          profile: { name: '新同學' },
           email,
           credentials: { generate: true },
         }),
@@ -313,6 +353,7 @@ describe('deleting users', () => {
     expect(row?.deletedAt).not.toBeNull();
     const again = await call('POST', '/api/admin/users', admin, {
       username,
+      profile: { name: '新同學' },
       role: 'NORMAL_USER',
       credentials: { generate: true },
     });

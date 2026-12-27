@@ -188,8 +188,8 @@ export function UsersScreen() {
               <th scope="col">
                 <span className="visually-hidden">{t('users.selected', { n: '' })}</span>
               </th>
-              <th scope="col">{t('userForm.username')}</th>
               <th scope="col">{t('users.name')}</th>
+              <th scope="col">{t('userForm.username')}</th>
               <th scope="col">{t('users.role')}</th>
               <th scope="col">{t('users.status')}</th>
               <th scope="col" className={tableStyles.num}>
@@ -250,14 +250,14 @@ function UserRow({
           <input
             type="checkbox"
             className={styles.check}
-            aria-label={t('users.select', { name: user.username })}
+            aria-label={t('users.select', { name })}
             checked={selected}
             onChange={onToggle}
           />
         )}
       </td>
+      <td>{name}</td>
       <td>{user.username}</td>
-      <td>{name === user.username ? '' : name}</td>
       <td>{t(roleKey(user.role))}</td>
       <td>
         <span className={styles.actions}>
@@ -276,7 +276,7 @@ function UserRow({
         {/* A deleted account is closed for good (D47): nothing left to do to it. */}
         <span className={styles.actions} hidden={user.status === 'deleted'}>
           {user.status === 'reset_pending' && (
-            <SetPasswordButton small userId={user.id} name={user.username} />
+            <SetPasswordButton small userId={user.id} name={name} />
           )}
           <Link
             to={`/admin/users/${user.id}`}
@@ -288,7 +288,7 @@ function UserRow({
             <ConfirmButton
               small
               label={t('users.delete')}
-              title={t('users.deleteTitle', { name: user.username })}
+              title={t('users.deleteTitle', { name })}
               body={t('userForm.deleteBody')}
               disabled={act.isPending}
               onConfirm={() =>

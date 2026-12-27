@@ -1,9 +1,10 @@
-/** What SYS_ADMINs see of the activity log (spec §6.5.5). Metadata only. */
+/** What SYS_ADMINs see of the activity log (spec §6.5.5). Metadata and names only. */
 import { and, count, desc, eq, gte, isNull, lt, sql, type SQL } from 'drizzle-orm';
 import { addDays, dayStart, type ActivityKind } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { activityEvents, users } from '../db/schema.js';
 import { todayOf } from './day.js';
+import { peopleByIds } from './people.js';
 import { storageBytesByUser } from './storage.js';
 
 export async function listActivity(
@@ -34,11 +35,16 @@ export async function listActivity(
     .orderBy(desc(activityEvents.createdAt))
     .limit(query.size)
     .offset((query.page - 1) * query.size);
+  const people = await peopleByIds(
+    ctx,
+    rows.flatMap((e) => e.userId ?? []),
+  );
   return {
     events: rows.map((e) => ({
       id: e.id,
       userId: e.userId,
       username: e.username,
+      name: (e.userId && people.get(e.userId)?.name) || e.username,
       kind: e.kind,
       detail: e.detail ?? null,
       createdAt: e.createdAt.toISOString(),
@@ -92,9 +98,14 @@ export async function activitySummary(
     ctx,
     rows.map((r) => r.userId),
   );
+  const people = await peopleByIds(
+    ctx,
+    rows.map((r) => r.userId),
+  );
   const result = rows.map((r) => ({
     userId: r.userId,
     username: r.username,
+    name: people.get(r.userId)?.name ?? r.username,
     role: r.role,
     today: {
       entries: r.todayEntries,
@@ -117,6 +128,6 @@ export async function activitySummary(
     week: (r: (typeof result)[number]) => total(r.week),
     storage: (r: (typeof result)[number]) => r.storageBytes,
   }[sort];
-  result.sort((a, b) => key(b) - key(a) || a.username.localeCompare(b.username));
+  result.sort((a, b) => key(b) - key(a) || a.name.localeCompare(b.name));
   return { rows: result };
 }

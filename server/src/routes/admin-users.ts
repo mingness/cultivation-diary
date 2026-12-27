@@ -61,7 +61,7 @@ export function adminUserRoutes(app: FastifyInstance, ctx: AppContext): void {
       schema: {
         tags: TAG,
         summary:
-          'Search users. `q`: `?` = one character, `*` = any run; plain text matches anywhere.',
+          'Search users by name, username or email. `q`: `?` = one character, `*` = any run; plain text matches anywhere.',
         querystring: AdminUserListQuery,
         response: { 200: AdminUserList },
       },
@@ -90,7 +90,7 @@ export function adminUserRoutes(app: FastifyInstance, ctx: AppContext): void {
       schema: {
         tags: TAG,
         summary:
-          'Create a user. With `credentials: {generate: true}` the response includes the new password, once.',
+          'Create a user. Without a username, a random one is made. With `credentials: {generate: true}` the response includes the new password, once.',
         body: CreateUserRequest,
         response: { 201: UserWithPassword },
       },
