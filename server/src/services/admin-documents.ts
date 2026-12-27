@@ -2,18 +2,21 @@
  * SYS_ADMIN document management (spec §6.5.2, D24): metadata only. This module reads plaintext columns
  * (title, date, owner, state) and never ciphertext; it can't import the diary module (lint-enforced).
  */
-import { and, count, desc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { ErrorCode } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { documentAudio, documents, users } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
+import { idsMatching, peopleByIds } from './people.js';
 
 export async function searchDocumentMetadata(
   ctx: AppContext,
   query: { username?: string | undefined; date?: string | undefined; page: number; size: number },
 ) {
   const conditions: SQL[] = [];
-  if (query.username) conditions.push(sql`lower(${users.username}) = lower(${query.username})`);
+  if (query.username) {
+    conditions.push(inArray(documents.ownerId, await idsMatching(ctx, query.username)));
+  }
   if (query.date) conditions.push(eq(documents.diaryDate, query.date));
   const where = conditions.length ? and(...conditions) : undefined;
   const [{ total } = { total: 0 }] = await ctx.db
@@ -44,6 +47,10 @@ export async function searchDocumentMetadata(
     .orderBy(desc(documents.diaryDate), desc(documents.createdAt))
     .limit(query.size)
     .offset((query.page - 1) * query.size);
+  const people = await peopleByIds(
+    ctx,
+    rows.map((r) => r.ownerId),
+  );
   return {
     documents: rows.map((r) => ({
       id: r.id,
@@ -51,6 +58,7 @@ export async function searchDocumentMetadata(
       diaryDate: r.diaryDate,
       ownerId: r.ownerId,
       ownerUsername: r.ownerUsername,
+      ownerName: people.get(r.ownerId)?.name ?? r.ownerUsername,
       state: !r.firstSubmittedAt
         ? ('draft' as const)
         : r.hasDraft

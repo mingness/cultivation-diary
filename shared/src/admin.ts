@@ -16,7 +16,7 @@ export const AdminUser = z.object({
   status: AdminUserStatus,
   totpEnabled: z.boolean(),
   email: z.string().nullable(),
-  /** "family given", or the username when no name is set. */
+  /** Their Name, or the username when none is set. */
   displayName: z.string(),
   profile: Profile,
   /** Total size of the user's stored data (spec §5.5: shown for information; no quota). */
@@ -27,7 +27,7 @@ export const AdminUser = z.object({
 export type AdminUser = z.infer<typeof AdminUser>;
 
 export const AdminUserListQuery = z.object({
-  /** Username search: `?` matches one character, `*` any run; without wildcards it matches anywhere. */
+  /** Finds a name, username or email: `?` matches one character, `*` any run; without them, anywhere. */
   q: z.string().trim().max(64).optional(),
   role: Role.optional(),
   status: AdminUserStatus.optional(),
@@ -51,12 +51,14 @@ export const NewPassword = z.union([
 ]);
 
 export const CreateUserRequest = z.object({
-  username: Username,
+  /** Left out, the server makes a random one (D52), which the response shows. */
+  username: Username.optional(),
   role: Role.default('NORMAL_USER'),
   /** The class they join with that role (D53); needed for a leader or TA once there are several. */
   classId: z.uuid().optional(),
   email: Email.nullable().default(null),
-  profile: Profile.default({ name: '', phone: '', photo: null, contact: 'email' }),
+  /** A new account needs a Name (D52), so its username never stands in for one. */
+  profile: Profile.extend({ name: Profile.shape.name.unwrap().min(1) }),
   credentials: NewPassword,
 });
 

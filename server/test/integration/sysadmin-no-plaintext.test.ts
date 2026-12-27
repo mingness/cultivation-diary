@@ -190,6 +190,7 @@ describe('SYS_ADMIN never receives diary text', () => {
         'diaryDate',
         'id',
         'ownerId',
+        'ownerName',
         'ownerUsername',
         'state',
         'title',

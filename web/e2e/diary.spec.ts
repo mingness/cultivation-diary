@@ -285,7 +285,11 @@ test('someone with no leader isn’t offered “my leaders”, but can still sha
   const me = await (await adminPage.request.get('/api/me')).json();
   const created = await adminPage.request.post('/api/admin/users', {
     headers: { 'x-csrf-token': me.csrfToken as string },
-    data: { username, credentials: { password: 'no-leader-pass' } },
+    data: {
+      username,
+      profile: { name: username },
+      credentials: { password: 'no-leader-pass' },
+    },
   });
   expect(created.ok()).toBe(true);
   await page.goto('/login');

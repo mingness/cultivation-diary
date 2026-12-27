@@ -8,6 +8,7 @@ import { ErrorCode } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { announcements, classes, users } from '../db/schema.js';
 import { HttpError } from '../http-errors.js';
+import { peopleByIds } from './people.js';
 
 export async function listAnnouncementMetadata(
   ctx: AppContext,
@@ -19,6 +20,7 @@ export async function listAnnouncementMetadata(
       id: announcements.id,
       title: announcements.title,
       className: classes.name,
+      authorId: announcements.authorId,
       authorUsername: users.username,
       state: announcements.state,
       kind: announcements.kind,
@@ -35,9 +37,14 @@ export async function listAnnouncementMetadata(
     .orderBy(desc(announcements.createdAt), desc(announcements.id))
     .limit(query.size)
     .offset((query.page - 1) * query.size);
+  const people = await peopleByIds(
+    ctx,
+    rows.flatMap((r) => r.authorId ?? []),
+  );
   return {
-    announcements: rows.map((r) => ({
+    announcements: rows.map(({ authorId, ...r }) => ({
       ...r,
+      authorName: (authorId && people.get(authorId)?.name) || r.authorUsername,
       publishedAt: r.publishedAt?.toISOString() ?? null,
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),

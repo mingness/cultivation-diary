@@ -72,9 +72,11 @@ export async function createTestApp(
     mailer?: FakeMailer;
     /** Pass a FakeTranslator to switch translation on; by default it is not configured. */
     translator?: FakeTranslator;
+    /** A database that already holds data, for upgrade tests; pass its keyrings in `env`. */
+    testDb?: TestDatabase;
   } = {},
 ): Promise<TestApp> {
-  const testDb = await createTestDatabase();
+  const testDb = options.testDb ?? (await createTestDatabase());
   const config = testConfig(options.env);
   await runMigrations(testDb.database, config.migrationsDir);
   const clock = new TestClock();

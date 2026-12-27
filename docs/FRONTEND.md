@@ -134,6 +134,10 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 >   It is offered to everyone, so the page never shows who is a SYS_ADMIN.
 > - Code fields ignore spaces and case, and use `autocomplete="one-time-code"`.
 > - Forgot password goes.
+>
+> **Joining by invite link (D55, slices 51–52), `/join`:** the class's name, then one of: "Join {class} as {name}?" with Join and "Not you?";
+> or a form with Email, Name, City and photo, and "I don't use email", which swaps Email for Phone number. Then the code
+> step above, then how to add the app to the home screen. An expired or cancelled link says to ask the class admin for a new one.
 
 - **Login fields:** username, password (show/hide), CAPTCHA image + 更新 + answer, "記住此裝置" (default
   on), 登入. Signing in lands on the role's diary home.
@@ -296,7 +300,9 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 - **SYS_ADMIN:** an authenticator section.
 - **Phase M (D51):** Add a device (shows a code, with its time left); a notice when a sign-in code was issued,
   by whom, and which device used it; a changed email asks for the code sent to it. Change password only for a SYS_ADMIN;
-  the username is no longer shown.
+  the username is no longer shown. City (D56) is under Name, from slice 48.
+- **Class admins (D55):** Members in the class's tab: Invite link (make, copy, expiry, cancel), Waiting to join (Name, City,
+  phone, Give code, Decline) with a badge on the tab, and the members with City and when they joined.
 - **API:** `GET/PUT me` (including `fontSize`, `theme`, `palette`), `POST me/password`, `GET/DELETE me/sessions`,
   `POST me/totp/*`.
 
@@ -346,10 +352,13 @@ and **my comment**. A shared entry shows its 已開放 chip with a small 取消�
   A new account's password is generated (8 characters, shown once in a dialog with a copy button, before
   anything else happens) or typed. An existing account has **帳戶安全** (設定密碼, 移除驗證器, 登出所有裝置,
   鎖定帳戶) and **刪除帳戶**; the actions on your own account that the server refuses aren't offered.
-- **Phase M (D50–D52):** the form has a class role and a separate SYS_ADMIN switch, with Name and a contact
+- **Since slice 47 (D52):** lists and dialogs show the Name, with the username small beside it; the search finds names,
+  usernames and emails; Name is required on the form; a username left empty is made up and shown once with the
+  password.
+- **Phase M (D50–D52), still to come:** the form has a class role and a separate SYS_ADMIN switch, with Name and a contact
   required and no username or password to type; lists show the Name first; a filter shows who has no confirmed
   way to sign in; 等待重設 becomes locked accounts. **Issue sign-in code** is on the user's row here, and for class admins in
-  a list of the students who have no email (names only), reached from Class; the code shows once with a copy button.
+  the class's Members list, for students who have no email; the code shows once with a copy button.
 - **班級 / Classes (D53):** a button on 用戶, since the menu has no room for a sixth tab. A list with each class's
   leaders, TAs and students counted, and a field to create one. A class opens to its name (rename), Add someone (exact
   username and role), and its members, each with a role choice and Remove (confirm). Below: Archive (confirm) or Bring back, and Delete (confirm; refused

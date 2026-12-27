@@ -1,5 +1,5 @@
 /**
- * 日記管理 (spec §6.5.2): find entries by username and/or date and delete them; below, the announcements, for
+ * 日記管理 (spec §6.5.2): find entries by author and/or date and delete them; below, the announcements, for
  * removing a departed leader's or a mistaken post. Metadata only (title, date, author, state): the server
  * never sends this role any content, comments or replies.
  */
@@ -25,6 +25,7 @@ import { useToast } from '../../components/Toast.js';
 import { useI18n } from '../../i18n/index.js';
 import { formatDateTime, formatDiaryDate } from '../../lib/dates.js';
 import { AudienceChips } from '../diary/chips.js';
+import { PersonCell } from './PersonCell.js';
 import styles from './admin.module.css';
 
 export function DocumentsScreen() {
@@ -184,7 +185,13 @@ function AnnouncementRow({ announcement: a }: { announcement: AdminAnnouncement 
   return (
     <tr>
       <td>{title}</td>
-      <td>{a.authorUsername ?? t('person.former')}</td>
+      <td>
+        {a.authorUsername ? (
+          <PersonCell name={a.authorName ?? a.authorUsername} username={a.authorUsername} />
+        ) : (
+          t('person.former')
+        )}
+      </td>
       <td>{a.className}</td>
       <td>
         <span className={styles.actions}>
@@ -226,7 +233,9 @@ function DocumentRow({ doc }: { doc: AdminDocument }) {
     <tr>
       <td>{title}</td>
       <td>{formatDiaryDate(doc.diaryDate, lang)}</td>
-      <td>{doc.ownerUsername}</td>
+      <td>
+        <PersonCell name={doc.ownerName} username={doc.ownerUsername} />
+      </td>
       <td>
         <span className={styles.actions}>
           <AudienceChips state={doc.state} access={doc.access} />

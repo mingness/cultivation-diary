@@ -6,6 +6,7 @@
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { AppContext } from '../context.js';
 import { users } from '../db/schema.js';
+import { searchMatcher } from '../domain/admin/search.js';
 import { displayName, openProfile } from './profiles.js';
 
 export interface Person {
@@ -103,4 +104,19 @@ export async function peopleByIds(
     leaderColours(ctx),
   ]);
   return new Map(rows.map((r) => [r.id, toPerson(ctx, leaders, r)]));
+}
+
+/**
+ * The IDs of everyone whose name, username or email matches a SYS_ADMIN's search, deleted accounts included.
+ * Every profile is opened, because names are encrypted; the app is small enough for that.
+ */
+export async function idsMatching(ctx: AppContext, typed: string): Promise<string[]> {
+  const matches = searchMatcher(typed);
+  const rows = await ctx.db.select({ ...columns, email: users.email }).from(users);
+  return rows
+    .filter((row) => {
+      const { name } = openProfile(ctx.config.profileKeyring, row.id, row);
+      return [name, row.username, row.email ?? ''].some((value) => value !== '' && matches(value));
+    })
+    .map((row) => row.id);
 }

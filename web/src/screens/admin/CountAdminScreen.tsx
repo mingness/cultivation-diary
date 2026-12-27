@@ -176,7 +176,7 @@ function UserRow({ user }: { user: AdminCountUser }) {
         <input
           type="checkbox"
           className={styles.check}
-          aria-label={t('countAdmin.autoFor', { name: user.username })}
+          aria-label={t('countAdmin.autoFor', { name: user.name })}
           checked={auto}
           disabled={setAuto.isPending}
           onChange={(e) => {
@@ -203,7 +203,7 @@ function UserRow({ user }: { user: AdminCountUser }) {
         </Button>
         <ConfirmDialog
           open={deleting}
-          title={t('countAdmin.deleteTitle', { name: user.username })}
+          title={t('countAdmin.deleteTitle', { name: user.name })}
           onCancel={() => setDeleting(false)}
           actions={
             <>

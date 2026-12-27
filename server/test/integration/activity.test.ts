@@ -209,6 +209,7 @@ describe('admin views', () => {
     await recordActivity(t.ctx, u, 'count_entry');
     const { rows } = ActivitySummary.parse((await get('/api/admin/activity/summary')).json());
     const row = rows.find((r) => r.userId === u.id)!;
+    expect(row.name).toBe('秘密姓名');
     expect(row.today).toEqual({ entries: 1, submissions: 0, updates: 0, countEntries: 1 });
     expect(row.week).toEqual({ entries: 2, submissions: 0, updates: 0, countEntries: 1 });
     expect(row.storageBytes).toBeGreaterThan(0);
@@ -222,6 +223,7 @@ describe('admin views', () => {
     await recordActivity(t.ctx, u, 'limit_reached', { limit: 'submit' });
     const list = AlertList.parse((await get('/api/admin/attention')).json());
     expect(list.alerts.find((a) => a.userId === u.id)).toMatchObject({
+      name: '秘密姓名',
       rule: 'limit_reached',
       email: 'pending',
     });

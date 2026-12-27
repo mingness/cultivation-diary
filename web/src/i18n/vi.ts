@@ -63,8 +63,6 @@ export const vi: Messages = {
   'enrol.submit': 'Hoàn tất cài đặt',
   'enrol.done': 'Đã cài đặt ứng dụng xác thực. Mỗi lần đăng nhập bạn sẽ cần một mã từ nó.',
 
-  'register.usernameHint':
-    '3–32 ký tự: chữ cái, chữ số hoặc . _ -, bắt đầu bằng chữ cái hoặc chữ số. Không thể đổi về sau.',
   // For the reviewer (2026-12-10): one Name field and one preferred contact on Me.
   'profile.name': 'Tên',
   'profile.nameHint': 'Cách lớp sẽ thấy tên.',
@@ -538,7 +536,7 @@ export const vi: Messages = {
 
   'users.title': 'Người dùng',
   'users.new': 'Người dùng mới',
-  'users.search': 'Tìm tên đăng nhập',
+  'users.search': 'Tìm tên, tên đăng nhập hoặc email', // D52, for the reviewer
   'users.searchHint': '? thay cho một ký tự, * thay cho bất kỳ',
   'users.role': 'Vai trò',
   'users.allRoles': 'Mọi vai trò',
@@ -565,6 +563,9 @@ export const vi: Messages = {
   'userForm.newTitle': 'Người dùng mới',
   'userForm.editTitle': 'Sửa người dùng',
   'userForm.username': 'Tên đăng nhập',
+  // D52, for the reviewer
+  'userForm.usernameHint':
+    'Để trống thì hệ thống sẽ tự tạo. Hiện tại họ dùng tên này để đăng nhập. Không thể đổi về sau.',
   'userForm.usernameFixed': 'Không thể đổi tên đăng nhập.',
   'userForm.photo': 'Ảnh',
   'userForm.choosePhoto': 'Chọn ảnh',
@@ -604,7 +605,7 @@ export const vi: Messages = {
   'docs.title': 'Bài viết',
   'docs.hint':
     'Chỉ có tiêu đề, ngày, tác giả và trạng thái: không bao giờ có nội dung hay lời phê.',
-  'docs.username': 'Tên đăng nhập',
+  'docs.username': 'Tên hoặc tên đăng nhập của tác giả', // D52, for the reviewer
   'docs.date': 'Ngày',
   'docs.search': 'Tìm',
   'docs.titleCol': 'Tiêu đề',
