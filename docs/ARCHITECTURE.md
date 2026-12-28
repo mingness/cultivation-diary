@@ -1287,6 +1287,47 @@ join_requests  id, invite_id FK, class_id FK CASCADE, contact_lookup, profile_ct
   lists, "Waiting to join" and the user list, not beside every entry. Required when joining; existing people start
   with none and are asked for it when they next open the app (slice 50).
 
+### 8.22 Serverless hosting (D57, agreed 2026-12-28; built, not yet tried on AWS)
+
+A new deployment, from scratch, on AWS Lambda Web Functions in the EU, with the databases at Neon. How to deploy it is in
+DEPLOY-AWS.md. The current EC2 server stays as it is
+and no data moves. Dev and prod are two copies of one template, each with its own database, keyrings and secrets.
+
+```
+browser → CloudFront ─ /*     → S3 (the built web app)
+                     └ /api/* → Web Function (Fastify, arm64 zip) → PostgreSQL (Neon, pooled)
+EventBridge Scheduler ─┐
+sign-in emails ────────┴→ jobs function (ordinary Lambda)         → PostgreSQL (direct), SMTP
+```
+
+- **Why:** it scales to zero and grows without resizing a server. The cost is close to a production EC2 server's once a paid
+  database is counted, so smoother growth and no server to patch are the main reasons, not price.
+- **CloudFront replaces nginx and Caddy:** a response-headers policy carries the headers in `web/nginx/security-headers.conf`,
+  and a CloudFront function sends screen paths to `index.html` (not custom error pages, which would also rewrite the
+  API's 404s). `/internal/`, `/healthz` and `/readyz` aren't routed.
+- **Only CloudFront may call the function:** endpoint auth `IamAuth` with origin access control and a resource policy naming the
+  distribution. `TRUST_PROXY_HOPS` should be 2 (CloudFront, then Lambda); the trial checks it.
+- **Limits are in the database** (`Throttle`, table `throttle_hits`) for every deployment: in memory they would be forgotten when
+  the function scales to zero, and multiplied by the number of copies. One statement checks and counts, so simultaneous guesses can't
+  pass together. Keys are stored as HMACs, because a typed username is often a password. The coarse per-IP limits stay in memory,
+  so there they are per copy.
+- **Sign-in emails** go to the jobs function, because AWS doesn't document work after a response. It is called the same way for
+  known and unknown addresses, so timing still tells nothing (D51). The code and address are never logged; they pass through
+  Lambda's own queue for at most 5 minutes.
+- **Scheduled jobs** run in the jobs function through `runJob`. Alert emails go out every 15 minutes there, so a database that
+  sleeps when idle can. The lock that stops a job running twice belongs to a transaction, so it also holds through a pooler.
+- **Migrations** run once per deploy, as a CloudFormation custom resource before traffic moves (a failure undoes the deploy), and must keep working with the previous version so it can be
+  rolled back to. The function never migrates at start-up (it has 10 seconds to begin listening).
+- **Database connections:** a smaller pool per copy, a cap on copies (`MaxEnvironments`), and `sslmode=verify-full`, without which
+  it refuses to start. Access isn't limited by IP: that needs Neon's Scale plan.
+- **Secrets** are read at start-up from Parameter Store with the AWS SDK (a new runtime dependency, approved), never put
+  in the function's environment variables. Keyrings are also backed up offline, apart from database backups.
+- **Infrastructure as code:** plain CloudFormation in `infra/`. GitHub deploys by signing in as a role per environment, with no
+  stored key; a permissions boundary keeps dev's roles from prod's secrets.
+- **Unchanged:** Docker Compose for development and e2e, and `deploy/` for the EC2 server, with in-process timers.
+- **Open:** the region (the team decides). Neon has Frankfurt and London; Web Functions launched in Ireland, and whether Frankfurt has
+  them is to be checked. Apart, each query crosses between the two.
+
 ### 8.8 Android fallback (only if D10 says so)
 
 A minimal Kotlin WebView that loads the **remote** HTTPS site, not bundled assets. The site updates itself as
@@ -1717,6 +1758,17 @@ N3. **Managing classes:** Classes under Users for SYS_ADMINs, Members in each ta
     choice for a new account.
 
 
+### Phase O: serverless hosting (D57, agreed 2026-12-28)
+
+O1. **Trial**, after O2 and O3 (2026-12-28), as the first dev deploy; checklist in DEPLOY-AWS.md. Measure cold start, memory, awake time and database latency; check a 10 MB
+    upload, SMTP and the visitor's address. Stop here if it disappoints.
+O2. **Server changes**, each with tests and still working in Docker: limits in the database, emails and jobs through the jobs
+    function, migrations as a deploy step, secrets at start-up, the listening address, the pool and TLS. *(Built 2026-12-28,
+    migration `0032_throttle_hits`: `services/throttle.ts`, `server/src/lambda/`.)*
+O3. **Dev:** the template, secrets, and a GitHub workflow that builds, migrates, deploys and checks. *(Written 2026-12-28 in `infra/`
+    and `.github/workflows/deploy.yml`; not yet deployed.)*
+O4. **Prod:** the same with approval before each deploy, a tested backup and restore, the domain, and the first SYS_ADMIN.
+
 ### Phase C: production
 
 18. **Ops:** deploy to Hong Kong with TLS, backup/restore, key rotation, RUNBOOK, SECURITY.md, PRIVACY.md,
@@ -1743,7 +1795,7 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D4 | Mobile auto-login without storing passwords | **Agreed**: "remember this device" session |
 | D6 | Image downscale and caps | **Agreed**: §8.3 |
 | D8 | App title | **Agreed**: 修行日記 |
-| D9 | Hosting region | **A future question** (D45, 2026-12-10; users are worldwide, likely Australia). Was: Hong Kong (no ICP filing needed, low latency to the mainland) |
+| D9 | Hosting region | **The EU for the new deployment** (D57, 2026-12-28): Frankfurt or Ireland, still open. Before: a future question (D45, 2026-12-10; users are worldwide, likely Australia). Was: Hong Kong (no ICP filing needed, low latency to the mainland) |
 | D10 | Is the Android wrapper needed? | Open: decide after testing install on users' actual phones |
 | D11 | Courses | **Dropped at first**, for one global COURSE_LEADER role; several classes were built as D53 |
 | D12 | Second factor | **Agreed**: TOTP required for SYS_ADMIN, optional for others |
@@ -1789,4 +1841,5 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D54 | Colour palettes | **Agreed and built** (2026-12-27): four named palettes (Paper, the default; Lotus; Bamboo; Lake), saved per user beside the theme, each with a light and a dark version. No free colour picker: every pair is checked for contrast. Status and leader colours never change. FRONTEND.md §2.1 |
 | D55 | Joining by invite link | **Agreed** (2026-12-27; Phase M, slices 51–52): a class admin makes a link to one class, live for 7 days or until closed, for as many people as they set (2026-12-28), and anyone with it can join as a student. An emailed code creates the account; someone signed in joins with one tap; someone with no email makes a request, which class admins see as a badge and an email, and answer with a code. Without a link, an unknown email gets nothing. §8.21 |
 | D56 | City | **Agreed** (2026-12-27; slice 48): the profile has a City, so class admins can tell people apart. Anyone may see it, like the name. No address (D49). §8.21 |
+| D57 | Serverless hosting | **Agreed** (2026-12-28; Phase O): a new deployment on AWS Lambda Web Functions in the EU, with dev and prod databases at Neon, starting empty. The EC2 server stays and its data isn't moved. Sign-in limits move to the database, sign-in emails go through a jobs function, alert emails go out every 15 minutes there, and the AWS SDK becomes a runtime dependency. §8.22 |
 | F1–F6 | Frontend decisions | **Agreed**: see FRONTEND.md §11 |

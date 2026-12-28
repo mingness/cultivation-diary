@@ -3,7 +3,8 @@
  * the 02:00 報數 auto-submit. Started by main.ts only, never by tests or the CLI.
  *
  * Each run holds a PostgreSQL advisory lock named after the job, so two server processes can never run the
- * same job at once. Daily jobs record a `job_runs` row, so a missed or failed run is visible (§12.7).
+ * same job at once. The lock belongs to a transaction, not a session, so it also works through a pooler that
+ * shares connections between transactions (Neon's, D57). Daily jobs record a `job_runs` row, so a missed or failed run is visible (§12.7).
  */
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
@@ -40,8 +41,9 @@ export async function runJob(
 ): Promise<'ok' | 'failed' | 'skipped'> {
   const client = await pool.connect();
   try {
+    await client.query('BEGIN');
     const { rows } = await client.query<{ locked: boolean }>(
-      'SELECT pg_try_advisory_lock(hashtext($1)) AS locked',
+      'SELECT pg_try_advisory_xact_lock(hashtext($1)) AS locked',
       [`job:${job.name}`],
     );
     if (!rows[0]?.locked) return 'skipped';
@@ -71,11 +73,14 @@ export async function runJob(
       }
       log.error({ err, job: job.name }, 'job failed');
       return 'failed';
-    } finally {
-      await client.query('SELECT pg_advisory_unlock(hashtext($1))', [`job:${job.name}`]);
     }
   } finally {
-    client.release();
+    // Ends the transaction and with it the lock; the job's own work is on other connections.
+    const failed = await client.query('ROLLBACK').then(
+      () => false,
+      () => true,
+    );
+    client.release(failed);
   }
 }
 

@@ -2,8 +2,8 @@
  * Signing in with, and confirming, an email by a one-time code (D51, docs/ARCHITECTURE.md §8.19).
  *
  * Asking for a sign-in code looks the same from outside whether or not the address has an account: the same answer,
- * the same limits, the same refusals. Sending happens after the answer is decided and is never waited for, so neither
- * its time nor its failure tells anyone anything.
+ * the same limits, the same refusals. Sending is never waited for, so neither its time nor its failure tells anyone
+ * anything. On Lambda the email is handed over instead, for every address alike (`Mailer.handOver`).
  */
 import { randomUUID } from 'node:crypto';
 import { and, eq, gt, isNull, lt, sql } from 'drizzle-orm';
@@ -17,7 +17,7 @@ import {
 import { canEmailCodes, type AppContext } from '../context.js';
 import { signInCodes, users } from '../db/schema.js';
 import { hashAddress, hashCode, sameHash } from '../domain/auth/email-codes.js';
-import { FailureThrottle } from '../domain/auth/throttle.js';
+import { Throttle } from './throttle.js';
 import { HttpError, rateLimited } from '../http-errors.js';
 import { codeEmail, emailChangedEmail } from '../i18n/codes.js';
 import { findUserByEmail, findUserById, isUniqueViolation, type UserRow } from './users.js';
@@ -29,25 +29,25 @@ const MIN_INVITE_CODES = 10;
 
 /** Counts requests and wrong codes, by address (hashed) or IP. */
 export interface CodeThrottles {
-  readonly addressMinute: FailureThrottle;
-  readonly addressHour: FailureThrottle;
-  readonly ipHour: FailureThrottle;
+  readonly addressMinute: Throttle;
+  readonly addressHour: Throttle;
+  readonly ipHour: Throttle;
   /** Codes asked for through one invite link (D55), in place of `ipHour`. */
-  readonly inviteHour: FailureThrottle;
+  readonly inviteHour: Throttle;
   /** Wrong codes per address, over every code sent to it. */
-  readonly wrong: FailureThrottle;
+  readonly wrong: Throttle;
 }
 
-export function createCodeThrottles(clock: () => Date): CodeThrottles {
-  const make = (maxFailures: number, windowMs: number) =>
-    new FailureThrottle({ maxFailures, windowMs }, clock);
+export function createCodeThrottles(ctx: AppContext): CodeThrottles {
+  const make = (scope: string, max: number, windowMs: number) =>
+    new Throttle(ctx, { scope: `code-${scope}`, max, windowMs });
   return {
-    addressMinute: make(1, EMAIL_CODE_RESEND_SECONDS * 1000),
-    addressHour: make(5, 60 * MINUTE),
-    ipHour: make(60, 60 * MINUTE),
-    // `inviteAllowance` is the real limit; this is only the least any link gets.
-    inviteHour: make(MIN_INVITE_CODES, 60 * MINUTE),
-    wrong: make(5, 15 * MINUTE),
+    addressMinute: make('address-minute', 1, EMAIL_CODE_RESEND_SECONDS * 1000),
+    addressHour: make('address-hour', 5, 60 * MINUTE),
+    ipHour: make('ip-hour', 60, 60 * MINUTE),
+    // `countRequest` sets the real limit; this is only the least any link gets.
+    inviteHour: make('invite-hour', MIN_INVITE_CODES, 60 * MINUTE),
+    wrong: make('wrong', 5, 15 * MINUTE),
   };
 }
 
@@ -77,33 +77,33 @@ export interface CodeRequest {
 
 /**
  * Refuses when asked too often, and counts this request. A class joining together shares one connection, so codes for an
- * invite link are counted by link instead: twice its places an hour leaves room for mistakes. No `await` in between, so
- * simultaneous ones can't both pass.
+ * invite link are counted by link instead: twice its places an hour leaves room for mistakes. All in one transaction, so a
+ * refused request counts towards nothing.
  */
-export function countRequest(
+export async function countRequest(
   ctx: AppContext,
   throttles: CodeThrottles,
   request: CodeRequest,
   invite?: { readonly id: string; readonly places: number },
-): Buffer {
+): Promise<Buffer> {
   if (!canEmailCodes(ctx)) {
     throw new HttpError(503, ErrorCode.EmailUnavailable, 'This server cannot send email');
   }
   const address = hashAddress(ctx.config.sessionSecret, request.email);
   const key = address.toString('hex');
-  if (
-    throttles.addressMinute.isBlocked(key) ||
-    throttles.addressHour.isBlocked(key) ||
-    (invite
-      ? throttles.inviteHour.isBlocked(invite.id, Math.max(MIN_INVITE_CODES, 2 * invite.places))
-      : throttles.ipHour.isBlocked(request.ip))
-  ) {
-    throw rateLimited();
-  }
-  throttles.addressMinute.recordFailure(key);
-  throttles.addressHour.recordFailure(key);
-  if (invite) throttles.inviteHour.recordFailure(invite.id);
-  else throttles.ipHour.recordFailure(request.ip);
+  await ctx.db.transaction(async (tx) => {
+    const allowed =
+      (await throttles.addressMinute.take(key, undefined, tx)) &&
+      (await throttles.addressHour.take(key, undefined, tx)) &&
+      (invite
+        ? await throttles.inviteHour.take(
+            invite.id,
+            Math.max(MIN_INVITE_CODES, 2 * invite.places),
+            tx,
+          )
+        : await throttles.ipHour.take(request.ip, undefined, tx));
+    if (!allowed) throw rateLimited();
+  });
   return address;
 }
 
@@ -128,23 +128,32 @@ export async function issue(
     expiresAt: new Date(now.getTime() + EMAIL_CODE_MINUTES * MINUTE),
     createdAt: now,
   });
-  if (send) sendLater(ctx, request, codeEmail(request.lang, code));
+  await sendLater(ctx, request, codeEmail(request.lang, code), send);
   return { id };
 }
 
-/** Never logs the address or the code. nodemailer's own messages can hold the address, so only the error's code is. */
-function sendLater(
+/**
+ * Sends without waiting, or hands the message over. Unless `send`, no email goes out, but a hand-over still happens.
+ * Never logs the address or the code. nodemailer's own messages can hold the address, so only the error's code is.
+ */
+async function sendLater(
   ctx: AppContext,
   to: Pick<CodeRequest, 'email' | 'log'>,
   message: { subject: string; text: string },
-): void {
-  ctx.mailer?.send({ to: [to.email.trim()], ...message }).catch((err: unknown) => {
-    const reason = (err as { code?: unknown }).code;
-    to.log.error(
-      { event: 'code_email_failed', reason: typeof reason === 'string' ? reason : 'unknown' },
-      'sending an email about signing in failed',
-    );
-  });
+  send = true,
+): Promise<void> {
+  const failed = (err: unknown) => logEmailFailure(to.log, err);
+  const mail = { to: send ? [to.email.trim()] : [], ...message };
+  if (ctx.mailer?.handOver) await ctx.mailer.handOver(mail).catch(failed);
+  else if (send) void ctx.mailer?.send(mail).catch(failed);
+}
+
+export function logEmailFailure(log: Pick<FastifyBaseLogger, 'error'>, err: unknown): void {
+  const reason = (err as { code?: unknown }).code;
+  log.error(
+    { event: 'code_email_failed', reason: typeof reason === 'string' ? reason : 'unknown' },
+    'sending an email about signing in failed',
+  );
 }
 
 /** Asks for a sign-in code, after the CAPTCHA. */
@@ -153,7 +162,7 @@ export async function requestSignInCode(
   throttles: CodeThrottles,
   request: CodeRequest,
 ): Promise<{ id: string }> {
-  const address = countRequest(ctx, throttles, request);
+  const address = await countRequest(ctx, throttles, request);
   const user = await findUserByEmail(ctx, request.email);
   return issue(ctx, 'email', user && mayUseEmailCode(user) ? user.id : null, address, request);
 }
@@ -207,9 +216,8 @@ export async function useCode(
     .returning();
   if (!row) return { row: null, userId: null };
   const key = row.addressHash.toString('hex');
-  if (throttles.wrong.isBlocked(key)) throw rateLimited();
+  if (!(await throttles.wrong.take(key))) throw rateLimited();
   if (!sameHash(row.codeHash, hashCode(ctx.config.sessionSecret, row.id, entry.code))) {
-    throttles.wrong.recordFailure(key);
     return { row: null, userId: row.userId };
   }
   // Two requests with the right code: one wins.
@@ -219,7 +227,7 @@ export async function useCode(
     .where(live)
     .returning();
   if (!used) return { row: null, userId: row.userId };
-  throttles.wrong.reset(key);
+  await throttles.wrong.reset(key);
   return { row: used, userId: used.userId };
 }
 
@@ -267,7 +275,7 @@ export async function requestConfirmCode(
   if (email === null) {
     throw new HttpError(409, ErrorCode.InvalidTransition, 'No email is waiting to be confirmed');
   }
-  const address = countRequest(ctx, throttles, { ...request, email });
+  const address = await countRequest(ctx, throttles, { ...request, email });
   return issue(ctx, 'confirm_email', user.id, address, { ...request, email });
 }
 
@@ -307,7 +315,7 @@ export async function confirmEmail(
     if (!updated) throw codeInvalid();
     const changed = user.emailVerifiedAt !== null;
     if (changed && user.email !== null) {
-      sendLater(ctx, { email: user.email, log: told.log }, emailChangedEmail(told.lang));
+      await sendLater(ctx, { email: user.email, log: told.log }, emailChangedEmail(told.lang));
     }
     return { user: updated, changed };
   } catch (err) {

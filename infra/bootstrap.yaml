@@ -1,0 +1,41 @@
+# Made once per AWS account and region, by an administrator (docs/DEPLOY-AWS.md): where deploys keep their packages,
+# and the sign-in that lets GitHub workflows deploy without a stored AWS key. Then make infra/deploy-roles.yaml for each
+# environment.
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Cultivation Diary - deploy bucket and GitHub sign-in
+
+Parameters:
+  GitHubProviderArn:
+    Type: String
+    Default: ''
+    Description: An existing GitHub OIDC provider in this account; empty creates one (an account can have only one)
+
+Conditions:
+  CreateProvider: !Equals [!Ref GitHubProviderArn, '']
+
+Resources:
+  # Lambda needs versioning on the bucket it reads packages from. Nothing expires: going back to an older version
+  # needs its package.
+  Artifacts:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub 'diary-artifacts-${AWS::AccountId}-${AWS::Region}'
+      VersioningConfiguration: { Status: Enabled }
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  GitHubProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+Outputs:
+  GitHubProviderArn:
+    Value: !If [CreateProvider, !Ref GitHubProvider, !Ref GitHubProviderArn]

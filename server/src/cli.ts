@@ -89,7 +89,7 @@ function requireArg(value: string | undefined, usage: string): string {
 async function main(argv: string[]): Promise<void> {
   const [command, arg, ...flags] = argv;
   const config = loadConfig(process.env);
-  const database = createDatabase(config.databaseUrl);
+  const database = createDatabase(config.databaseDirectUrl);
   const ctx = createContext(config, database.db);
   try {
     await runMigrations(database, config.migrationsDir);

@@ -197,6 +197,23 @@ export const signInCodes = pgTable(
   ],
 );
 
+/**
+ * Recent attempts counted by `services/throttle.ts` (wrong passwords, codes asked for, translations). In the database
+ * so that every copy of the server counts together, and a copy that stops forgets nothing.
+ */
+export const throttleHits = pgTable(
+  'throttle_hits',
+  {
+    /** HMAC of what is counted: an address, an IP or a typed username (often a password typed in the wrong box). */
+    keyHash: bytea('key_hash').primaryKey(),
+    /** When each attempt still in the window was made. */
+    hits: timestamptz('hits').array().notNull(),
+    /** When the last of them leaves the window, for the nightly clean-up. */
+    expiresAt: timestamptz('expires_at').notNull(),
+  },
+  (t) => [index('throttle_hits_expires_idx').on(t.expiresAt)],
+);
+
 // ---------------------------------------------------------------------------------------------------------
 // Activity, Attention list and alerts (docs/ARCHITECTURE.md §8.9, D26, D27). Metadata only: never content,
 // titles or profile fields.

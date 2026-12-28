@@ -35,6 +35,7 @@ import {
   comments,
   countRecitations,
   documents,
+  throttleHits,
   users,
 } from '../db/schema.js';
 import { generateTotpSecret } from '../domain/auth/totp.js';
@@ -861,6 +862,7 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
     await ctx.db.delete(users);
     // Deleting users only detaches these, so they would pile up with every reseed.
     await ctx.db.delete(alerts);
+    await ctx.db.delete(throttleHits);
     await ctx.db.delete(activityEvents);
     // Back to migration 0014's single recitation, so a run that changed it (e2e, trying it out) starts clean.
     await ctx.db.delete(countRecitations).where(ne(countRecitations.startsOn, '2000-01-01'));

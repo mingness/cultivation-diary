@@ -13,7 +13,7 @@ import {
 } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { Capability } from '../domain/authz/policy.js';
-import { FailureThrottle } from '../domain/auth/throttle.js';
+import { Throttle } from '../services/throttle.js';
 import { HttpError, rateLimited } from '../http-errors.js';
 import { authOf, requireCapability } from '../plugins/auth.js';
 import {
@@ -27,11 +27,11 @@ import { TranslationError } from '../services/translator.js';
 const HOUR = 60 * 60 * 1000;
 
 export function translateRoutes(app: FastifyInstance, ctx: AppContext): void {
-  // Counts translations (not failures) per user; in memory, like the sign-in throttle.
-  const perUser = new FailureThrottle(
-    { maxFailures: TRANSLATE_LIMITS.perUserPerHour, windowMs: HOUR },
-    ctx.clock,
-  );
+  const perUser = new Throttle(ctx, {
+    scope: 'translate',
+    max: TRANSLATE_LIMITS.perUserPerHour,
+    windowMs: HOUR,
+  });
 
   app.withTypeProvider<ZodTypeProvider>().post(
     '/api/translate',
@@ -53,7 +53,7 @@ export function translateRoutes(app: FastifyInstance, ctx: AppContext): void {
       if (!translator) {
         throw new HttpError(503, ErrorCode.TranslationUnavailable, 'Translation is not configured');
       }
-      if (perUser.isBlocked(actor.id)) throw rateLimited();
+      if (await perUser.isBlocked(actor.id)) throw rateLimited();
 
       const body = request.body;
       const text =
@@ -72,7 +72,7 @@ export function translateRoutes(app: FastifyInstance, ctx: AppContext): void {
       }
 
       const target = translateTarget(body);
-      perUser.recordFailure(actor.id);
+      if (!(await perUser.take(actor.id))) throw rateLimited();
       const started = Date.now();
       try {
         const translated = await translator.translate(text, target);

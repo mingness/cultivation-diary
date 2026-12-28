@@ -29,7 +29,7 @@ import {
   verifyAgainstDummy,
   verifyPassword,
 } from '../domain/auth/passwords.js';
-import type { FailureThrottle } from '../domain/auth/throttle.js';
+import type { Throttle } from '../services/throttle.js';
 import { deviceLabel } from '../domain/auth/sessions.js';
 import { checkTotp } from '../domain/auth/totp.js';
 import { captchaFailed, HttpError, invalidCredentials, rateLimited } from '../http-errors.js';
@@ -78,9 +78,9 @@ export const DEFAULT_AUTH_LIMITS: AuthLimits = {
 
 export interface AuthThrottles {
   /** Wrong passwords per username. */
-  readonly password: FailureThrottle;
+  readonly password: Throttle;
   /** Wrong authenticator codes per user; on reaching the limit the half-open session is ended. */
-  readonly totp: FailureThrottle;
+  readonly totp: Throttle;
   /** Emailed codes: how often they are asked for, and wrong ones. */
   readonly codes: CodeThrottles;
 }
@@ -138,7 +138,7 @@ export function authRoutes(
           ? safely(request.log, () => recordActivity(ctx, user, 'login_failed', { reason }))
           : Promise.resolve();
 
-      if (throttles.password.isBlocked(throttleKey)) {
+      if (!(await throttles.password.take(throttleKey))) {
         await recordFailure('throttled');
         throw rateLimited();
       }
@@ -150,12 +150,11 @@ export function authRoutes(
       const codeOk =
         !passwordOk && (await consumeIssuedCode(ctx, user, password, deviceLabel(userAgent)));
       if (!user || !(passwordOk || codeOk) || user.resetPending) {
-        throttles.password.recordFailure(throttleKey);
         request.log.info({ event: 'login_failed' }, 'login failed');
         await recordFailure(passwordOk ? 'locked' : 'password');
         throw invalidCredentials();
       }
-      throttles.password.reset(throttleKey);
+      await throttles.password.reset(throttleKey);
 
       const updates: Partial<typeof users.$inferInsert> = {};
       if (passwordOk && user.passwordHash && needsRehash(user.passwordHash))
@@ -244,7 +243,7 @@ export function authRoutes(
         throw new HttpError(409, ErrorCode.InvalidTransition, 'No authenticator code is expected');
       }
       const key = user.id;
-      if (throttles.totp.isBlocked(key)) {
+      if (!(await throttles.totp.take(key))) {
         await revokeSession(ctx, session.idHash);
         clearSessionCookie(reply, ctx);
         throw rateLimited();
@@ -255,14 +254,13 @@ export function authRoutes(
       });
       const check = checkTotp(secret, request.body.code, ctx.clock(), user.totpLastStep);
       if (!check.ok) {
-        throttles.totp.recordFailure(key);
         await safely(request.log, () =>
           recordActivity(ctx, user, 'login_failed', { reason: 'totp' }),
         );
         request.log.info({ event: 'totp_failed', userId: user.id }, 'authenticator code rejected');
         throw new HttpError(401, ErrorCode.TotpInvalid, 'Wrong or reused authenticator code');
       }
-      throttles.totp.reset(key);
+      await throttles.totp.reset(key);
       await ctx.db.update(users).set({ totpLastStep: check.step }).where(eq(users.id, user.id));
       const updated = await setSessionMfa(ctx, session, user, 'verified');
       return { status: 'ok' as const, user: toSessionUser(user), csrfToken: updated.csrfToken };

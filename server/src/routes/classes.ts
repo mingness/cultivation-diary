@@ -35,7 +35,7 @@ import {
 } from '../services/classes.js';
 import { issueInClass } from '../services/issued-codes.js';
 import { codeIssued } from './code-issued.js';
-import type { FailureThrottle } from '../domain/auth/throttle.js';
+import type { Throttle } from '../services/throttle.js';
 import { closeInvite, createInvite, inviteOf, setInvitePlaces } from '../services/invites.js';
 
 const TAG = ['classes'];
@@ -44,7 +44,7 @@ export function classRoutes(
   app: FastifyInstance,
   ctx: AppContext,
   /** Wrong passwords per username. */
-  passwordThrottle: FailureThrottle,
+  passwordThrottle: Throttle,
 ): void {
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const sysAdmin = requireCapability(Capability.ManageUsers);

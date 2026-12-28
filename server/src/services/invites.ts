@@ -246,7 +246,7 @@ export async function requestJoinCode(
   request: CodeRequest,
 ): Promise<{ id: string }> {
   const invite = await findPlace(ctx, code);
-  const address = countRequest(ctx, throttles, request, invite);
+  const address = await countRequest(ctx, throttles, request, invite);
   const user = await findUserByEmail(ctx, request.email);
   const send = user === null || mayUseEmailCode(user);
   return issue(ctx, 'join', user?.id ?? null, address, request, send);

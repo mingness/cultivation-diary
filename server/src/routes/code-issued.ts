@@ -1,7 +1,7 @@
 /** What follows making someone a sign-in code, whichever admin made it. */
 import type { FastifyRequest } from 'fastify';
 import type { AppContext } from '../context.js';
-import type { FailureThrottle } from '../domain/auth/throttle.js';
+import type { Throttle } from '../services/throttle.js';
 import { authOf } from '../plugins/auth.js';
 import { recordActivity, safely } from '../services/activity.js';
 import type { UserRow } from '../services/users.js';
@@ -10,11 +10,11 @@ import type { UserRow } from '../services/users.js';
 export async function codeIssued(
   ctx: AppContext,
   request: FastifyRequest,
-  passwordThrottle: FailureThrottle,
+  passwordThrottle: Throttle,
   user: UserRow,
 ): Promise<void> {
   const by = authOf(request).user;
-  passwordThrottle.reset(user.username.toLowerCase());
+  await passwordThrottle.reset(user.username.toLowerCase());
   await safely(request.log, () =>
     recordActivity(ctx, user, 'code_issued', { byUser: by.username }),
   );

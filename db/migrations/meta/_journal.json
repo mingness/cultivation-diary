@@ -225,6 +225,13 @@
       "when": 1798450405660,
       "tag": "0031_issued_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798475845515,
+      "tag": "0032_throttle_hits",
+      "breakpoints": true
     }
   ]
 }

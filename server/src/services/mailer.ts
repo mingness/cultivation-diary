@@ -12,7 +12,13 @@ export interface MailMessage {
 }
 
 export interface Mailer {
+  /** Sends the message; to nobody, does nothing. */
   send(message: MailMessage): Promise<void>;
+  /**
+   * Set where nothing may run after the answer (Lambda, D57): passes the message to something that sends it, which is
+   * quick and is waited for. Callers pass on a message to nobody too, so that both take the same time.
+   */
+  handOver?(message: MailMessage): Promise<void>;
 }
 
 export function createSmtpMailer(smtp: { url: string; from: string }): Mailer {
