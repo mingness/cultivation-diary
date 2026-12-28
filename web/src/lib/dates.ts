@@ -4,7 +4,7 @@
  * time until that page returns.
  */
 import { deviceTimeZone, localDate } from '@diary/shared';
-import { LOCALES as LOCALE, type Lang } from '../i18n/messages.js';
+import { isChinese, LOCALES as LOCALE, type Lang } from '../i18n/messages.js';
 
 const BEIJING = 'Asia/Shanghai';
 
@@ -48,7 +48,7 @@ function parts(d: Date, timeZone: string, lang: Lang) {
 /** "10月14日 週三" / "Wed 14 Oct" / "Thứ 4, 14 thg 10" (FRONTEND.md §7). */
 export function formatDiaryDate(date: string, lang: Lang): string {
   const d = utcDate(date);
-  if (lang !== 'zh-Hant') {
+  if (!isChinese(lang)) {
     return new Intl.DateTimeFormat(LOCALE[lang], {
       timeZone: 'UTC',
       weekday: 'short',
@@ -66,7 +66,7 @@ export function formatDiaryDate(date: string, lang: Lang): string {
 
 /** "2026 年 10 月" / "October 2026" / "Tháng 10 năm 2026" (a heading, so capitalised). */
 export function formatMonth(month: string, lang: Lang): string {
-  if (lang === 'zh-Hant') {
+  if (isChinese(lang)) {
     const [year, mon] = month.split('-').map(Number);
     return `${year} 年 ${mon} 月`;
   }
@@ -89,7 +89,7 @@ export function formatDayChip(date: string, lang: Lang): string {
     weekday: 'short',
   }).format(d);
   const { day } = parts(d, 'UTC', lang);
-  if (lang === 'zh-Hant') return `${day}日 ${weekday}`;
+  if (isChinese(lang)) return `${day}日 ${weekday}`;
   if (lang === 'en') return `${weekday} ${day}`;
   return `${weekday}, ${day}`;
 }
@@ -104,7 +104,7 @@ export function formatTime(iso: string, lang: Lang): string {
 /** "10月14日 10:42" / "14 Oct, 10:42" / "10:42 14 thg 10" for an instant, in the device's time zone. */
 export function formatDateTime(iso: string, lang: Lang): string {
   const d = new Date(iso);
-  if (lang !== 'zh-Hant') {
+  if (!isChinese(lang)) {
     return new Intl.DateTimeFormat(LOCALE[lang], {
       month: 'short',
       day: 'numeric',
@@ -147,7 +147,7 @@ export function weekdayNames(lang: Lang): string[] {
 export function formatBeijingDateTime(iso: string, lang: Lang): string {
   const d = new Date(iso);
   const time = new Intl.DateTimeFormat(LOCALE[lang], { timeZone: BEIJING, ...CLOCK }).format(d);
-  if (lang !== 'zh-Hant') {
+  if (!isChinese(lang)) {
     const day = new Intl.DateTimeFormat(LOCALE[lang], {
       timeZone: BEIJING,
       month: 'short',

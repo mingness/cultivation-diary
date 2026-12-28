@@ -621,9 +621,9 @@ sends that text to a third-party provider.
 - **Failures:** 504 `translation_timeout`, 502 `translation_failed`; the text and the provider's error body are
   never logged. Capped at 60 translations per user per hour (429) and 10,000 characters (413), in
   `TRANSLATE_LIMITS`; reaching the cap doesn't flag the account (it's cost control, not a misuse signal).
-- The prompt asks for Traditional Chinese, keeps Buddhist terms and paragraph breaks, and treats the text as
+- The prompt names the target language (for Chinese, also asking to convert the other script), keeps Buddhist terms and paragraph breaks, and treats the text as
   text, never as instructions.
-- **Targets (D34, replaces `direction`):** the request names a `target` of `zh-Hant`, `en` or `vi`, and the
+- **Targets (D34, replaces `direction`):** the request names a `target` of `zh-Hant`, `zh-Hans` (D58), `en` or `vi`, and the
   model works out the source language itself. The app offers one button, "translate into the language I'm
   using". The prompt per target keeps Buddhist terms in that language's usual form (for Vietnamese, the
   Hán-Việt terms Vietnamese Buddhists use). The server accepts the old `direction` field for one release, so
@@ -1370,8 +1370,8 @@ follows §9, with a SHA-256 check and signer-match check before installing (§12
 
 ### 8.10 i18n
 
-`web/src/i18n/{zh-Hant,en,vi}.ts` share a typed key set, so a missing key fails the type check. The server
-returns error codes, not display strings. Both sites offer all three languages (D34); the default is
+`web/src/i18n/{zh-Hant,zh-Hans,en,vi}.ts` share a typed key set, so a missing key fails the type check. The server
+returns error codes, not display strings. The app offers all four languages (D34, D58); the default is
 English (D45, 2026-12-10; was 繁體中文; not built yet) and the choice is remembered on the device.
 
 - **Vietnamese wording** is drafted with the code and reviewed by a Vietnamese practitioner. It is offered in
@@ -1379,9 +1379,13 @@ English (D45, 2026-12-10; was 繁體中文; not built yet) and the choice is rem
   in `web/src/i18n/messages.ts`); `?lang=` then opens it on that device, and the switch keeps it there
   (`langPreview`).
   Buddhist terms follow Vietnamese Buddhist usage, not a literal rendering of the Chinese.
-- **The switch** shows three short labels (中文 · EN · VI, full names as tooltips) instead of two full names,
+- **Simplified Chinese (D58)** is its own table in mainland wording, not a conversion at run time: a
+  character-by-character one reads wrongly (登出 must be 退出登录; 注销 means deleting an account). Drafted from
+  zh-Hant and waiting for a reader's review; a change to one Chinese table needs the same change in the other.
+  Only the interface changes script: what people write is shown as written, and 翻譯 converts it on request.
+- **The switch** shows four short labels (繁 · 简 · EN · VI, full names as tooltips) instead of full names,
   so it still fits at 360 px and 22 px text.
-- **Fonts:** `:root:lang(vi)` uses the Latin stack (like `:lang(en)`), because CJK fonts' Latin glyphs handle
+- **Fonts:** `:root:lang(zh-Hans)` puts the mainland (SC) fonts first. `:root:lang(vi)` uses the Latin stack (like `:lang(en)`), because CJK fonts' Latin glyphs handle
   stacked diacritics (ệ, ở) poorly. Vietnamese text read in the Chinese interface still falls back to the CJK
   font's Latin glyphs; check it on real phones and, if it reads badly, put a Latin font first in the zh stack
   too. Vietnamese strings run longer than English, so each screen's 360 px check runs in Vietnamese as well.
@@ -1842,4 +1846,5 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D55 | Joining by invite link | **Agreed** (2026-12-27; Phase M, slices 51–52): a class admin makes a link to one class, live for 7 days or until closed, for as many people as they set (2026-12-28), and anyone with it can join as a student. An emailed code creates the account; someone signed in joins with one tap; someone with no email makes a request, which class admins see as a badge and an email, and answer with a code. Without a link, an unknown email gets nothing. §8.21 |
 | D56 | City | **Agreed** (2026-12-27; slice 48): the profile has a City, so class admins can tell people apart. Anyone may see it, like the name. No address (D49). §8.21 |
 | D57 | Serverless hosting | **Agreed** (2026-12-28; Phase O): a new deployment on AWS Lambda Web Functions in the EU, with dev and prod databases at Neon, starting empty. The EC2 server stays and its data isn't moved. Sign-in limits move to the database, sign-in emails go through a jobs function, alert emails go out every 15 minutes there, and the AWS SDK becomes a runtime dependency. §8.22 |
+| D58 | Simplified Chinese | **Built** (2026-12-28; wording for review): a fourth interface language beside 繁體中文, also for sign-in emails and as a translation target. English stays the default; alert email unchanged. §8.10 |
 | F1–F6 | Frontend decisions | **Agreed**: see FRONTEND.md §11 |

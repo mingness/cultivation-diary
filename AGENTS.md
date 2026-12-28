@@ -43,7 +43,7 @@ Keep this file up to date when commands, conventions or pitfalls change.
   `routes/`. Pure logic lives in `server/src/domain/` (crypto, authz, diary, count) with no HTTP or DB code;
   rules shared with the web app (e.g. 報數 input) live in `shared/src/`.
 - `web/`: the React app (Vite). `src/api/` (the one fetch wrapper and the session), `src/i18n/` (every UI
-  string, every language: zh-Hant, en, vi), `src/components/` (shared UI), `src/screens/` (one folder per screen group),
+  string, every language: zh-Hant, zh-Hans, en, vi), `src/components/` (shared UI), `src/screens/` (one folder per screen group),
   `src/lib/` (pure helpers), `src/styles/` (tokens). Unit tests in `web/test/`, Playwright in `web/e2e/`.
   `web/Dockerfile` builds it into nginx, which serves it on 8080 and forwards `/api` to the server. (The
   community's 報數 site is a separate app since 2026-11-16, ARCHITECTURE.md §8.11: changes to it go there.)
@@ -159,9 +159,10 @@ Keep this file up to date when commands, conventions or pitfalls change.
   several rounds; over HTTP the first request usually finishes first and hides the race.
 - **Config:** only through `loadConfig` in `server/src/config.ts`. Add every new variable to `.env.example`
   with a comment, and to `scripts/dev-setup.mjs` if it is a secret.
-- **Web app:** no UI text outside `web/src/i18n/` (the zh-Hant table defines the keys; a missing English or
-  Vietnamese string or untranslated `ErrorCode` fails the type check). Vietnamese is drafted, not yet
-  reviewed, but offered in the switch: add new strings to `vi.ts` too and mark them for the reviewer. Every API call goes through `api()` in
+- **Web app:** no UI text outside `web/src/i18n/` (the zh-Hant table defines the keys; a missing Simplified Chinese,
+  English or Vietnamese string or untranslated `ErrorCode` fails the type check). Vietnamese and Simplified
+  Chinese are drafted, not yet reviewed, but offered in the switch: add new strings to `vi.ts` and `zh-Hans.ts` too
+  (mainland wording, not converted characters; a reworded zh-Hant string needs its zh-Hans changed) and mark them for the reviewer. Every API call goes through `api()` in
   `web/src/api/client.ts` inside TanStack Query; screens show `ApiError` codes with `tError` and the request
   ID. Styles are CSS modules using the tokens in `web/src/styles/tokens.css`, sized in rem. A new screen gets
   an axe check in both themes in `web/e2e/` and works at 360 px and 22 px text.

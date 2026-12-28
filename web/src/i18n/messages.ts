@@ -8,7 +8,7 @@ import { zhHant } from './zh-Hant.js';
 export type MessageKey = keyof typeof zhHant;
 export type Messages = Record<MessageKey, string>;
 /** Every language with a string table. */
-export const LANGS = ['zh-Hant', 'en', 'vi'] as const;
+export const LANGS = ['zh-Hant', 'zh-Hans', 'en', 'vi'] as const;
 export type Lang = (typeof LANGS)[number];
 
 /**
@@ -16,10 +16,20 @@ export type Lang = (typeof LANGS)[number];
  * waits for review; `?lang=` still opens it on that device (ARCHITECTURE.md §8.10). Vietnamese is offered
  * ahead of its review (D34, changed 2026-11-14).
  */
-export const OFFERED_LANGS: readonly Lang[] = ['zh-Hant', 'en', 'vi'];
+export const OFFERED_LANGS: readonly Lang[] = ['zh-Hant', 'zh-Hans', 'en', 'vi'];
 
 /** The locale for dates and numbers in each language. */
-export const LOCALES: Record<Lang, string> = { 'zh-Hant': 'zh-Hant-TW', en: 'en-GB', vi: 'vi-VN' };
+export const LOCALES: Record<Lang, string> = {
+  'zh-Hant': 'zh-Hant-TW',
+  'zh-Hans': 'zh-Hans-CN',
+  en: 'en-GB',
+  vi: 'vi-VN',
+};
+
+/** Whether `lang` is Chinese in either script: the two share layouts such as 10月14日. */
+export function isChinese(lang: Lang): boolean {
+  return lang === 'zh-Hant' || lang === 'zh-Hans';
+}
 
 /** `value` as a language, or null if it isn't one. */
 export function parseLang(value: string | null | undefined): Lang | null {

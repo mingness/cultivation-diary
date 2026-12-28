@@ -119,7 +119,7 @@ export const EMAIL_CODE_MINUTES = 10;
 export const EMAIL_CODE_RESEND_SECONDS = 60;
 
 /** The language the app is in, for the email. */
-export const EmailLang = z.enum(['zh-Hant', 'en', 'vi']).default('en');
+export const EmailLang = z.enum(['zh-Hant', 'zh-Hans', 'en', 'vi']).default('en');
 export type EmailLang = z.infer<typeof EmailLang>;
 
 /** Asks for a sign-in code (D51). The answer is the same whether or not the email has an account. */

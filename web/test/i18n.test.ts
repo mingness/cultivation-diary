@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { en } from '../src/i18n/en.js';
 import { errorKey, format, switchOptions, type MessageKey } from '../src/i18n/messages.js';
 import { vi } from '../src/i18n/vi.js';
+import { zhHans } from '../src/i18n/zh-Hans.js';
 import { zhHant } from '../src/i18n/zh-Hant.js';
 
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -12,6 +13,7 @@ describe('string tables', () => {
   it('use the same placeholders in every language', () => {
     for (const key of Object.keys(zhHant) as MessageKey[]) {
       expect(placeholders(en[key]), key).toEqual(placeholders(zhHant[key]));
+      expect(placeholders(zhHans[key]), key).toEqual(placeholders(zhHant[key]));
       expect(placeholders(vi[key]), key).toEqual(placeholders(zhHant[key]));
     }
   });

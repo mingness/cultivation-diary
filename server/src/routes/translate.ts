@@ -40,7 +40,7 @@ export function translateRoutes(app: FastifyInstance, ctx: AppContext): void {
       schema: {
         tags: ['translate'],
         summary:
-          'Translate an entry, comment, announcement or reply I may read into `target` (zh-Hant, en or vi; the source language is ' +
+          'Translate an entry, comment, announcement or reply I may read into `target` (zh-Hant, zh-Hans, en or vi; the source language is ' +
           'detected). `direction` is the old field, accepted for one release. Plain text back; 504 after ' +
           `10 seconds; at most ${TRANSLATE_LIMITS.perUserPerHour} per hour.`,
         body: TranslateRequest,

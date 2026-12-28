@@ -62,6 +62,13 @@
   --content-width: 40rem;
 }
 
+/* Simplified Chinese: the mainland fonts first, as the same character is drawn differently in each region. */
+:root:lang(zh-Hans) {
+  --font-cjk-sans:
+    'PingFang SC', 'Noto Sans SC', 'Noto Sans CJK SC', 'Microsoft YaHei', 'PingFang TC';
+  --font-cjk-serif: 'Songti SC', 'Noto Serif SC', 'Noto Serif CJK SC', 'SimSun', 'Songti TC';
+}
+
 /*
  * English and Vietnamese: Latin system fonts first. A Chinese font's Latin set draws curly quotes and apostrophes
  * full-width (right in Chinese, odd in "couldn’t") and stacks Vietnamese diacritics poorly; Chinese characters

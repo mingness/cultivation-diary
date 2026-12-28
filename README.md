@@ -1,6 +1,6 @@
 # 修行日記 · Cultivation Diary
 
-A private diary platform in 繁體中文, English and (once reviewed) Tiếng Việt, with supervision by course
+A private diary platform in 繁體中文, 简体中文, English and (once reviewed) Tiếng Việt, with supervision by course
 leaders, plus a shared daily-count (報數) activity. Diaries are encrypted at rest; account administrators never see their content.
 
 - What it does: [docs/project_prompt.md](docs/project_prompt.md)

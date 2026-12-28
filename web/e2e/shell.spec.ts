@@ -9,13 +9,13 @@ test('the language switch shows the language in use, switches every string and i
   t,
   lang,
 }) => {
-  // Three languages are offered, so the Latin names are shortened.
-  const names = { 'zh-Hant': '中文', en: 'EN', vi: 'VI' } as const;
+  // Several languages are offered, so their names are shortened.
+  const names = { 'zh-Hant': '繁', 'zh-Hans': '简', en: 'EN', vi: 'VI' } as const;
   const other = lang === 'zh-Hant' ? 'en' : 'zh-Hant';
   await page.goto('/login');
   await expect(page.locator('html')).toHaveAttribute('lang', lang);
   const languages = page.getByRole('group', { name: t('lang.label') });
-  await expect(languages.getByRole('button')).toHaveText(['中文', 'EN', 'VI']);
+  await expect(languages.getByRole('button')).toHaveText(['繁', '简', 'EN', 'VI']);
   await expect(languages.getByRole('button', { name: names[lang] })).toHaveAttribute(
     'aria-pressed',
     'true',
