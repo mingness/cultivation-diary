@@ -1,20 +1,23 @@
 /**
  * The profile (spec §4.4, D49): photo (300 × 300, made in the browser; initials without one), a Name and a way to
- * reach the person, email or phone, both required; and a City (D56), if they like.
+ * reach the person, email or phone, and a City (D56), all required.
  */
 import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { ErrorCode, shownName } from '@diary/shared';
 import { useSaveProfile } from '../../api/account.js';
 import { ApiError } from '../../api/client.js';
-import { useMe } from '../../api/session.js';
+import { useFeatures, useMe } from '../../api/session.js';
 import { Avatar } from '../../components/Avatar.js';
 import { Button } from '../../components/Button.js';
+import { Sheet } from '../../components/Dialog.js';
 import { TextField } from '../../components/Field.js';
 import { Notice } from '../../components/Notice.js';
 import { useToast } from '../../components/Toast.js';
 import { useI18n } from '../../i18n/index.js';
 import { prepareAvatar } from '../../lib/avatar.js';
+import { emailToConfirm } from '../../lib/details.js';
+import { ConfirmEmail } from './ConfirmEmail.js';
 import { ContactFields, contactOf, contactProblem, contactToSave } from './ContactFields.js';
 import styles from './AccountScreen.module.css';
 
@@ -27,9 +30,11 @@ export function ProfileSection() {
   const [city, setCity] = useState(me.profile.city);
   const [photo, setPhoto] = useState(me.profile.photo);
   const [contact, setContact] = useState(() =>
-    contactOf(me.email, me.profile.phone, me.profile.contact),
+    contactOf(me.pendingEmail ?? me.email, me.profile.phone, me.profile.contact),
   );
   const [checked, setChecked] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const toConfirm = useFeatures().emailCodes ? emailToConfirm(me) : null;
 
   async function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -45,7 +50,7 @@ export function ProfileSection() {
   function submit(event: FormEvent) {
     event.preventDefault();
     setChecked(true);
-    if (name.trim() === '' || contactProblem(contact)) return;
+    if (name.trim() === '' || city.trim() === '' || contactProblem(contact)) return;
     const { email, phone, via } = contactToSave(contact);
     save.mutate(
       { email, profile: { name: name.trim(), city: city.trim(), phone, photo, contact: via } },
@@ -95,11 +100,14 @@ export function ProfileSection() {
         <TextField
           label={t('profile.city')}
           hint={t('profile.cityHint')}
-          optional
+          required
           autoComplete="address-level2"
           maxLength={100}
           value={city}
           onChange={(e) => setCity(e.target.value)}
+          error={
+            checked && city.trim() === '' ? t('auth.required', { field: t('profile.city') }) : null
+          }
         />
         <ContactFields
           value={contact}
@@ -108,6 +116,19 @@ export function ProfileSection() {
           emailError={error?.code === ErrorCode.EmailTaken ? tError(error.code) : null}
           alertsByEmail={me.isSysAdmin}
         />
+        {contact.via === 'email' && toConfirm !== null && (
+          <div className={styles.rowButtons}>
+            <span className={styles.muted}>
+              {t(me.pendingEmail ? 'confirmEmail.changing' : 'confirmEmail.notYet', {
+                email: toConfirm,
+                current: me.email ?? '',
+              })}
+            </span>
+            <Button small onClick={() => setConfirming(true)}>
+              {t('confirmEmail.title')}
+            </Button>
+          </div>
+        )}
         {error && error.code !== ErrorCode.EmailTaken && (
           <Notice kind="error" requestId={error.requestId}>
             {tError(error.code)}
@@ -119,6 +140,19 @@ export function ProfileSection() {
           </Button>
         </div>
       </form>
+      <Sheet
+        open={confirming && toConfirm !== null}
+        title={t('confirmEmail.title')}
+        onClose={() => setConfirming(false)}
+      >
+        <ConfirmEmail
+          email={toConfirm ?? ''}
+          onDone={() => {
+            setConfirming(false);
+            toast.show(t('confirmEmail.done'));
+          }}
+        />
+      </Sheet>
     </section>
   );
 }

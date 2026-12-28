@@ -91,10 +91,11 @@ This is a private diary platform with a supervision workflow:
 | Code | Who | How it arrives | Valid |
 |---|---|---|---|
 | Email code | Anyone with a confirmed email (or a new account, §4.2), except a SYS_ADMIN | Emailed when they ask for it at sign-in: 6 digits | 10 minutes, one use, 5 wrong tries |
-| Issued code | Someone with a phone number and no email (common in mainland China) | A class admin or SYS_ADMIN issues it and passes it on outside the app, e.g. over WeChat: 10 characters, no look-alikes | 3 days, one use |
+| Issued code | Someone with a phone number and no confirmed email (common in mainland China) | A class admin or SYS_ADMIN issues it and passes it on outside the app, e.g. over WeChat: 10 characters, no look-alikes | 3 days, one use |
 | Device code | Anyone already signed in on another device, except a SYS_ADMIN | "Add a device" on the account page shows it: 8 characters, no look-alikes | 10 minutes, one use |
 
 - Codes, never links: a link tapped in WeChat opens in its built-in browser, and would sign the person in there instead of in their own browser or the installed app.
+- **Sign-in is in steps:** the email first, then the code. Another code can be asked for after a minute; the page gives no other hint. Under the code is "Use a password instead", the same for everyone, so the page never shows who is a SYS_ADMIN; a device where someone signed in with their email and password goes straight to the password next time. Until slice 52 the first field also takes a username, for members with no email.
 - **A SYS_ADMIN signs in with email or phone number, password and a 6-digit authenticator code** (§4.3). No sign-in code of any kind works for an account that is a SYS_ADMIN.
 - Asking for an email code, and signing in with a password, need a **human verification** (CAPTCHA). CAPTCHA failure refreshes the question automatically.
 - CAPTCHA = a distorted image of a simple **addition or subtraction** question (never ×/÷). Image styling: gradient background, ~200 random colored noise dots, per-character random rotation/skew/color, 5 Bézier interference curves, 15 faint decoy characters. A "更新" refresh button sits beside it. The answer must never be sent to the client in readable form.
@@ -107,11 +108,12 @@ This is a private diary platform with a supervision workflow:
 - Nobody registers on their own: people join through an invite link (§4.5), or a SYS_ADMIN creates the account (§6.5). Self-registration for 報數 lives in the separate mantra app (D39).
 - A new account needs a **Name** and an **email or phone number**. Its username is generated at random (e.g. `m-7k3qx9`), never made from the name or email, and is shown only to SYS_ADMINs. Accounts from before keep their usernames.
 - An email signs someone in only once its owner has **confirmed** it by entering a code sent there. The one exception is a new account's first sign-in: the account is still empty, so the email a SYS_ADMIN typed is used, and that code confirms it. When someone changes their email, the old one keeps working until the new one is confirmed.
+- **Missing details come first** (2026-12-27): someone whose Name, City or contact is missing fills them in before anything else when they sign in or open the app; then someone whose email isn't confirmed is asked to confirm it. Confirming can be put off ("Later") until the next sign-in or a week, because an email may not arrive.
 - A phone number is stored with its country code (picker, default +86) and belongs to one account. The app never sends anything to it: it only identifies the person. Family members who share a number need an email, or a number of their own, for the second account.
 
 ### 4.3 Issued codes, and SYS_ADMIN passwords
 **Issued codes**
-1. A class admin (leader or TA) can issue a code only for a **student with no email in a class they run**. A SYS_ADMIN can issue one for anyone who isn't a SYS_ADMIN, including someone who has lost their email.
+1. A class admin (leader or TA) can issue a code only for a **student with no confirmed email in a class they run** (revised 2026-12-27: someone in China may have an email that ours never reach). A SYS_ADMIN can issue one for anyone who isn't a SYS_ADMIN, including someone who has lost their email.
 2. The code is shown once to the issuer, who must be sure they are talking to the right person. A new code replaces the last one.
 3. The person's signed-in devices show who issued a code and when, and then which device used it. The activity log records both.
 4. Why the limits: whoever issues a code could use it to sign in as that person and read their diary. The limits keep that to the few who need it, and the notice makes misuse visible; neither can fully prevent it.

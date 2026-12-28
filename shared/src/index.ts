@@ -22,6 +22,10 @@ export const ErrorCode = {
   /** Login failed. Deliberately the same for unknown user, wrong password and locked account. */
   InvalidCredentials: 'invalid_credentials',
   CaptchaFailed: 'captcha_failed',
+  /** A code from an email is wrong, used, expired or never existed: deliberately not said which. */
+  CodeInvalid: 'code_invalid',
+  /** This server can't send email, so it can't send a code (503). */
+  EmailUnavailable: 'email_unavailable',
   UsernameTaken: 'username_taken',
   EmailTaken: 'email_taken',
   /** The session is waiting for an authenticator code, or must set one up first. */

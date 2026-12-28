@@ -19,6 +19,7 @@ export const AdminUser = z.object({
   status: AdminUserStatus,
   totpEnabled: z.boolean(),
   email: z.string().nullable(),
+  emailConfirmed: z.boolean(),
   /** Their Name, or the username when none is set. */
   displayName: z.string(),
   profile: Profile,
@@ -33,7 +34,8 @@ export const AdminUserListQuery = z.object({
   /** Finds a name, username or email: `?` matches one character, `*` any run; without them, anywhere. */
   q: z.string().trim().max(64).optional(),
   role: Role.optional(),
-  status: AdminUserStatus.optional(),
+  /** `unconfirmed`: open accounts with no confirmed email, who can't sign in with a code yet (D51). */
+  status: z.enum([...AdminUserStatus.options, 'unconfirmed']).optional(),
   page: z.coerce.number().int().min(1).default(1),
   size: z.coerce.number().int().min(1).max(100).default(20),
 });

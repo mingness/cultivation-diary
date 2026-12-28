@@ -14,6 +14,7 @@ import type { AppContext } from '../context.js';
 import { users } from '../db/schema.js';
 import { hashPassword } from '../domain/auth/passwords.js';
 import { checkTotp } from '../domain/auth/totp.js';
+import { alertRecovery } from './activity.js';
 import { passwordOwner } from './admin-passwords.js';
 import { EMPTY_PROFILE, sealTotpSecret } from './profiles.js';
 import { revokeUserSessions } from './sessions.js';
@@ -93,6 +94,7 @@ export async function resetTotp(ctx: AppContext, username: string): Promise<void
     })
     .where(eq(users.id, user.id));
   await revokeUserSessions(ctx, user.id);
+  await alertRecovery(ctx, user);
 }
 
 /** Recovery for any account, including the last SYS_ADMIN (who can't use the public forgot-password form). */
@@ -114,4 +116,5 @@ export async function setPassword(
     })
     .where(eq(users.id, user.id));
   await revokeUserSessions(ctx, user.id);
+  await alertRecovery(ctx, user);
 }

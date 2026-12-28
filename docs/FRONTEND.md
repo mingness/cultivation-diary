@@ -125,13 +125,11 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 
 > **To change in Phase M (D51, agreed 2026-12-27).** The list below is what runs today.
 >
+> - Slice 50 built the email steps below; the phone parts come with slice 52, and the password goes for members in slice 53.
 > - **Step 1:** one field, "Email or phone number" (a country picker, default +86, appears once it looks like a phone number), the CAPTCHA
 >   and "記住此裝置" (default on).
-> - **Step 2, email:** "If this email has an account, we've sent it a code", a 6-digit field, Send again after a
->   minute, and "I have a code from my class admin or another device".
+> - **Step 2, email:** as built, plus "I have a code from my class admin or another device".
 > - **Step 2, phone:** a field for the issued or device code, and "No code? Ask your class admin."
-> - **SYS_ADMIN:** "Sign in with a password" under step 1, leading to email or phone number, password and CAPTCHA, then the authenticator code.
->   It is offered to everyone, so the page never shows who is a SYS_ADMIN.
 > - Code fields ignore spaces and case, and use `autocomplete="one-time-code"`.
 > - Forgot password goes.
 >
@@ -139,11 +137,21 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 > or a form with Email, Name, City and photo, and "I don't use email", which swaps Email for Phone number. Then the code
 > step above, then how to add the app to the home screen. An expired or cancelled link says to ask the class admin for a new one.
 
-- **Login fields:** username, password (show/hide), CAPTCHA image + 更新 + answer, "記住此裝置" (default
-  on), 登入. Signing in lands on the role's diary home.
+- **Step 1:** "Email or username", CAPTCHA image + 更新 + answer, Continue. A username leads to the password, an email to
+  the code.
+- **Step 2, code (D51):** which email it went to, one 6-digit field, "記住此裝置" (default on), 登入, "Send another code" with a
+  60-second countdown, "Use a password instead" and "Use another email". It looks the same for every email. The step
+  survives closing the app to read the email (`lib/signIn.ts`), for the 10 minutes the code works.
+- **Step 2, password:** the email or username just typed, password (show/hide), "記住此裝置", 登入, Forgot password. The CAPTCHA
+  is asked again only when the first answer was used up. A device where this worked with an email comes straight here
+  next time.
+- Signing in lands on the role's diary home.
+- **Missing details** (`DetailsGate`): before anything else, Name, City and Preferred contact if any is missing, then "Confirm
+  your email" (Send me a code, the 6-digit field, Change the email, Later). Decided when the app opens or someone signs in,
+  so it never replaces a screen someone is writing on.
 - **Errors** show inline above the button, and a failed CAPTCHA reloads the image.
 - **TOTP step:** if the account needs a second factor (SYS_ADMIN), a second step asks for the 6-digit code.
-- **Forgot password:** username, then the confirmation "已經提交給管理員".
+- **Forgot password:** email or username, then the confirmation "已經提交給管理員".
 - **API:** `GET captcha → {id, svg}`; `POST login → {user, needsTotp?}`; `POST login/totp`;
   `POST forgot-password`.
 
@@ -287,8 +295,8 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 ### 4.6 Account (all)
 
 - **Profile (D49):** photo (picked and resized to 300×300 in the browser; without one, the name's initials on a
-  tinted circle, here and in the page header), Name ("as the class will see it"), then Preferred contact:
-  Email (default) / Phone, showing only that field; Name and that field are required. The other contact, if
+  tinted circle, here and in the page header), Name ("as the class will see it"), City, then Preferred contact:
+  Email (default) / Phone, showing only that field; Name, City and that field are required. An email not confirmed yet says so, with a button that opens the code step in a sheet; a changed one says the old one still works. The other contact, if
   given before, is kept as saved, so switching back needs no retyping (a SYS_ADMIN choosing Phone with no
   email is told alerts are emailed). Then 儲存.
 - **Appearance:** text size (with a live preview) theme (淺色 / 深色 / 跟隨裝置) and
@@ -347,7 +355,7 @@ and **my comment**. A shared entry shows its 已開放 chip with a small 取消�
   summary**: per user, today or the last 7 days (entries, submissions, updates, counts) and storage, sortable.
 - **Activity:** one user's events (from a flag or the summary) or everyone's, filterable by event, paged;
   times and events only (e.g. "上限：首次提交", "密碼錯誤", the device name).
-- **用戶:** search with `?` / `*`, a role filter, and 全部用戶 / **等待重設 (n)**: password resets are a filter
+- **用戶:** search with `?` / `*`, a role filter, and 全部用戶 / **等待重設 (n)** / **電郵未確認** (D51: who can't use an emailed code yet) / deleted: password resets are a filter
   here, answered on the row with 設定密碼, not a tab of their own (the tab's badge counts them). Table:
   checkbox (students only, never yourself), username, name, role, status chips (等待重設密碼, 已啟用驗證器),
   storage, created, 編輯 / 刪除 (confirm). Batch delete applies to selected students. Deleting marks the

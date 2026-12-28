@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
-import { useT } from '../i18n/index.js';
+import { ErrorCode } from '@diary/shared';
+import { ApiError } from '../api/client.js';
+import { useI18n, useT } from '../i18n/index.js';
 import { Icon, type IconName } from './Icon.js';
 import styles from './Notice.module.css';
 
@@ -40,5 +42,17 @@ export function Notice({ kind, children, requestId, live = true }: NoticeProps) 
         )}
       </div>
     </div>
+  );
+}
+
+/** A failed call in words, with its reference; nothing without an error. */
+export function ApiNotice({ error }: { error: Error | null }) {
+  const { tError } = useI18n();
+  if (!error) return null;
+  const known = error instanceof ApiError ? error : null;
+  return (
+    <Notice kind="error" requestId={known?.requestId}>
+      {tError(known?.code ?? ErrorCode.Internal)}
+    </Notice>
   );
 }

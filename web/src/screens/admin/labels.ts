@@ -18,6 +18,7 @@ const RULE: Record<AlertRule, MessageKey> = {
   login_failures: 'attention.rule.login_failures',
   new_devices: 'attention.rule.new_devices',
   totp_changed: 'attention.rule.totp_changed',
+  sys_admin_recovered: 'attention.rule.sys_admin_recovered',
 };
 
 const KIND: Record<ActivityKind, MessageKey> = {
@@ -33,6 +34,7 @@ const KIND: Record<ActivityKind, MessageKey> = {
   password_changed: 'activity.kind.password_changed',
   totp_changed: 'activity.kind.totp_changed',
   role_changed: 'activity.kind.role_changed',
+  email_confirmed: 'activity.kind.email_confirmed',
   announcement_published: 'activity.kind.announcement_published',
   announcement_reply: 'activity.kind.announcement_reply',
   comment_unpublished: 'activity.kind.comment_unpublished',
@@ -56,6 +58,7 @@ const REASON: Record<string, MessageKey> = {
   locked: 'activity.reason.locked',
   throttled: 'activity.reason.throttled',
   totp: 'activity.reason.totp',
+  code: 'activity.reason.code',
 };
 
 const BY: Record<string, MessageKey> = { self: 'activity.by.self', admin: 'activity.by.admin' };
@@ -104,6 +107,7 @@ export function describeDetail(
       parts.push(given ? t(given) : String(value));
     } else if (key === 'class') parts.push(String(value));
     else if (key === 'byUser') parts.push(t('activity.byUser', { name: String(value) }));
+    else if (key === 'changed') parts.push(...(value ? [t('activity.emailChanged')] : []));
     else if (key === 'device') parts.push(String(value));
     else parts.push(`${key}: ${String(value)}`);
   }

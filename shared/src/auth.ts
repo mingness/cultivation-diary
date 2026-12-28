@@ -77,7 +77,8 @@ export const CaptchaResponse = z.object({
 });
 
 export const LoginRequest = CaptchaAnswer.extend({
-  username: z.string().max(64),
+  /** A username or, from slice 50, the account's email. */
+  username: z.string().max(200),
   password: z.string().max(256),
   /** "Remember this device": a long-lived session instead of a 12-hour one (spec §4.1). */
   remember: z.boolean().default(false),
@@ -113,13 +114,39 @@ export type LoginResponse = z.infer<typeof LoginResponse>;
 
 export const TotpCode = z.object({ code: z.string().regex(/^\d{6}$/) });
 
+/** How long an emailed code works (spec §4.1), and how soon another can be sent to the same address. */
+export const EMAIL_CODE_MINUTES = 10;
+export const EMAIL_CODE_RESEND_SECONDS = 60;
+
+/** The language the app is in, for the email. */
+const EmailLang = z.enum(['zh-Hant', 'en', 'vi']).default('en');
+export type EmailLang = z.infer<typeof EmailLang>;
+
+/** Asks for a sign-in code (D51). The answer is the same whether or not the email has an account. */
+export const EmailCodeRequest = CaptchaAnswer.extend({ email: Email, lang: EmailLang });
+/** Another one for the same address: the last request stands in for the CAPTCHA. */
+export const EmailCodeResend = z.object({ id: z.uuid(), email: Email, lang: EmailLang });
+/** The code works only together with this ID, so only where it was asked for. */
+export const EmailCodeSent = z.object({ id: z.uuid() });
+export type EmailCodeSent = z.infer<typeof EmailCodeSent>;
+
+export const EmailCodeEntry = z.object({ id: z.uuid(), code: z.string().regex(/^\d{6}$/) });
+export const EmailCodeLogin = EmailCodeEntry.extend({ remember: z.boolean().default(false) });
+
+/** Sends a code to my own unconfirmed (or changed) email. */
+export const ConfirmEmailRequest = z.object({ lang: EmailLang });
+
 export const ForgotPasswordRequest = CaptchaAnswer.extend({
-  username: z.string().max(64),
+  username: z.string().max(200),
 });
 
 export const MeResponse = z.object({
   user: SessionUser.extend({
     email: z.string().nullable(),
+    /** Its owner has entered a code sent there, so it can sign them in (D51). */
+    emailConfirmed: z.boolean(),
+    /** A changed email that isn't confirmed yet; `email` works until it is. */
+    pendingEmail: z.string().nullable(),
     profile: Profile,
     totpEnabled: z.boolean(),
     /** Total size of the user's stored data (spec §4.4: shown for information; no quota). */
@@ -131,7 +158,12 @@ export const MeResponse = z.object({
    * What this server has switched on, so the app can grey out what isn't (the translate buttons) or leave it
    * out (the recitation tab).
    */
-  features: z.object({ translation: z.boolean(), recitation: z.boolean() }),
+  features: z.object({
+    translation: z.boolean(),
+    recitation: z.boolean(),
+    /** The server can email codes, so an email can be confirmed. */
+    emailCodes: z.boolean(),
+  }),
   /** My Community tabs (D53): my classes by name, then Everyone. */
   classes: z.array(MyClass),
   /** What a SYS_ADMIN is asked to do (spec §2, §4.3); both false for anyone else. */

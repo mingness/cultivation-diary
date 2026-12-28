@@ -63,14 +63,18 @@ export function ForgotPasswordScreen() {
         <h1>{t('forgot.title')}</h1>
         <p className={styles.intro}>{t('forgot.intro')}</p>
         <TextField
-          label={t('auth.username')}
+          label={t('auth.emailOrUsername')}
           autoComplete="username"
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
           value={username}
           onChange={(e) => setUsername(e.target.value)}
-          error={missing.has('username') ? t('auth.required', { field: t('auth.username') }) : null}
+          error={
+            missing.has('username')
+              ? t('auth.required', { field: t('auth.emailOrUsername') })
+              : null
+          }
         />
         <CaptchaField
           captcha={captcha}

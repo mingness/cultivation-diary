@@ -29,6 +29,8 @@ export interface Config {
    * end-to-end tests can sign in. Refused in production.
    */
   readonly captchaFixed: boolean;
+  /** Every emailed code is 123456, and works without SMTP. Development and tests only; refused in production. */
+  readonly emailCodeFixed: boolean;
   /** Development only: sign-in never asks for an authenticator code (refused in production). */
   readonly skipTotp: boolean;
   /**
@@ -100,6 +102,7 @@ const envSchema = z.object({
   CRON_SECRET: z.string().min(32),
   API_DOCS: z.enum(['true', 'false']).optional(),
   CAPTCHA_FIXED: z.enum(['true', 'false']).default('false'),
+  EMAIL_CODE_FIXED: z.enum(['true', 'false']).default('false'),
   SKIP_TOTP: z.enum(['true', 'false']).default('false'),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   RECITATION_ENABLED: z.enum(['true', 'false']).default('false'),
@@ -153,6 +156,8 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
     }
     // A predictable CAPTCHA must never reach real users.
     if (env.CAPTCHA_FIXED === 'true') invalid.add('CAPTCHA_FIXED');
+    // Nor a sign-in code anyone could guess.
+    if (env.EMAIL_CODE_FIXED === 'true') invalid.add('EMAIL_CODE_FIXED');
     // Administrators must always use their authenticator for real.
     if (env.SKIP_TOTP === 'true') invalid.add('SKIP_TOTP');
     if (env.SMTP_URL && looksLikeDummy(env.SMTP_URL)) invalid.add('SMTP_URL');
@@ -193,6 +198,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
     cronSecret: e.CRON_SECRET,
     apiDocs: e.API_DOCS === undefined ? e.NODE_ENV !== 'production' : e.API_DOCS === 'true',
     captchaFixed: e.CAPTCHA_FIXED === 'true',
+    emailCodeFixed: e.EMAIL_CODE_FIXED === 'true',
     skipTotp: e.SKIP_TOTP === 'true',
     trustProxyHops: e.TRUST_PROXY_HOPS,
     recitation: e.RECITATION_ENABLED === 'true',

@@ -15,6 +15,8 @@ export const en: ServerStrings = {
     new_devices: 'Signed in from several new devices within a day.',
     totp_changed:
       'Moved their authenticator to a new app. If they didn’t, remove it and reset their password.',
+    sys_admin_recovered:
+      'Someone else set a new password for this administrator, or removed their authenticator.',
   },
   alertAction: 'Review it in the app under Attention (注意).',
   summarySubject: (open) => `Daily summary: ${open} open item(s) in Attention`,

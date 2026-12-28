@@ -29,6 +29,7 @@ import { applyAppearance } from './lib/appearance.js';
 import { landingPath } from './lib/landing.js';
 import { AboutScreen } from './screens/about/AboutScreen.js';
 import { AccountScreen } from './screens/account/AccountScreen.js';
+import { DetailsGate } from './screens/account/DetailsGate.js';
 import { EnrolScreen } from './screens/auth/EnrolScreen.js';
 import { ForgotPasswordScreen } from './screens/auth/ForgotPasswordScreen.js';
 import { LoginScreen } from './screens/auth/LoginScreen.js';
@@ -70,9 +71,11 @@ function PrivateLayout() {
               theme={session.me.theme}
               palette={session.me.palette}
             />
-            <AppShell isSysAdmin={session.me.isSysAdmin} recitation={session.features.recitation}>
-              <Outlet />
-            </AppShell>
+            <DetailsGate key={session.me.id} session={session}>
+              <AppShell isSysAdmin={session.me.isSysAdmin} recitation={session.features.recitation}>
+                <Outlet />
+              </AppShell>
+            </DetailsGate>
           </>
         );
       }}

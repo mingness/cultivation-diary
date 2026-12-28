@@ -103,6 +103,8 @@
   font-weight: 700;
   line-height: 1.3rem;
   text-align: center;
+  /* Three digits stay on one line. */
+  white-space: nowrap;
 }
 
 .wideLabel,

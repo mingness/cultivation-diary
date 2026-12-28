@@ -30,7 +30,6 @@ export const vi: Messages = {
     'Vui lòng tải lại trang. Nếu lỗi vẫn lặp lại, hãy báo mã lỗi cho quản trị viên.',
   'state.reload': 'Tải lại',
 
-  'auth.username': 'Tên đăng nhập',
   'auth.password': 'Mật khẩu',
   'auth.showPassword': 'Hiện mật khẩu',
   'auth.hidePassword': 'Ẩn mật khẩu',
@@ -41,8 +40,7 @@ export const vi: Messages = {
   'auth.captchaLoading': 'Đang tải hình xác minh…',
   'auth.captchaFailed': 'Không tải được hình xác minh. Bấm “Đổi hình” để thử lại.',
   'auth.remember': 'Ghi nhớ thiết bị này',
-  'auth.rememberHint':
-    'Giữ đăng nhập trên thiết bị này tối đa 90 ngày. Mật khẩu của bạn không được lưu.',
+  'auth.rememberHint': 'Giữ đăng nhập trên thiết bị này tối đa 90 ngày.',
   'auth.login': 'Đăng nhập',
   'auth.loggingIn': 'Đang đăng nhập…',
   'auth.toForgot': 'Quên mật khẩu?',
@@ -78,7 +76,6 @@ export const vi: Messages = {
   'register.badPassword': 'Mật khẩu cần ít nhất 8 ký tự',
   'register.badEmail': 'Địa chỉ email không đúng định dạng',
   'register.mismatch': 'Hai mật khẩu không giống nhau',
-  'register.done': 'Tài khoản đã sẵn sàng. Vui lòng đăng nhập.',
 
   'forgot.title': 'Quên mật khẩu',
   'forgot.intro':
@@ -974,4 +971,32 @@ export const vi: Messages = {
   'activity.role.sys_admin': 'bật quyền quản trị viên', // D50/D51, for the reviewer
   'activity.role.not_sys_admin': 'tắt quyền quản trị viên', // D50/D51, for the reviewer
   'activity.byUser': 'bởi {name}', // D50/D51, for the reviewer
+  'auth.emailOrUsername': 'Email hoặc tên đăng nhập', // D51, for the reviewer
+  'auth.continue': 'Tiếp tục', // D51, for the reviewer
+  'auth.enterPassword': 'Nhập mật khẩu', // D51, for the reviewer
+  'auth.usePassword': 'Dùng mật khẩu', // D51, for the reviewer
+  'auth.otherEmail': 'Dùng email khác', // D51, for the reviewer
+  'auth.otherWay': 'Quay lại bước đầu', // D51, for the reviewer
+  'code.sent': 'Nhập mã 6 chữ số gửi tới {email}. Mã chỉ dùng một lần, trong vòng 10 phút.', // D51, for the reviewer
+  'code.again': 'Gửi mã khác', // D51, for the reviewer
+  'code.againIn': 'Gửi mã khác ({n} giây)', // D51, for the reviewer
+  'details.title': 'Hoàn tất thông tin của bạn', // D51, for the reviewer
+  'details.intro': 'Vui lòng điền phần còn thiếu trước khi tiếp tục.', // D51, for the reviewer
+  'confirmEmail.title': 'Xác nhận email của bạn', // D51, for the reviewer
+  'confirmEmail.intro':
+    'Chúng tôi sẽ gửi mã 6 chữ số tới {email}. Sau khi xác nhận, bạn có thể đăng nhập bằng email này.', // D51, for the reviewer
+  'confirmEmail.send': 'Gửi mã cho tôi', // D51, for the reviewer
+  'confirmEmail.submit': 'Xác nhận', // D51, for the reviewer
+  'confirmEmail.change': 'Đổi email', // D51, for the reviewer
+  'confirmEmail.done': 'Đã xác nhận email.', // D51, for the reviewer
+  'confirmEmail.notYet': '{email} chưa được xác nhận.', // D51, for the reviewer
+  'confirmEmail.changing': '{email} chưa được xác nhận. Cho đến lúc đó, {current} vẫn dùng được.', // D51, for the reviewer
+  'users.unconfirmed': 'Email chưa xác nhận', // D51, for the reviewer
+  'users.noEmail': 'Không có email', // D51, for the reviewer
+  'attention.rule.sys_admin_recovered': 'Đăng nhập của quản trị viên được đặt lại', // D51, for the reviewer
+  'activity.kind.email_confirmed': 'Đã xác nhận email', // D51, for the reviewer
+  'activity.reason.code': 'sai mã gửi qua email', // D51, for the reviewer
+  'activity.emailChanged': 'thay cho email trước', // D51, for the reviewer
+  'error.code_invalid': 'Mã không đúng hoặc đã hết hạn.', // D51, for the reviewer
+  'error.email_unavailable': 'Máy chủ này không gửi được email, vui lòng dùng mật khẩu.', // D51, for the reviewer
 };

@@ -66,13 +66,9 @@ test('the account page saves the profile and the preferred contact, keeping the 
   userPage: page,
   t,
 }) => {
-  // Start from an email on file, as if given earlier.
-  const me = await (await page.request.get('/api/me')).json();
-  const email = `e2e${Date.now()}@example.com`;
-  await page.request.put('/api/me', {
-    headers: { 'x-csrf-token': me.csrfToken as string },
-    data: { email },
-  });
+  // The seeded student has a confirmed email on file.
+  const { email } = (await (await page.request.get('/api/me')).json()).user;
+  expect(email).toBeTruthy();
 
   await page.goto('/me');
   const name = page.getByRole('textbox', { name: new RegExp(`^${t('profile.name')}`) });

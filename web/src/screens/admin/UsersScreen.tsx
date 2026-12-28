@@ -30,7 +30,8 @@ import { roleKey } from './labels.js';
 import { SetPasswordButton } from './NewPassword.js';
 import styles from './admin.module.css';
 
-type StatusFilter = 'all' | 'reset_pending' | 'deleted';
+const FILTERS = ['reset_pending', 'unconfirmed', 'deleted'] as const;
+type StatusFilter = 'all' | (typeof FILTERS)[number];
 
 export function UsersScreen() {
   const { t } = useI18n();
@@ -40,9 +41,7 @@ export function UsersScreen() {
   const q = params.get('q') ?? '';
   const roleParam = params.get('role');
   const role = Role.safeParse(roleParam).success ? (roleParam as AdminUser['role']) : undefined;
-  const statusParam = params.get('status');
-  const status: StatusFilter =
-    statusParam === 'reset_pending' || statusParam === 'deleted' ? statusParam : 'all';
+  const status: StatusFilter = FILTERS.find((f) => f === params.get('status')) ?? 'all';
   const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1);
   const size = Math.min(100, Math.max(1, Math.trunc(Number(params.get('size'))) || 20));
 
@@ -144,6 +143,8 @@ export function UsersScreen() {
         options={[
           { value: 'all', label: t('users.everyone') },
           { value: 'reset_pending', label: t('users.waiting', { n: waiting ?? '…' }) },
+          // Who can't sign in with an emailed code yet (D51).
+          { value: 'unconfirmed', label: t('users.unconfirmed') },
           // Deleted accounts are kept (D47), and listed only here.
           { value: 'deleted', label: t('users.statusDeleted') },
         ]}
@@ -273,6 +274,9 @@ function UserRow({
       <td>
         <span className={styles.actions}>
           {user.status === 'reset_pending' && <Chip tone="amber">{t('admin.resetPending')}</Chip>}
+          {user.status !== 'deleted' && !user.emailConfirmed && (
+            <Chip>{t(user.email ? 'users.unconfirmed' : 'users.noEmail')}</Chip>
+          )}
           {user.status === 'deleted' && <Chip>{t('users.statusDeleted')}</Chip>}
           {user.totpEnabled && <Chip tone="green">{t('admin.totpOn')}</Chip>}
           {/* How to pass the new password on (spec §4.3). */}

@@ -4,6 +4,7 @@
  *   node server/dist/cli.js create-sysadmin <username>   first admin, with authenticator set up
  *   node server/dist/cli.js reset-totp <username>        admin lost their authenticator
  *   node server/dist/cli.js set-password <username>      recover any account, including the last admin
+ *   node server/dist/cli.js test-email <address>         check that email works (SMTP_URL, MAIL_FROM)
  *   node server/dist/cli.js seed [--reset]               development data (refused in production)
  *   node server/dist/cli.js migrate                      apply pending migrations (every command does this first)
  *
@@ -125,6 +126,23 @@ async function main(argv: string[]): Promise<void> {
         say(`Password set for ${username}; all their sessions were signed out.`);
         break;
       }
+      case 'test-email': {
+        const to = requireArg(arg, 'test-email <address>');
+        if (!ctx.mailer)
+          throw new AdminToolError('Email is not set up: set SMTP_URL and MAIL_FROM.');
+        try {
+          await ctx.mailer.send({
+            to: [to],
+            subject: 'Cultivation Diary: test email',
+            text: 'Email from the diary works.\n',
+          });
+        } catch (err) {
+          // The provider's answer, e.g. that the app password is wrong; it never holds the password.
+          throw new AdminToolError(`Not sent: ${err instanceof Error ? err.message : 'unknown'}`);
+        }
+        say(`Accepted for ${to} by the mail server. Check that it arrives, and not as spam.`);
+        break;
+      }
       case 'seed': {
         const reset = [arg, ...flags].includes('--reset');
         const result = await seed(ctx, { reset });
@@ -152,7 +170,7 @@ async function main(argv: string[]): Promise<void> {
       }
       default:
         throw new AdminToolError(
-          'Commands: migrate | create-sysadmin <username> | reset-totp <username> | set-password <username> | seed [--reset]',
+          'Commands: migrate | create-sysadmin <username> | reset-totp <username> | set-password <username> | test-email <address> | seed [--reset]',
         );
     }
   } finally {

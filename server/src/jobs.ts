@@ -2,7 +2,7 @@
 import { and, isNotNull, lt, or } from 'drizzle-orm';
 import type { Config } from './config.js';
 import type { AppContext } from './context.js';
-import { activityEvents, captchas, readAudit, sessions } from './db/schema.js';
+import { activityEvents, captchas, readAudit, sessions, signInCodes } from './db/schema.js';
 import { sendDailySummary, sendPendingAlertEmails } from './services/alerts.js';
 import { AUTO_SUBMIT_JOB, runAutoSubmit } from './services/count.js';
 import { AUTO_SUBMIT_HOUR_BEIJING } from './domain/count/schedule.js';
@@ -13,6 +13,9 @@ const DAY = 24 * 60 * 60 * 1000;
 export const ACTIVITY_RETENTION_MS = 90 * DAY;
 /** Ended sessions stay listed a while so a user can see recent sign-outs, then go. */
 export const ENDED_SESSION_RETENTION_MS = 30 * DAY;
+
+/** An expired code can still be exchanged for a new one ("Send again") for a while. */
+export const CODE_RETENTION_MS = 60 * 60 * 1000;
 
 /** Deletes data past its retention period. */
 export async function purgeExpired(ctx: AppContext): Promise<Record<string, number>> {
@@ -39,11 +42,16 @@ export async function purgeExpired(ctx: AppContext): Promise<Record<string, numb
     .delete(captchas)
     .where(lt(captchas.expiresAt, new Date(now)))
     .returning({ id: captchas.id });
+  const oldCodes = await ctx.db
+    .delete(signInCodes)
+    .where(lt(signInCodes.expiresAt, new Date(now - CODE_RETENTION_MS)))
+    .returning({ id: signInCodes.id });
   return {
     events: events.length,
     reads: reads.length,
     sessions: ended.length,
     captchas: oldCaptchas.length,
+    codes: oldCodes.length,
   };
 }
 

@@ -1,0 +1,288 @@
+/**
+ * Signing in with, and confirming, an email by a one-time code (D51, docs/ARCHITECTURE.md §8.19).
+ *
+ * Asking for a sign-in code looks the same from outside whether or not the address has an account: the same answer,
+ * the same limits, the same refusals. Sending happens after the answer is decided and is never waited for, so neither
+ * its time nor its failure tells anyone anything.
+ */
+import { randomUUID } from 'node:crypto';
+import { and, eq, gt, isNull, lt, sql } from 'drizzle-orm';
+import type { FastifyBaseLogger } from 'fastify';
+import {
+  EMAIL_CODE_MINUTES,
+  EMAIL_CODE_RESEND_SECONDS,
+  ErrorCode,
+  type EmailLang,
+} from '@diary/shared';
+import { canEmailCodes, type AppContext } from '../context.js';
+import { signInCodes, users } from '../db/schema.js';
+import { hashAddress, hashCode, sameHash } from '../domain/auth/email-codes.js';
+import { FailureThrottle } from '../domain/auth/throttle.js';
+import { HttpError, rateLimited } from '../http-errors.js';
+import { codeEmail, emailChangedEmail } from '../i18n/codes.js';
+import { findUserByEmail, findUserById, isUniqueViolation, type UserRow } from './users.js';
+
+const MINUTE = 60_000;
+export const MAX_CODE_ATTEMPTS = 5;
+
+/** Counts requests and wrong codes, by address (hashed) or IP. */
+export interface CodeThrottles {
+  readonly addressMinute: FailureThrottle;
+  readonly addressHour: FailureThrottle;
+  readonly ipHour: FailureThrottle;
+  /** Wrong codes per address, over every code sent to it. */
+  readonly wrong: FailureThrottle;
+}
+
+export function createCodeThrottles(clock: () => Date): CodeThrottles {
+  const make = (maxFailures: number, windowMs: number) =>
+    new FailureThrottle({ maxFailures, windowMs }, clock);
+  return {
+    addressMinute: make(1, EMAIL_CODE_RESEND_SECONDS * 1000),
+    addressHour: make(5, 60 * MINUTE),
+    // A class joining together shares one address (spec §4.1); the routes allow ten a minute.
+    ipHour: make(60, 60 * MINUTE),
+    wrong: make(5, 15 * MINUTE),
+  };
+}
+
+const codeInvalid = () => new HttpError(401, ErrorCode.CodeInvalid, 'Wrong or expired code');
+
+/**
+ * Whether an emailed code may sign this account in. Not a SYS_ADMIN (they need their password), not a locked account,
+ * and only a confirmed email, or a new account's: that one is still empty, and the code confirms it.
+ */
+export function mayUseEmailCode(user: UserRow): boolean {
+  return (
+    !user.isSysAdmin &&
+    !user.resetPending &&
+    user.email !== null &&
+    (user.emailVerifiedAt !== null || user.lastLoginAt === null)
+  );
+}
+
+export interface CodeRequest {
+  readonly email: string;
+  readonly lang: EmailLang;
+  readonly ip: string;
+  readonly log: FastifyBaseLogger;
+}
+
+/** Refuses when asked too often, and counts this request. No `await` in between, so simultaneous ones can't both pass. */
+function countRequest(ctx: AppContext, throttles: CodeThrottles, request: CodeRequest): Buffer {
+  if (!canEmailCodes(ctx)) {
+    throw new HttpError(503, ErrorCode.EmailUnavailable, 'This server cannot send email');
+  }
+  const address = hashAddress(ctx.config.sessionSecret, request.email);
+  const key = address.toString('hex');
+  if (
+    throttles.addressMinute.isBlocked(key) ||
+    throttles.addressHour.isBlocked(key) ||
+    throttles.ipHour.isBlocked(request.ip)
+  ) {
+    throw rateLimited();
+  }
+  throttles.addressMinute.recordFailure(key);
+  throttles.addressHour.recordFailure(key);
+  throttles.ipHour.recordFailure(request.ip);
+  return address;
+}
+
+async function issue(
+  ctx: AppContext,
+  kind: 'email' | 'confirm_email',
+  userId: string | null,
+  addressHash: Buffer,
+  request: CodeRequest,
+): Promise<{ id: string }> {
+  const id = randomUUID();
+  const code = ctx.emailCode();
+  const now = ctx.clock();
+  await ctx.db.insert(signInCodes).values({
+    id,
+    kind,
+    userId,
+    addressHash,
+    codeHash: hashCode(ctx.config.sessionSecret, id, code),
+    expiresAt: new Date(now.getTime() + EMAIL_CODE_MINUTES * MINUTE),
+    createdAt: now,
+  });
+  if (userId !== null) sendLater(ctx, request, codeEmail(request.lang, code));
+  return { id };
+}
+
+/** Never logs the address or the code. nodemailer's own messages can hold the address, so only the error's code is. */
+function sendLater(
+  ctx: AppContext,
+  to: Pick<CodeRequest, 'email' | 'log'>,
+  message: { subject: string; text: string },
+): void {
+  ctx.mailer?.send({ to: [to.email.trim()], ...message }).catch((err: unknown) => {
+    const reason = (err as { code?: unknown }).code;
+    to.log.error(
+      { event: 'code_email_failed', reason: typeof reason === 'string' ? reason : 'unknown' },
+      'sending an email about signing in failed',
+    );
+  });
+}
+
+/** Asks for a sign-in code, after the CAPTCHA. */
+export async function requestSignInCode(
+  ctx: AppContext,
+  throttles: CodeThrottles,
+  request: CodeRequest,
+): Promise<{ id: string }> {
+  const address = countRequest(ctx, throttles, request);
+  const user = await findUserByEmail(ctx, request.email);
+  return issue(ctx, 'email', user && mayUseEmailCode(user) ? user.id : null, address, request);
+}
+
+/** "Send again": the earlier request, for the same address, stands in for a CAPTCHA. */
+export async function resendSignInCode(
+  ctx: AppContext,
+  throttles: CodeThrottles,
+  id: string,
+  request: CodeRequest,
+): Promise<{ id: string }> {
+  const [earlier] = await ctx.db
+    .select()
+    .from(signInCodes)
+    .where(and(eq(signInCodes.id, id), eq(signInCodes.kind, 'email'), isNull(signInCodes.usedAt)))
+    .limit(1);
+  const address = hashAddress(ctx.config.sessionSecret, request.email);
+  if (!earlier || !sameHash(earlier.addressHash, address)) throw codeInvalid();
+  return requestSignInCode(ctx, throttles, request);
+}
+
+type CodeRow = typeof signInCodes.$inferSelect;
+
+/** Uses a code up. Null when it is wrong, used, expired or tried too often; each call counts as a try. */
+async function useCode(
+  ctx: AppContext,
+  throttles: CodeThrottles,
+  kind: 'email' | 'confirm_email',
+  entry: { id: string; code: string },
+): Promise<{ row: CodeRow | null; userId: string | null }> {
+  const live = and(
+    eq(signInCodes.id, entry.id),
+    eq(signInCodes.kind, kind),
+    isNull(signInCodes.usedAt),
+    gt(signInCodes.expiresAt, ctx.clock()),
+  );
+  const [row] = await ctx.db
+    .update(signInCodes)
+    .set({ attempts: sql`${signInCodes.attempts} + 1` })
+    .where(and(live, lt(signInCodes.attempts, MAX_CODE_ATTEMPTS)))
+    .returning();
+  if (!row) return { row: null, userId: null };
+  const key = row.addressHash.toString('hex');
+  if (throttles.wrong.isBlocked(key)) throw rateLimited();
+  if (!sameHash(row.codeHash, hashCode(ctx.config.sessionSecret, row.id, entry.code))) {
+    throttles.wrong.recordFailure(key);
+    return { row: null, userId: row.userId };
+  }
+  // Two requests with the right code: one wins.
+  const [used] = await ctx.db
+    .update(signInCodes)
+    .set({ usedAt: ctx.clock() })
+    .where(live)
+    .returning();
+  if (!used) return { row: null, userId: row.userId };
+  throttles.wrong.reset(key);
+  return { row: used, userId: used.userId };
+}
+
+/**
+ * The account a code signs in. Everything is checked again now: since it was sent, the account may have been locked,
+ * deleted, made a SYS_ADMIN or given another email. `onWrong` hears of a failed try on a real account.
+ */
+export async function useSignInCode(
+  ctx: AppContext,
+  throttles: CodeThrottles,
+  entry: { id: string; code: string },
+  onWrong: (user: UserRow) => Promise<void>,
+): Promise<UserRow> {
+  const { row, userId } = await useCode(ctx, throttles, 'email', entry);
+  const user = userId === null ? null : await findUserById(ctx, userId);
+  const stillTheirs =
+    row !== null &&
+    user !== null &&
+    user.email !== null &&
+    mayUseEmailCode(user) &&
+    sameHash(row.addressHash, hashAddress(ctx.config.sessionSecret, user.email));
+  if (!stillTheirs) {
+    if (user) await onWrong(user);
+    throw codeInvalid();
+  }
+  if (user.emailVerifiedAt) return user;
+  const emailVerifiedAt = ctx.clock();
+  await ctx.db.update(users).set({ emailVerifiedAt }).where(eq(users.id, user.id));
+  return { ...user, emailVerifiedAt };
+}
+
+/** The address waiting for its owner to confirm it: a change first, else an unconfirmed email. */
+export function emailToConfirm(user: UserRow): string | null {
+  return user.pendingEmail ?? (user.emailVerifiedAt ? null : user.email);
+}
+
+/** Sends a code to the signed-in person's own unconfirmed email. */
+export async function requestConfirmCode(
+  ctx: AppContext,
+  throttles: CodeThrottles,
+  user: UserRow,
+  request: Omit<CodeRequest, 'email'>,
+): Promise<{ id: string }> {
+  const email = emailToConfirm(user);
+  if (email === null) {
+    throw new HttpError(409, ErrorCode.InvalidTransition, 'No email is waiting to be confirmed');
+  }
+  const address = countRequest(ctx, throttles, { ...request, email });
+  return issue(ctx, 'confirm_email', user.id, address, { ...request, email });
+}
+
+/** Confirms it with the code. A confirmed email it replaces is told, in case its owner didn't do this. */
+export async function confirmEmail(
+  ctx: AppContext,
+  throttles: CodeThrottles,
+  user: UserRow,
+  entry: { id: string; code: string },
+  told: { lang: EmailLang; log: FastifyBaseLogger },
+): Promise<{ user: UserRow; changed: boolean }> {
+  const email = emailToConfirm(user);
+  const { row } = await useCode(ctx, throttles, 'confirm_email', entry);
+  if (
+    !row ||
+    email === null ||
+    row.userId !== user.id ||
+    !sameHash(row.addressHash, hashAddress(ctx.config.sessionSecret, email))
+  ) {
+    throw codeInvalid();
+  }
+  const now = ctx.clock();
+  try {
+    const [updated] = await ctx.db
+      .update(users)
+      .set({ email, emailVerifiedAt: now, pendingEmail: null, updatedAt: now })
+      // Unless it was changed again meanwhile, e.g. on another device.
+      .where(
+        and(
+          eq(users.id, user.id),
+          user.pendingEmail === null
+            ? and(isNull(users.pendingEmail), eq(users.email, email))
+            : eq(users.pendingEmail, email),
+        ),
+      )
+      .returning();
+    if (!updated) throw codeInvalid();
+    const changed = user.emailVerifiedAt !== null;
+    if (changed && user.email !== null) {
+      sendLater(ctx, { email: user.email, log: told.log }, emailChangedEmail(told.lang));
+    }
+    return { user: updated, changed };
+  } catch (err) {
+    if (isUniqueViolation(err, 'users_email_lower_key')) {
+      throw new HttpError(409, ErrorCode.EmailTaken, 'Email already in use');
+    }
+    throw err;
+  }
+}

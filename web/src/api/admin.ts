@@ -41,7 +41,7 @@ const query = (params: Record<string, string | number | undefined>) =>
 export interface UserFilter {
   q?: string;
   role?: AdminUser['role'];
-  status?: AdminUser['status'];
+  status?: AdminUser['status'] | 'unconfirmed';
   page: number;
   size: number;
 }
