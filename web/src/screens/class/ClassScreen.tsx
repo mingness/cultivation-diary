@@ -39,7 +39,7 @@ import { EntryFeed, FeedEntry, WhenNear } from '../diary/EntryFeed.js';
 import feedStyles from '../diary/EntryFeed.module.css';
 import { writePref } from '../../lib/storage.js';
 import { applyFilter, authorsOf, dayCounts, type Author } from '../diary/openFilter.js';
-import { AnnouncementCard } from './AnnouncementCard.js';
+import { FoldableAnnouncement } from './AnnouncementCard.js';
 import { ClassTabs } from './ClassTabs.js';
 import { announcementEditPath, membersPath } from './paths.js';
 import { runs, TAB_PREF, usePlaceNames, useTab } from './places.js';
@@ -427,7 +427,7 @@ function AnnouncementItem({
   return (
     <li className={`${feedStyles.item} ${styles.announcement}`}>
       <WhenNear title={announcement.title || t('entry.untitled')} level={level}>
-        <AnnouncementCard id={announcement.id} unread={announcement.unread} level={level} />
+        <FoldableAnnouncement announcement={announcement} level={level} />
       </WhenNear>
     </li>
   );

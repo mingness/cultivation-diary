@@ -80,7 +80,7 @@ export function useUnreadAnnouncements(enabled: boolean) {
 }
 
 /** One announcement; fetching it records that the caller read it, so the badge is refreshed after. */
-export function useAnnouncement(id: string | null) {
+export function useAnnouncement(id: string | null, enabled = true) {
   const queryClient = useQueryClient();
   return useQuery({
     queryKey: announcementKeys.one(id ?? 'none'),
@@ -89,7 +89,7 @@ export function useAnnouncement(id: string | null) {
       void queryClient.invalidateQueries({ queryKey: announcementKeys.unread });
       return view;
     },
-    enabled: id !== null,
+    enabled: enabled && id !== null,
   });
 }
 
