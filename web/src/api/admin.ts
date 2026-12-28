@@ -14,6 +14,7 @@ import type {
   AlertList,
   AlertStatus,
   BatchDeleteResponse,
+  IssuedCode,
   PasswordSet,
   UpdatedUser,
   UserWithPassword,
@@ -28,7 +29,7 @@ export type Alert = z.infer<typeof AlertList>['alerts'][number];
 export type ActivityEvent = z.infer<typeof ActivityList>['events'][number];
 export type SummaryRow = z.infer<typeof ActivitySummary>['rows'][number];
 
-/** How often the badges (open flags, waiting resets) refresh while signed in. */
+/** How often the badges (open flags, requests for help) refresh while signed in. */
 export const ADMIN_POLL_MS = 60_000;
 
 const query = (params: Record<string, string | number | undefined>) =>
@@ -41,7 +42,7 @@ const query = (params: Record<string, string | number | undefined>) =>
 export interface UserFilter {
   q?: string;
   role?: AdminUser['role'];
-  status?: AdminUser['status'] | 'unconfirmed';
+  status?: AdminUser['status'] | 'unconfirmed' | 'help';
   page: number;
   size: number;
 }
@@ -54,17 +55,13 @@ export function useAdminUsers(filter: UserFilter) {
   });
 }
 
-/** How many accounts wait for a new password (the 用戶 tab's badge). */
-export function useWaitingResets(enabled: boolean) {
+/** How many people have asked for help with signing in (the 用戶 tab's badge). */
+export function useHelpRequests(enabled: boolean) {
   return useQuery({
     queryKey: ['admin', 'users', 'waiting'],
     queryFn: async () =>
-      (
-        await api<z.infer<typeof AdminUserList>>(
-          'GET',
-          '/api/admin/users?status=reset_pending&size=1',
-        )
-      ).total,
+      (await api<z.infer<typeof AdminUserList>>('GET', '/api/admin/users?status=help&size=1'))
+        .total,
     refetchInterval: ADMIN_POLL_MS,
     enabled,
   });
@@ -103,6 +100,14 @@ export const useSetPassword = (id: string) =>
   useAdminWrite((body: NewPassword) =>
     api<z.infer<typeof PasswordSet>>('POST', `/api/admin/users/${id}/password`, body),
   );
+/** Makes someone a sign-in code to pass on. */
+export function useIssueCode(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<IssuedCode>('POST', `/api/admin/users/${id}/code`),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['admin'] }),
+  });
+}
 export const useUserAction = (id: string) =>
   useAdminWrite((action: 'sign-out-all' | 'lock' | 'remove-totp' | 'delete') =>
     action === 'remove-totp'

@@ -71,10 +71,11 @@ export const en: Messages = {
 
   'forgot.title': 'Forgot password',
   'forgot.intro':
-    'Once you submit your username, the account can’t sign in until an administrator sets a new password for you.',
+    'This lets your class admins and administrators know you need help. Your password keeps working if you remember it.',
   'forgot.submit': 'Submit',
-  'forgot.done': 'Sent to the administrators',
-  'forgot.doneDetail': 'Please contact an administrator for your new password.',
+  'forgot.done': 'We’ve let them know',
+  'forgot.doneDetail':
+    'Ask your class admin or an administrator for a sign-in code. If you remember your password, you can still use it.',
 
   'account.title': 'Me',
   'account.appearance': 'Appearance',
@@ -452,7 +453,6 @@ export const en: Messages = {
   'nav.users': 'Users',
   'nav.documents': 'Entries',
 
-  'admin.resetPending': 'Waiting for a new password',
   'users.statusDeleted': 'Deleted',
   'admin.totpOn': 'Authenticator on',
   'admin.actions': 'Actions',
@@ -480,7 +480,7 @@ export const en: Messages = {
   'attention.signOutBody': 'They’ll need to sign in again. Their password stays the same.',
   'attention.lockTitle': 'Lock {name}’s account?',
   'attention.lockBody':
-    'They’re signed out and can’t sign in until you set a new password for them under Users.',
+    'They’re signed out and can’t sign in until you give them a code or set a new password under Users.',
   'attention.signedOut': 'Signed out everywhere.',
   'attention.locked': 'Account locked.',
 
@@ -513,7 +513,6 @@ export const en: Messages = {
   'users.searchHint': '? matches one character, * any',
   'users.role': 'Role',
   'users.allRoles': 'All roles',
-  'users.waiting': '{n} waiting for a password',
   'users.everyone': 'Everyone',
   'users.name': 'Name',
   'users.status': 'Status',
@@ -554,7 +553,7 @@ export const en: Messages = {
   'userForm.security': 'Account security',
   'userForm.newPassword': 'Set a new password',
   'userForm.passwordNote':
-    'This signs the user out of every device, and unlocks the account if it was waiting for a reset.',
+    'A new password signs the user out of every device, and unlocks the account if it was locked.',
   'userForm.removeTotp': 'Remove authenticator',
   'userForm.removeTotpTitle': 'Remove {name}’s authenticator?',
   'userForm.removeTotpBody': 'They’ll set up a new one the next time they sign in.',
@@ -825,8 +824,7 @@ export const en: Messages = {
   'error.day_has_shared_entry': 'You already have an entry there for that day.',
   'error.comment_unpublished':
     'A class admin unpublished this comment. Change it before sending it again.',
-  'error.invalid_credentials':
-    'Wrong username or password, or the account is waiting for a password reset.',
+  'error.invalid_credentials': 'Wrong username, password or code, or the account is locked.',
   'error.captcha_failed': 'The verification answer was wrong or expired. Here’s a new one.',
   'error.username_taken': 'This username is already taken.',
   'error.email_taken': 'This email address is already in use.',
@@ -938,7 +936,7 @@ export const en: Messages = {
   'activity.byUser': 'by {name}',
   'auth.emailOrUsername': 'Email or username',
   'auth.continue': 'Continue',
-  'auth.enterPassword': 'Enter your password',
+  'auth.enterPassword': 'Enter your password or code',
   'auth.usePassword': 'Use a password instead',
   'auth.otherEmail': 'Use another email',
   'auth.otherWay': 'Back to the first step',
@@ -964,6 +962,30 @@ export const en: Messages = {
   'activity.emailChanged': 'replaced the earlier one',
   'error.code_invalid': 'That code is wrong or has expired.',
   'error.email_unavailable': 'This server can’t send emails, so please use your password.',
+  'auth.passwordOrCode': 'Password or code',
+  'issue.button': 'Give code',
+  'issue.title': 'Give {name} a sign-in code?',
+  'issue.body':
+    'The code signs them in without a password, once, within {days} days. It replaces any earlier code. Be sure you’re talking to the right person: anyone with the code can open their diary. They’ll see that you made it.',
+  'issue.unlocks': 'It also unlocks the account, and their old password stops working.',
+  'issue.ready': 'Code for {name}',
+  'issue.once': 'Copy this message and send it to them. It won’t be shown again once closed.',
+  'issue.message':
+    '{app}\n{url}\nUsername: {username}\nCode: {code}\nEnter the code where it asks for your password. It works once, until {until}.',
+  'issue.copy': 'Copy message',
+  'issue.copyFailed': 'Couldn’t copy. Select the text and copy it yourself.',
+  'issue.done': 'I’ve sent it',
+  'issued.title': 'Sign-in codes made for you',
+  'issued.made': '{name} made a sign-in code for your account on {when}.',
+  'issued.used': 'It was used on {device}, {when}.',
+  'issued.unused': 'Not used.',
+  'issued.notYou': 'If you didn’t ask for it, tell an administrator.',
+  'issued.addEmail': 'Add an email under Me and you can sign in without asking next time.',
+  'issued.ok': 'OK',
+  'members.helpRequested': 'Forgot password',
+  'users.help': 'Asked for help ({n})',
+  'users.locked': 'Locked',
+  'activity.kind.code_issued': 'Sign-in code made',
   'members.title': 'Members',
   'members.newest': 'Newest first.',
   'members.joined': 'Joined {when}',

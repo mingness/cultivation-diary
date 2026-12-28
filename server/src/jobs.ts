@@ -1,5 +1,5 @@
 /** The scheduled jobs this server runs (docs/ARCHITECTURE.md §8.5, §8.9). */
-import { and, isNotNull, lt, or } from 'drizzle-orm';
+import { and, isNotNull, lt, ne, or } from 'drizzle-orm';
 import type { Config } from './config.js';
 import type { AppContext } from './context.js';
 import { activityEvents, captchas, readAudit, sessions, signInCodes } from './db/schema.js';
@@ -44,7 +44,16 @@ export async function purgeExpired(ctx: AppContext): Promise<Record<string, numb
     .returning({ id: captchas.id });
   const oldCodes = await ctx.db
     .delete(signInCodes)
-    .where(lt(signInCodes.expiresAt, new Date(now - CODE_RETENTION_MS)))
+    .where(
+      or(
+        and(
+          ne(signInCodes.kind, 'issued'),
+          lt(signInCodes.expiresAt, new Date(now - CODE_RETENTION_MS)),
+        ),
+        // Shown to their owner as long as the activity log tells of them.
+        lt(signInCodes.createdAt, new Date(now - ACTIVITY_RETENTION_MS)),
+      ),
+    )
     .returning({ id: signInCodes.id });
   return {
     events: events.length,

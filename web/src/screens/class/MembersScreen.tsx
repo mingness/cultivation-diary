@@ -1,17 +1,19 @@
 /**
  * A class's Members (D55, FRONTEND.md §4.9), for its leaders and TAs: the invite link, then who is in the class, newest
- * first, so they can check who came in by it and take out a student who shouldn't be there. Leaders and TAs are a
+ * first, so they can check who came in by it and take out a student who shouldn't be there, or
+ * give a code to one who can't sign in (spec §4.3). Leaders and TAs are a
  * SYS_ADMIN's to change, on the class's page under Manage.
  */
 import { useParams } from 'react-router';
 import { ErrorCode, type ClassMember } from '@diary/shared';
-import { useClassMembers, useMemberWrites } from '../../api/classes.js';
+import { useClassMembers, useIssueCodeInClass, useMemberWrites } from '../../api/classes.js';
 import { ApiError } from '../../api/client.js';
 import { useInvite } from '../../api/invites.js';
 import { Avatar } from '../../components/Avatar.js';
 import { Chip } from '../../components/Chip.js';
 import { ConfirmButton } from '../../components/ConfirmButton.js';
 import { DetailHeader } from '../../components/DetailHeader.js';
+import { IssueCodeButton } from '../../components/IssueCode.js';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.js';
 import { useToast } from '../../components/Toast.js';
 import { useI18n } from '../../i18n/index.js';
@@ -62,7 +64,7 @@ export function MembersScreen() {
 
 function MemberRow({
   classId,
-  member: { person, city, role, joinedAt, byLink },
+  member: { person, city, role, joinedAt, byLink, canIssueCode, helpRequested },
 }: {
   classId: string;
   member: ClassMember;
@@ -70,6 +72,7 @@ function MemberRow({
   const { t, lang } = useI18n();
   const toast = useToast();
   const { remove } = useMemberWrites(classId);
+  const issue = useIssueCodeInClass(classId, person.id);
   const linkOpen = Boolean(useInvite(classId).data?.invite);
   const { name } = person;
   const when = formatDateTime(joinedAt, lang);
@@ -88,6 +91,8 @@ function MemberRow({
             .join(' · ')}
         </span>
       </span>
+      {helpRequested && <Chip tone="amber">{t('members.helpRequested')}</Chip>}
+      {canIssueCode && <IssueCodeButton small name={name} issue={issue} />}
       {role === 'student' ? (
         <ConfirmButton
           small

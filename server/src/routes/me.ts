@@ -32,6 +32,7 @@ import { changePassword, listMySessions, revokeMySession, updateMe } from '../se
 import { recordActivity, safely } from '../services/activity.js';
 import { confirmEmail, requestConfirmCode } from '../services/email-codes.js';
 import { countSysAdmins, MIN_SYS_ADMINS } from '../services/admin-users.js';
+import { issuedCodesOf } from '../services/issued-codes.js';
 import { openProfile, openTotpSecret, sealTotpSecret } from '../services/profiles.js';
 import { setSessionMfa, type SessionRow } from '../services/sessions.js';
 import { storageBytesFor } from '../services/storage.js';
@@ -66,6 +67,7 @@ export function meRoutes(
         totpEnabled: user.totpEnabledAt !== null,
         storageBytes: await storageBytesFor(ctx, user.id),
         leaderColour: await leaderColourOf(ctx, user.id),
+        issuedCodes: await issuedCodesOf(ctx, user.id),
       },
       features: {
         translation: ctx.translator !== null,

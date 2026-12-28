@@ -14,6 +14,7 @@ import {
   ClassMemberList,
   ClassMemberParams,
   InviteQuery,
+  IssuedCode,
   OkResponse,
   SaveClassRequest,
   SaveInviteRequest,
@@ -32,11 +33,19 @@ import {
   removeMember,
   renameClass,
 } from '../services/classes.js';
+import { issueInClass } from '../services/issued-codes.js';
+import { codeIssued } from './code-issued.js';
+import type { FailureThrottle } from '../domain/auth/throttle.js';
 import { closeInvite, createInvite, inviteOf, setInvitePlaces } from '../services/invites.js';
 
 const TAG = ['classes'];
 
-export function classRoutes(app: FastifyInstance, ctx: AppContext): void {
+export function classRoutes(
+  app: FastifyInstance,
+  ctx: AppContext,
+  /** Wrong passwords per username. */
+  passwordThrottle: FailureThrottle,
+): void {
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const sysAdmin = requireCapability(Capability.ManageUsers);
   const signedIn = requireAuth();
@@ -190,6 +199,28 @@ export function classRoutes(app: FastifyInstance, ctx: AppContext): void {
         'class member removed',
       );
       return { ok: true as const };
+    },
+  );
+
+  routes.post(
+    '/api/classes/:id/members/:userId/code',
+    {
+      onRequest: signedIn,
+      schema: {
+        tags: TAG,
+        summary:
+          'Make a sign-in code for a student to pass on (spec §4.3), shown once; it replaces an earlier one. ' +
+          'Only for a member whose `canIssueCode` is true; 403 otherwise.',
+        params: ClassMemberParams,
+        response: { 200: IssuedCode },
+      },
+    },
+    async (request, reply) => {
+      reply.header('cache-control', 'no-store');
+      const { id, userId } = request.params;
+      const { user, issued } = await issueInClass(ctx, authOf(request).actor, id, userId);
+      await codeIssued(ctx, request, passwordThrottle, user);
+      return issued;
     },
   );
 

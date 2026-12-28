@@ -35,6 +35,7 @@ const KIND: Record<ActivityKind, MessageKey> = {
   totp_changed: 'activity.kind.totp_changed',
   role_changed: 'activity.kind.role_changed',
   email_confirmed: 'activity.kind.email_confirmed',
+  code_issued: 'activity.kind.code_issued',
   announcement_published: 'activity.kind.announcement_published',
   announcement_reply: 'activity.kind.announcement_reply',
   comment_unpublished: 'activity.kind.comment_unpublished',

@@ -1,5 +1,5 @@
 /**
- * Forgot password (spec §4.3): locks the account until a SYS_ADMIN sets a new password. The answer is the same
+ * Forgot password (spec §4.3): tells the admins, who can give a code. The password goes on working. The answer is the same
  * whether or not the username exists.
  */
 import { useState } from 'react';

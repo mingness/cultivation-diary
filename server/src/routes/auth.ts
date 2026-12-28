@@ -2,7 +2,7 @@
  * Login (password or emailed code), logout and forgot-password (spec §4.1, §4.3).
  *
  * Failed logins say the same thing, and take the same time, whether the username is unknown, the password is
- * wrong or the account is locked pending a reset, so the form can't be used to discover accounts.
+ * wrong or the account is locked, so the form can't be used to discover accounts.
  */
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
@@ -30,6 +30,7 @@ import {
   verifyPassword,
 } from '../domain/auth/passwords.js';
 import type { FailureThrottle } from '../domain/auth/throttle.js';
+import { deviceLabel } from '../domain/auth/sessions.js';
 import { checkTotp } from '../domain/auth/totp.js';
 import { captchaFailed, HttpError, invalidCredentials, rateLimited } from '../http-errors.js';
 import { authOf, clearSessionCookie, requireAuth } from '../plugins/auth.js';
@@ -41,9 +42,10 @@ import {
   useSignInCode,
   type CodeThrottles,
 } from '../services/email-codes.js';
+import { consumeIssuedCode } from '../services/issued-codes.js';
 import { openTotpSecret } from '../services/profiles.js';
 import { passwordOwner } from '../services/admin-passwords.js';
-import { revokeSession, revokeUserSessions, setSessionMfa } from '../services/sessions.js';
+import { revokeSession, setSessionMfa } from '../services/sessions.js';
 import { findUserByLogin } from '../services/users.js';
 import { startSession, toSessionUser } from './start-session.js';
 
@@ -116,7 +118,8 @@ export function authRoutes(
       config: { rateLimit: limits.login },
       schema: {
         tags: AUTH_TAG,
-        summary: 'Sign in with email or username, password and the CAPTCHA answer',
+        summary:
+          'Sign in with email or username, password (or a code an admin issued) and the CAPTCHA answer',
         body: LoginRequest,
         response: { 200: LoginResponse },
       },
@@ -142,7 +145,11 @@ export function authRoutes(
       const passwordOk = user
         ? await verifyPassword(user.passwordHash, password)
         : await verifyAgainstDummy(password);
-      if (!user || !passwordOk || user.resetPending) {
+      const { 'user-agent': userAgent } = request.headers;
+      // An issued code (spec §4.3) goes in the same box, so whoever has one needs no other page.
+      const codeOk =
+        !passwordOk && (await consumeIssuedCode(ctx, user, password, deviceLabel(userAgent)));
+      if (!user || !(passwordOk || codeOk) || user.resetPending) {
         throttles.password.recordFailure(throttleKey);
         request.log.info({ event: 'login_failed' }, 'login failed');
         await recordFailure(passwordOk ? 'locked' : 'password');
@@ -151,7 +158,7 @@ export function authRoutes(
       throttles.password.reset(throttleKey);
 
       const updates: Partial<typeof users.$inferInsert> = {};
-      if (user.passwordHash && needsRehash(user.passwordHash))
+      if (passwordOk && user.passwordHash && needsRehash(user.passwordHash))
         updates.passwordHash = await hashPassword(password);
       // Only now can an older password be checked (D51); the app then reminds them to change it.
       if (user.isSysAdmin) {
@@ -282,7 +289,7 @@ export function authRoutes(
       schema: {
         tags: AUTH_TAG,
         summary:
-          'Lock the account until a SYS_ADMIN sets a new password (spec §4.3). Always answers ok, whether or not the user exists.',
+          'Tell the admins someone needs help signing in (spec §4.3); their password goes on working. Always answers ok, whether or not the user exists.',
         body: ForgotPasswordRequest,
         response: { 200: OkResponse },
       },
@@ -291,16 +298,16 @@ export function authRoutes(
       const { captchaId, captchaAnswer, username } = request.body;
       if (!(await consumeCaptcha(ctx, captchaId, captchaAnswer))) throw captchaFailed();
       const user = await findUserByLogin(ctx, username);
-      // SYS_ADMIN accounts can't be locked from the public form: anyone could lock every admin out. A locked-out
-      // admin is reset by another admin or with the server's command-line tool.
-      // An account with no password (D55) has none to reset, and the lock would stop its emailed codes.
-      if (user && !user.isSysAdmin && !user.resetPending && user.passwordHash !== null) {
+      // Anyone can type a username here, so it must lock nothing. A SYS_ADMIN is helped by another one, outside the app.
+      if (user && !user.isSysAdmin) {
         await ctx.db
           .update(users)
-          .set({ resetPending: true, updatedAt: ctx.clock() })
+          .set({ resetRequestedAt: ctx.clock() })
           .where(eq(users.id, user.id));
-        await revokeUserSessions(ctx, user.id);
-        request.log.info({ event: 'reset_requested', userId: user.id }, 'password reset requested');
+        request.log.info(
+          { event: 'reset_requested', userId: user.id },
+          'help with signing in requested',
+        );
       }
       return { ok: true as const };
     },

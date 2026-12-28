@@ -79,10 +79,11 @@ export const vi: Messages = {
 
   'forgot.title': 'Quên mật khẩu',
   'forgot.intro':
-    'Sau khi bạn gửi tên đăng nhập, tài khoản sẽ không đăng nhập được cho đến khi quản trị viên đặt mật khẩu mới cho bạn.',
+    'Quản lý lớp và quản trị viên sẽ biết bạn cần giúp. Nếu nhớ ra mật khẩu, bạn vẫn dùng được.', // D51, for the reviewer
   'forgot.submit': 'Gửi',
-  'forgot.done': 'Đã gửi đến quản trị viên',
-  'forgot.doneDetail': 'Vui lòng liên hệ quản trị viên để nhận mật khẩu mới.',
+  'forgot.done': 'Đã báo cho họ', // D51, for the reviewer
+  'forgot.doneDetail':
+    'Hãy xin quản lý lớp hoặc quản trị viên một mã đăng nhập. Nếu nhớ ra mật khẩu, bạn vẫn dùng được.', // D51, for the reviewer
 
   'account.title': 'Tôi',
   'account.appearance': 'Giao diện',
@@ -477,7 +478,6 @@ export const vi: Messages = {
   'nav.users': 'Người dùng',
   'nav.documents': 'Bài viết',
 
-  'admin.resetPending': 'Đang chờ mật khẩu mới',
   'users.statusDeleted': 'Đã xóa', // D47, for the reviewer
   'admin.totpOn': 'Đã bật xác thực',
   'admin.actions': 'Thao tác',
@@ -505,7 +505,7 @@ export const vi: Messages = {
   'attention.signOutBody': 'Họ sẽ cần đăng nhập lại. Mật khẩu vẫn giữ nguyên.',
   'attention.lockTitle': 'Khóa tài khoản của {name}?',
   'attention.lockBody':
-    'Họ bị đăng xuất và không đăng nhập được cho đến khi bạn đặt mật khẩu mới cho họ trong mục Người dùng.',
+    'Họ bị đăng xuất và không đăng nhập được cho đến khi bạn cấp mã hoặc đặt mật khẩu mới cho họ trong mục Người dùng.', // D51, for the reviewer
   'attention.signedOut': 'Đã đăng xuất mọi nơi.',
   'attention.locked': 'Đã khóa tài khoản.',
 
@@ -538,7 +538,6 @@ export const vi: Messages = {
   'users.searchHint': '? thay cho một ký tự, * thay cho bất kỳ',
   'users.role': 'Vai trò',
   'users.allRoles': 'Mọi vai trò',
-  'users.waiting': '{n} đang chờ mật khẩu',
   'users.everyone': 'Tất cả',
   'users.name': 'Họ tên',
   'users.status': 'Trạng thái',
@@ -580,7 +579,7 @@ export const vi: Messages = {
   'userForm.security': 'Bảo mật tài khoản',
   'userForm.newPassword': 'Đặt mật khẩu mới',
   'userForm.passwordNote':
-    'Việc này đăng xuất người dùng khỏi mọi thiết bị, và mở khóa tài khoản nếu đang chờ đặt lại mật khẩu.',
+    'Mật khẩu mới đăng xuất người dùng khỏi mọi thiết bị, và mở khóa tài khoản nếu đang bị khóa.', // D51, for the reviewer
   'userForm.removeTotp': 'Gỡ ứng dụng xác thực',
   'userForm.removeTotpTitle': 'Gỡ ứng dụng xác thực của {name}?',
   'userForm.removeTotpBody': 'Họ sẽ cài đặt ứng dụng mới vào lần đăng nhập tới.',
@@ -862,8 +861,7 @@ export const vi: Messages = {
   'error.day_has_entry': 'Bạn đã có bài hôm nay, nên bài đã được mở.', // D43, for the reviewer
   'error.day_has_shared_entry': 'Bạn đã có một bài ở đó cho ngày đó.', // D53, for the reviewer
   'error.comment_unpublished': 'Người quản lý lớp đã gỡ lời phê này. Hãy sửa trước khi gửi lại.', // D44, for the reviewer
-  'error.invalid_credentials':
-    'Sai tên đăng nhập hoặc mật khẩu, hoặc tài khoản đang chờ đặt lại mật khẩu.',
+  'error.invalid_credentials': 'Sai tên đăng nhập, mật khẩu hoặc mã, hoặc tài khoản đang bị khóa.', // D51, for the reviewer
   'error.captcha_failed': 'Câu trả lời xác minh sai hoặc đã hết hạn. Đây là hình mới.',
   'error.username_taken': 'Tên đăng nhập này đã có người dùng.',
   'error.email_taken': 'Địa chỉ email này đã được dùng.',
@@ -973,7 +971,7 @@ export const vi: Messages = {
   'activity.byUser': 'bởi {name}', // D50/D51, for the reviewer
   'auth.emailOrUsername': 'Email hoặc tên đăng nhập', // D51, for the reviewer
   'auth.continue': 'Tiếp tục', // D51, for the reviewer
-  'auth.enterPassword': 'Nhập mật khẩu', // D51, for the reviewer
+  'auth.enterPassword': 'Nhập mật khẩu hoặc mã', // D51, for the reviewer
   'auth.usePassword': 'Dùng mật khẩu', // D51, for the reviewer
   'auth.otherEmail': 'Dùng email khác', // D51, for the reviewer
   'auth.otherWay': 'Quay lại bước đầu', // D51, for the reviewer
@@ -999,6 +997,30 @@ export const vi: Messages = {
   'activity.emailChanged': 'thay cho email trước', // D51, for the reviewer
   'error.code_invalid': 'Mã không đúng hoặc đã hết hạn.', // D51, for the reviewer
   'error.email_unavailable': 'Máy chủ này không gửi được email, vui lòng dùng mật khẩu.', // D51, for the reviewer
+  'auth.passwordOrCode': 'Mật khẩu hoặc mã', // D51, for the reviewer
+  'issue.button': 'Cấp mã', // D51, for the reviewer
+  'issue.title': 'Cấp mã đăng nhập cho {name}?', // D51, for the reviewer
+  'issue.body':
+    'Mã giúp họ đăng nhập không cần mật khẩu, một lần, trong vòng {days} ngày, và thay cho mã trước đó. Hãy chắc chắn bạn đang liên lạc đúng người: ai có mã đều mở được nhật ký của họ. Họ sẽ thấy mã do bạn cấp.', // D51, for the reviewer
+  'issue.unlocks': 'Mã cũng mở khóa tài khoản, và mật khẩu cũ không dùng được nữa.', // D51, for the reviewer
+  'issue.ready': 'Mã cho {name}', // D51, for the reviewer
+  'issue.once': 'Hãy sao chép tin nhắn này và gửi cho họ. Sau khi đóng sẽ không hiện lại.', // D51, for the reviewer
+  'issue.message':
+    '{app}\n{url}\nTên đăng nhập: {username}\nMã: {code}\nNhập mã vào ô mật khẩu. Mã dùng được một lần, đến {until}.', // D51, for the reviewer
+  'issue.copy': 'Sao chép tin nhắn', // D51, for the reviewer
+  'issue.copyFailed': 'Không sao chép được. Hãy chọn đoạn chữ và tự sao chép.', // D51, for the reviewer
+  'issue.done': 'Tôi đã gửi', // D51, for the reviewer
+  'issued.title': 'Mã đăng nhập đã cấp cho bạn', // D51, for the reviewer
+  'issued.made': '{name} đã cấp một mã đăng nhập cho tài khoản của bạn lúc {when}.', // D51, for the reviewer
+  'issued.used': 'Mã đã được dùng trên {device}, {when}.', // D51, for the reviewer
+  'issued.unused': 'Chưa dùng.', // D51, for the reviewer
+  'issued.notYou': 'Nếu bạn không yêu cầu, hãy báo cho quản trị viên.', // D51, for the reviewer
+  'issued.addEmail': 'Thêm email trong mục Tôi để lần sau tự đăng nhập.', // D51, for the reviewer
+  'issued.ok': 'Đã hiểu', // D51, for the reviewer
+  'members.helpRequested': 'Quên mật khẩu', // D51, for the reviewer
+  'users.help': 'Cần giúp ({n})', // D51, for the reviewer
+  'users.locked': 'Đã khóa', // D51, for the reviewer
+  'activity.kind.code_issued': 'Đã cấp mã đăng nhập', // D51, for the reviewer
   'members.title': 'Thành viên', // D55, for the reviewer
   'members.newest': 'Người mới nhất ở trên cùng.', // D55, for the reviewer
   'members.joined': 'Vào lớp {when}', // D55, for the reviewer

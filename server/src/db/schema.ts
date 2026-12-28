@@ -71,7 +71,9 @@ export const users = pgTable(
      * sign-in does it. The app then asks them to change it.
      */
     passwordOutdated: boolean('password_outdated').notNull().default(false),
-    /** Forgot-password lock-out (spec §4.3): login is refused until a SYS_ADMIN sets a new password. */
+    /** They pressed Forgot password (spec §4.3): their admins see it. It locks nothing; the next sign-in clears it. */
+    resetRequestedAt: timestamptz('reset_requested_at'),
+    /** Locked by a SYS_ADMIN: nothing signs in until one sets a new password or issues a code. */
     resetPending: boolean('reset_pending').notNull().default(false),
     /** TOTP secret, encrypted with the user's profile DEK. */
     totpSecretCt: bytea('totp_secret_ct'),
@@ -157,7 +159,7 @@ export const captchas = pgTable(
   (t) => [index('captchas_expires_idx').on(t.expiresAt)],
 );
 
-/** `issued` and `device` come with slice 52. */
+/** `issued` codes are passed on by an admin (services/issued-codes.ts); `device` isn't used yet. */
 export const signInCodeKindEnum = pgEnum('sign_in_code_kind', [
   'email',
   'confirm_email',
@@ -182,9 +184,17 @@ export const signInCodes = pgTable(
     attempts: smallint('attempts').notNull().default(0),
     expiresAt: timestamptz('expires_at').notNull(),
     usedAt: timestamptz('used_at'),
+    /** For an `issued` code: the admin who made it, and the device that used it, for its owner to see. */
+    issuedBy: uuid('issued_by').references(() => users.id, { onDelete: 'set null' }),
+    usedDevice: text('used_device'),
     createdAt: timestamptz('created_at').notNull(),
   },
-  (t) => [index('sign_in_codes_expires_idx').on(t.expiresAt)],
+  (t) => [
+    index('sign_in_codes_expires_idx').on(t.expiresAt),
+    index('sign_in_codes_issued_idx')
+      .on(t.userId)
+      .where(sql`${t.kind} = 'issued'`),
+  ],
 );
 
 // ---------------------------------------------------------------------------------------------------------
@@ -208,6 +218,7 @@ export const activityKindEnum = pgEnum('activity_kind', [
   'comment_unpublished',
   'role_changed',
   'email_confirmed',
+  'code_issued',
 ]);
 
 export const activityEvents = pgTable(
@@ -342,6 +353,8 @@ export const classMembers = pgTable(
     joinedAt: timestamptz('joined_at').notNull(),
     /** The link they joined with, if any. */
     inviteId: uuid('invite_id').references(() => classInvites.id, { onDelete: 'set null' }),
+    /** The class admin who added them by username; null when a SYS_ADMIN did, or by link. See `classAdminMayIssue`. */
+    addedBy: uuid('added_by').references(() => users.id, { onDelete: 'set null' }),
   },
   (t) => [
     primaryKey({ columns: [t.classId, t.userId] }),

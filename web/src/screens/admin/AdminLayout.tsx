@@ -4,7 +4,7 @@
  * second (spec §2). Detail screens have a back button instead of the menu.
  */
 import { Link, NavLink, Outlet } from 'react-router';
-import { useAlertStatus, useWaitingResets } from '../../api/admin.js';
+import { useAlertStatus, useHelpRequests } from '../../api/admin.js';
 import { useReminders } from '../../api/session.js';
 import { useRouteFlag } from '../../components/AppShell.js';
 import { Notice } from '../../components/Notice.js';
@@ -16,7 +16,7 @@ export function AdminLayout() {
   const isDetail = useRouteFlag('detail');
   const { secondSysAdmin } = useReminders();
   const alerts = useAlertStatus().data?.openCount ?? 0;
-  const resets = useWaitingResets(true).data ?? 0;
+  const resets = useHelpRequests(true).data ?? 0;
   const sections: { to: string; label: MessageKey; waiting: number }[] = [
     { to: '/admin/attention', label: 'nav.attention', waiting: alerts },
     { to: '/admin/users', label: 'nav.users', waiting: resets },

@@ -14,6 +14,7 @@ import { ApiError } from '../../api/client.js';
 import {
   useAdminUser,
   useCreateUser,
+  useIssueCode,
   useUpdateUser,
   useUserAction,
   type AdminUser,
@@ -26,6 +27,7 @@ import { ConfirmButton } from '../../components/ConfirmButton.js';
 import { DetailHeader } from '../../components/DetailHeader.js';
 import { CheckboxRow, TextField } from '../../components/Field.js';
 import { Notice } from '../../components/Notice.js';
+import { IssueCodeButton } from '../../components/IssueCode.js';
 import { PasswordReveal } from '../../components/PasswordReveal.js';
 import { ErrorState, LoadingState } from '../../components/States.js';
 import { useToast } from '../../components/Toast.js';
@@ -393,6 +395,7 @@ function Security({ user, isMe }: { user: AdminUser; isMe: boolean }) {
   const toast = useToast();
   const navigate = useNavigate();
   const act = useUserAction(user.id);
+  const issue = useIssueCode(user.id);
   const name = user.displayName;
   const run = (
     action: 'sign-out-all' | 'lock' | 'remove-totp' | 'delete',
@@ -413,6 +416,9 @@ function Security({ user, isMe }: { user: AdminUser; isMe: boolean }) {
         <h2 id="security-heading">{t('userForm.security')}</h2>
         <p className={styles.muted}>{t('userForm.passwordNote')}</p>
         <div className={styles.actions}>
+          {!user.isSysAdmin && (
+            <IssueCodeButton name={name} issue={issue} locked={user.status === 'reset_pending'} />
+          )}
           <SetPasswordButton user={user} />
           {user.totpEnabled && !isMe && (
             <ConfirmButton

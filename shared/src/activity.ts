@@ -28,6 +28,8 @@ export const ActivityKind = z.enum([
   'role_changed',
   /** They confirmed their email with a code; detail {changed}: it replaced a confirmed one. Never the address. */
   'email_confirmed',
+  /** An admin made a code that signs them in; detail {byUser}. */
+  'code_issued',
 ]);
 export type ActivityKind = z.infer<typeof ActivityKind>;
 

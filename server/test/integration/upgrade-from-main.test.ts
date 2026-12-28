@@ -1,5 +1,5 @@
 /**
- * Servers hold real data on older schemas: main's was up to 0014, the test server's is up to 0023 (2026-12-27).
+ * Servers hold real data on older schemas: main's was up to 0014, the live server's up to 0030 (2026-12-28).
  * Fresh test databases never hold what a live one can, such as several entries by one writer on one day from before D43, so these build the older schema,
  * fill it, and apply the rest of the migrations as the server does at start.
  */
@@ -308,5 +308,28 @@ it('stores being a SYS_ADMIN apart from the class role, which their classes deci
     { username: 'admin.led', role: 'COURSE_LEADER', admin: true, hash: 'h' },
     { username: 'gone', role: 'NORMAL_USER', admin: false, hash: null },
     { username: 'leader', role: 'COURSE_LEADER', admin: false, hash: 'h' },
+  ]);
+});
+
+it('lists whoever is locked for the admins to help, and keeps them locked', async () => {
+  const testDb = await databaseAt('0030_class_invites');
+  const db = testDb.database.db;
+  const blob = Buffer.from('x');
+  const at = '2026-12-20T01:00:00Z';
+  for (const [name, locked] of [
+    ['waiting', true],
+    ['fine', false],
+  ] as const) {
+    await db.execute(sql`
+      INSERT INTO users (id, username, role, password_hash, profile_ct, profile_nonce, profile_dek_wrapped,
+        reset_pending, updated_at)
+      VALUES (${randomUUID()}, ${name}, 'NORMAL_USER', 'h', ${blob}, ${blob}, ${blob}, ${locked}, ${at})`);
+  }
+  await runMigrations(testDb.database, migrationsDir);
+  const { rows } = await db.execute(sql`
+    SELECT username, reset_pending AS locked, reset_requested_at IS NOT NULL AS help FROM users ORDER BY username`);
+  expect(rows).toEqual([
+    { username: 'fine', locked: false, help: false },
+    { username: 'waiting', locked: true, help: true },
   ]);
 });

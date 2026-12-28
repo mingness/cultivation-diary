@@ -93,7 +93,7 @@ test(
     await expect(page.getByLabel(t('totp.code'))).toBeVisible();
     await check();
     await page.getByRole('button', { name: t('auth.usePassword') }).click();
-    await page.getByLabel(t('auth.password'), { exact: true }).fill(SEED_PASSWORD);
+    await page.getByLabel(t('auth.passwordOrCode'), { exact: true }).fill(SEED_PASSWORD);
     await page.getByLabel(t('auth.captchaAnswer')).fill('3');
     await check();
     await page.getByRole('button', { name: t('auth.login'), exact: true }).click();
@@ -155,7 +155,7 @@ test.describe('administrators', () => {
     await startSignIn(page, t, 'admin.main@example.com');
     await expect(page.getByLabel(t('totp.code'))).toBeVisible();
     await page.getByRole('button', { name: t('auth.usePassword') }).click();
-    await page.getByLabel(t('auth.password'), { exact: true }).fill(SEED_PASSWORD);
+    await page.getByLabel(t('auth.passwordOrCode'), { exact: true }).fill(SEED_PASSWORD);
     await page.getByLabel(t('auth.captchaAnswer')).fill('3');
     await page.getByRole('button', { name: t('auth.login'), exact: true }).click();
     await expect(page.getByRole('heading', { name: t('totp.title') })).toBeVisible();
@@ -216,7 +216,7 @@ test.describe('forgot password', () => {
     await page.goto('/login');
     await startSignIn(page, t, unusedUsername('nobody'));
     await page.getByRole('link', { name: t('auth.toForgot') }).click();
-    // An unknown name gets the same answer, which keeps the test from locking a seeded account.
+    // An unknown name gets the same answer, which keeps the seeded accounts out of the admins' list.
     await page.getByLabel(t('auth.emailOrUsername')).fill(unusedUsername('nobody'));
     await page.getByLabel(t('auth.captchaAnswer')).fill('3');
     await page.getByRole('button', { name: t('forgot.submit') }).click();

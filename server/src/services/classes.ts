@@ -32,6 +32,7 @@ import {
   type Actor,
   type DocumentFacts,
 } from '../domain/authz/policy.js';
+import { classAdminMayIssue } from '../domain/auth/issued-codes.js';
 import type { HighestRole } from '../domain/authz/roles.js';
 import { forbidden, HttpError } from '../http-errors.js';
 import type { RoleChange } from './activity.js';
@@ -206,11 +207,16 @@ async function putMember(
   userId: string,
   role: ClassRole,
   joinedAt: Date,
+  /** The class admin adding them; null for a SYS_ADMIN, who also vouches for someone already there. */
+  addedBy: string | null,
 ): Promise<void> {
   await tx
     .insert(classMembers)
-    .values({ classId, userId, role, joinedAt })
-    .onConflictDoUpdate({ target: [classMembers.classId, classMembers.userId], set: { role } });
+    .values({ classId, userId, role, joinedAt, addedBy })
+    .onConflictDoUpdate({
+      target: [classMembers.classId, classMembers.userId],
+      set: { role, ...(addedBy === null ? { addedBy } : {}) },
+    });
 }
 
 /**
@@ -242,7 +248,7 @@ export async function placeUser(
   }
   const chosen = real.find((c) => c.id === place);
   if (!chosen) throw classNotFound();
-  await putMember(tx, chosen.id, userId, target, now);
+  await putMember(tx, chosen.id, userId, target, now, null);
   return mine.get(chosen.id) === target ? null : chosen.name;
 }
 
@@ -393,6 +399,12 @@ export async function classMembersOf(ctx: AppContext, actor: Actor, id: string) 
       role: classMembers.role,
       joinedAt: classMembers.joinedAt,
       inviteId: classMembers.inviteId,
+      addedBy: classMembers.addedBy,
+      highestRole: users.highestRole,
+      isSysAdmin: users.isSysAdmin,
+      resetPending: users.resetPending,
+      resetRequestedAt: users.resetRequestedAt,
+      emailVerifiedAt: users.emailVerifiedAt,
     })
     .from(classMembers)
     .innerJoin(users, eq(users.id, classMembers.userId))
@@ -405,6 +417,7 @@ export async function classMembersOf(ctx: AppContext, actor: Actor, id: string) 
     const person = people.get(m.userId);
     if (!person) return [];
     const { role, joinedAt, inviteId } = m;
+    const canIssueCode = classAdminMayIssue(m, m);
     return [
       {
         person,
@@ -412,6 +425,8 @@ export async function classMembersOf(ctx: AppContext, actor: Actor, id: string) 
         role,
         joinedAt: joinedAt.toISOString(),
         byLink: inviteId !== null,
+        canIssueCode,
+        helpRequested: canIssueCode && m.resetRequestedAt !== null,
       },
     ];
   });
@@ -452,7 +467,7 @@ export async function addMember(
       throw new HttpError(409, ErrorCode.AlreadyMember, 'Already in the class with another role');
     }
     const now = ctx.clock();
-    await putMember(tx, classId, user.id, input.role, now);
+    await putMember(tx, classId, user.id, input.role, now, admin ? null : actor.id);
     const changes = current === input.role ? [] : [{ user, role: input.role, className }];
     return { userId: user.id, changes, roleChanged: await syncRole(tx, user.id, now) };
   });

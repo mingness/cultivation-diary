@@ -336,12 +336,12 @@ function PasswordStep({
         value={username}
       />
       <PasswordField
-        label={t('auth.password')}
+        label={t('auth.passwordOrCode')}
         autoComplete="current-password"
         autoFocus
         value={password}
         onChange={(e) => setPassword(e.target.value)}
-        error={required(password, t('auth.password'))}
+        error={required(password, t('auth.passwordOrCode'))}
       />
       {askCaptcha && (
         <CaptchaField

@@ -176,11 +176,11 @@ export async function buildApp({
   authRoutes(app, ctx, limits, throttles);
   meRoutes(app, ctx, limits, throttles);
   peopleRoutes(app, ctx);
-  adminUserRoutes(app, ctx);
+  adminUserRoutes(app, ctx, throttles.password);
   adminActivityRoutes(app, ctx);
   adminDocumentRoutes(app, ctx);
   adminAnnouncementRoutes(app, ctx);
-  classRoutes(app, ctx);
+  classRoutes(app, ctx, throttles.password);
   joinRoutes(app, ctx, limits, throttles.codes);
   documentRoutes(app, ctx);
   announcementRoutes(app, ctx);

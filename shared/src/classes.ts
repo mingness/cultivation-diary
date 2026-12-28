@@ -53,6 +53,10 @@ export const ClassMember = z.object({
   joinedAt: z.iso.datetime(),
   /** They used an invite link (D55). */
   byLink: z.boolean(),
+  /** The caller may make them a sign-in code (spec §4.3). */
+  canIssueCode: z.boolean(),
+  /** They pressed Forgot password and haven't signed in since; only told of those the caller can help. */
+  helpRequested: z.boolean(),
 });
 export type ClassMember = z.infer<typeof ClassMember>;
 /** A class's members, for its admins and SYS_ADMINs: leaders, TAs, then students, by name. */

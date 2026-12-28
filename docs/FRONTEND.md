@@ -132,6 +132,7 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 > - **Step 2, phone:** a field for the issued or device code, and "No code? Ask your class admin."
 > - Code fields ignore spaces and case, and use `autocomplete="one-time-code"`.
 > - Forgot password goes.
+> - **Slice 52a** (built 2026-12-28): the password's box also takes a code from an admin ("Password or code").
 >
 > **Slice 52** adds "I don't use email" to `/join`, which swaps Email for Phone number.
 
@@ -158,7 +159,7 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
   so it never replaces a screen someone is writing on.
 - **Errors** show inline above the button, and a failed CAPTCHA reloads the image.
 - **TOTP step:** if the account needs a second factor (SYS_ADMIN), a second step asks for the 6-digit code.
-- **Forgot password:** email or username, then the confirmation "已經提交給管理員".
+- **Forgot password:** email or username, then that the admins know, and that a remembered password still works.
 - **API:** `GET captcha → {id, svg}`; `POST login → {user, needsTotp?}`; `POST login/totp`;
   `POST forgot-password`.
 
@@ -313,12 +314,14 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
   browsers can install).
 - **Rows:** change password (a sheet), 登出.
 - **SYS_ADMIN:** an authenticator section.
-- **Phase M (D51):** Add a device (shows a code, with its time left); a notice when a sign-in code was issued,
-  by whom, and which device used it; a changed email asks for the code sent to it. Change password only for a SYS_ADMIN;
+- **Codes made for me** (slice 52a): who made each and which device used it, here and as a banner on every device until OK.
+- **Phase M (D51):** Add a device (shows a code, with its time left); a changed email asks for the code sent to it. Change password only for a SYS_ADMIN;
   the username is no longer shown. City (D56) is under Name, from slice 48.
 - **Class admins (D55):** Members, a button in the class's tab (`/class/:id/members`): the invite link (`InvitePanel`, also on a
   SYS_ADMIN's page for the class): how many people can join, a large QR code, "23 of 35 joined" kept fresh, Save as image, Copy link,
-  Close link; then the members, newest first, with City and when they joined, and Remove for students. With slice 52: Waiting
+  Close link; then the members, newest first, with City and when they joined, and Remove for students. A student who can't be
+  emailed a code has Give code (`IssueCodeButton`, also in the user list and form): a confirmation, then a message to copy, shown
+  once; Forgot password marks who asked. With slice 52b: Waiting
   to join (Name, City, phone, Give code, Decline) with a badge on the tab.
 - **API:** `GET/PUT me` (including `fontSize`, `theme`, `palette`), `POST me/password`, `GET/DELETE me/sessions`,
   `POST me/totp/*`.
