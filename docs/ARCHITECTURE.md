@@ -1383,7 +1383,7 @@ English (D45, 2026-12-10; was 繁體中文; not built yet) and the choice is rem
   character-by-character one reads wrongly (登出 must be 退出登录; 注销 means deleting an account). Drafted from
   zh-Hant and waiting for a reader's review; a change to one Chinese table needs the same change in the other.
   Only the interface changes script: what people write is shown as written, and 翻譯 converts it on request.
-- **The switch** shows four short labels (繁 · 简 · EN · VI, full names as tooltips) instead of full names,
+- **The switch** shows four short labels (繁體 · 简体 · EN · VI, full names as tooltips) instead of full names,
   so it still fits at 360 px and 22 px text.
 - **Fonts:** `:root:lang(zh-Hans)` puts the mainland (SC) fonts first. `:root:lang(vi)` uses the Latin stack (like `:lang(en)`), because CJK fonts' Latin glyphs handle
   stacked diacritics (ệ, ở) poorly. Vietnamese text read in the Chinese interface still falls back to the CJK

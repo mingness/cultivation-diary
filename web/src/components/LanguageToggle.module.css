@@ -13,6 +13,7 @@
   border: 0;
   background: transparent;
   color: var(--muted);
+  font-size: var(--text-sm);
   cursor: pointer;
   white-space: nowrap;
 }

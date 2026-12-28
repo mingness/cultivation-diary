@@ -19,6 +19,22 @@
   margin-right: auto;
 }
 
+/* Narrow phones at a large text size: the language switch takes its own line rather than break the name mid-word. */
+@media (max-width: 400px) {
+  .header {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .brand {
+    flex: 1 1 auto;
+    /* The width of its longest word decides whether both fit; it then grows into the room there is. */
+    width: min-content;
+    overflow-wrap: break-word;
+    text-wrap: balance;
+  }
+}
+
 .main {
   width: 100%;
   max-width: var(--content-width);

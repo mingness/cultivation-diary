@@ -111,8 +111,8 @@ meaning. Light / dark:
   "Go Diary" from the count page is simply the 日記 tab.
 - The language switch (spec §10.1) sits top right on every screen and shows every offered language, the one in
   use highlighted (changed 2026-10-15: the content is mostly Chinese either way, so users need to see which is
-  on). With four languages it reads 繁 · 简 · EN · VI, the full name as each button's tooltip, so it still fits at
-  360 px and 22 px text. Vietnamese (D34) is offered ahead of its wording review (changed 2026-11-14).
+  on). With four languages it reads 繁體 · 简体 · EN · VI, the full name as each button's tooltip, so it still fits at
+  360 px; at 22 px text it moves to its own line when the app's name needs the room. Vietnamese (D34) is offered ahead of its wording review (changed 2026-11-14).
 - Between 768 and 1024 px, the tab bar stays and the leader and admin screens use two panes instead of three.
 - Detail screens (editor, entry, comment) replace the tab bar with a back button. The back button and the
   browser/phone back always return to the list you came from, at the same month and scroll position.
