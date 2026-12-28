@@ -24,12 +24,16 @@ import { findUserByEmail, findUserById, isUniqueViolation, type UserRow } from '
 
 const MINUTE = 60_000;
 export const MAX_CODE_ATTEMPTS = 5;
+/** Codes an hour that even the smallest invite link may ask for. */
+const MIN_INVITE_CODES = 10;
 
 /** Counts requests and wrong codes, by address (hashed) or IP. */
 export interface CodeThrottles {
   readonly addressMinute: FailureThrottle;
   readonly addressHour: FailureThrottle;
   readonly ipHour: FailureThrottle;
+  /** Codes asked for through one invite link (D55), in place of `ipHour`. */
+  readonly inviteHour: FailureThrottle;
   /** Wrong codes per address, over every code sent to it. */
   readonly wrong: FailureThrottle;
 }
@@ -40,13 +44,14 @@ export function createCodeThrottles(clock: () => Date): CodeThrottles {
   return {
     addressMinute: make(1, EMAIL_CODE_RESEND_SECONDS * 1000),
     addressHour: make(5, 60 * MINUTE),
-    // A class joining together shares one address (spec §4.1); the routes allow ten a minute.
     ipHour: make(60, 60 * MINUTE),
+    // `inviteAllowance` is the real limit; this is only the least any link gets.
+    inviteHour: make(MIN_INVITE_CODES, 60 * MINUTE),
     wrong: make(5, 15 * MINUTE),
   };
 }
 
-const codeInvalid = () => new HttpError(401, ErrorCode.CodeInvalid, 'Wrong or expired code');
+export const codeInvalid = () => new HttpError(401, ErrorCode.CodeInvalid, 'Wrong or expired code');
 
 /**
  * Whether an emailed code may sign this account in. Not a SYS_ADMIN (they need their password), not a locked account,
@@ -61,6 +66,8 @@ export function mayUseEmailCode(user: UserRow): boolean {
   );
 }
 
+type EmailedKind = 'email' | 'confirm_email' | 'join';
+
 export interface CodeRequest {
   readonly email: string;
   readonly lang: EmailLang;
@@ -68,8 +75,17 @@ export interface CodeRequest {
   readonly log: FastifyBaseLogger;
 }
 
-/** Refuses when asked too often, and counts this request. No `await` in between, so simultaneous ones can't both pass. */
-function countRequest(ctx: AppContext, throttles: CodeThrottles, request: CodeRequest): Buffer {
+/**
+ * Refuses when asked too often, and counts this request. A class joining together shares one connection, so codes for an
+ * invite link are counted by link instead: twice its places an hour leaves room for mistakes. No `await` in between, so
+ * simultaneous ones can't both pass.
+ */
+export function countRequest(
+  ctx: AppContext,
+  throttles: CodeThrottles,
+  request: CodeRequest,
+  invite?: { readonly id: string; readonly places: number },
+): Buffer {
   if (!canEmailCodes(ctx)) {
     throw new HttpError(503, ErrorCode.EmailUnavailable, 'This server cannot send email');
   }
@@ -78,22 +94,27 @@ function countRequest(ctx: AppContext, throttles: CodeThrottles, request: CodeRe
   if (
     throttles.addressMinute.isBlocked(key) ||
     throttles.addressHour.isBlocked(key) ||
-    throttles.ipHour.isBlocked(request.ip)
+    (invite
+      ? throttles.inviteHour.isBlocked(invite.id, Math.max(MIN_INVITE_CODES, 2 * invite.places))
+      : throttles.ipHour.isBlocked(request.ip))
   ) {
     throw rateLimited();
   }
   throttles.addressMinute.recordFailure(key);
   throttles.addressHour.recordFailure(key);
-  throttles.ipHour.recordFailure(request.ip);
+  if (invite) throttles.inviteHour.recordFailure(invite.id);
+  else throttles.ipHour.recordFailure(request.ip);
   return address;
 }
 
-async function issue(
+/** Stores a code and, if `send`, emails it. Unsent, it looks the same from outside. */
+export async function issue(
   ctx: AppContext,
-  kind: 'email' | 'confirm_email',
+  kind: EmailedKind,
   userId: string | null,
   addressHash: Buffer,
   request: CodeRequest,
+  send = userId !== null,
 ): Promise<{ id: string }> {
   const id = randomUUID();
   const code = ctx.emailCode();
@@ -107,7 +128,7 @@ async function issue(
     expiresAt: new Date(now.getTime() + EMAIL_CODE_MINUTES * MINUTE),
     createdAt: now,
   });
-  if (userId !== null) sendLater(ctx, request, codeEmail(request.lang, code));
+  if (send) sendLater(ctx, request, codeEmail(request.lang, code));
   return { id };
 }
 
@@ -137,6 +158,22 @@ export async function requestSignInCode(
   return issue(ctx, 'email', user && mayUseEmailCode(user) ? user.id : null, address, request);
 }
 
+/** Refuses unless `id` is an unused code of this kind asked for by the same address. */
+export async function requireEarlierRequest(
+  ctx: AppContext,
+  kind: EmailedKind,
+  id: string,
+  email: string,
+): Promise<void> {
+  const [earlier] = await ctx.db
+    .select()
+    .from(signInCodes)
+    .where(and(eq(signInCodes.id, id), eq(signInCodes.kind, kind), isNull(signInCodes.usedAt)))
+    .limit(1);
+  const address = hashAddress(ctx.config.sessionSecret, email);
+  if (!earlier || !sameHash(earlier.addressHash, address)) throw codeInvalid();
+}
+
 /** "Send again": the earlier request, for the same address, stands in for a CAPTCHA. */
 export async function resendSignInCode(
   ctx: AppContext,
@@ -144,23 +181,17 @@ export async function resendSignInCode(
   id: string,
   request: CodeRequest,
 ): Promise<{ id: string }> {
-  const [earlier] = await ctx.db
-    .select()
-    .from(signInCodes)
-    .where(and(eq(signInCodes.id, id), eq(signInCodes.kind, 'email'), isNull(signInCodes.usedAt)))
-    .limit(1);
-  const address = hashAddress(ctx.config.sessionSecret, request.email);
-  if (!earlier || !sameHash(earlier.addressHash, address)) throw codeInvalid();
+  await requireEarlierRequest(ctx, 'email', id, request.email);
   return requestSignInCode(ctx, throttles, request);
 }
 
 type CodeRow = typeof signInCodes.$inferSelect;
 
 /** Uses a code up. Null when it is wrong, used, expired or tried too often; each call counts as a try. */
-async function useCode(
+export async function useCode(
   ctx: AppContext,
   throttles: CodeThrottles,
-  kind: 'email' | 'confirm_email',
+  kind: EmailedKind,
   entry: { id: string; code: string },
 ): Promise<{ row: CodeRow | null; userId: string | null }> {
   const live = and(

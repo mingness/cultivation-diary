@@ -48,6 +48,7 @@ describe('sessionFromMe', () => {
       theme: 'system',
       palette: 'paper',
       email: null,
+      hasPassword: true,
       emailConfirmed: false,
       pendingEmail: null,
       profile: { name: '', city: '', phone: '', photo: null, contact: 'email' },

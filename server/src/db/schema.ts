@@ -161,6 +161,7 @@ export const captchas = pgTable(
 export const signInCodeKindEnum = pgEnum('sign_in_code_kind', [
   'email',
   'confirm_email',
+  'join',
   'issued',
   'device',
 ]);
@@ -296,6 +297,33 @@ export const classes = pgTable(
 );
 
 /**
+ * Invite links (D55, docs/ARCHITECTURE.md §8.21). The link's code is worked out from the ID (domain/auth/invites.ts), so
+ * nothing here lets anyone in.
+ */
+export const classInvites = pgTable(
+  'class_invites',
+  {
+    id: uuid('id').primaryKey(),
+    classId: uuid('class_id')
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    /** How many people may join with it. */
+    places: integer('places').notNull(),
+    /** How many have. */
+    joined: integer('joined').notNull().default(0),
+    createdAt: timestamptz('created_at').notNull(),
+    expiresAt: timestamptz('expires_at').notNull(),
+    closedAt: timestamptz('closed_at'),
+  },
+  (t) => [
+    uniqueIndex('class_invites_open_key')
+      .on(t.classId)
+      .where(sql`${t.closedAt} IS NULL`),
+  ],
+);
+
+/**
  * Who is in which class, and as what. Everyone has no rows: every diary member is in it. `users.role` is the
  * highest role someone has in any class (services/classes.ts keeps it so). A deleted account (D47) keeps its rows, so
  * its class's leaders can still read what it sent them.
@@ -312,6 +340,8 @@ export const classMembers = pgTable(
     role: classRoleEnum('role').notNull(),
     /** Announcements from before this aren't unread for them. */
     joinedAt: timestamptz('joined_at').notNull(),
+    /** The link they joined with, if any. */
+    inviteId: uuid('invite_id').references(() => classInvites.id, { onDelete: 'set null' }),
   },
   (t) => [
     primaryKey({ columns: [t.classId, t.userId] }),

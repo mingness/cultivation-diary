@@ -88,6 +88,9 @@ Keep this file up to date when commands, conventions or pitfalls change.
   address: same answer, limits and refusals, and never wait for the email. Never log a code or an address. With
   `EMAIL_CODE_FIXED=true` (dev, e2e) every code is 123456. A test account that signs in through the page needs a city and a
   contact (`contact: 'phone'` avoids confirming an email), or `DetailsGate` asks for them first.
+- **Invite links** (D55, `services/invites.ts`): the code stays after `#` in the address and in request bodies, never in a
+  URL a server sees, and is never logged. Joining goes through `joinClass`, which locks the invite's row to keep its limit.
+  An account made by joining has no password (`password_hash` null, `hasPassword` in `/api/me`), so never assume one.
 - **Time and randomness** come from the context (`ctx.clock()`, `ctx.captchaQuestion()`), never `new Date()`
   inside services, so tests can control them.
 - **The user's day** (D45) starts at 04:00 in the zone their device last sent: use `todayOf` from

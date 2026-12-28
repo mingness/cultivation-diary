@@ -7,7 +7,7 @@ import type { z } from 'zod';
 import type { AdminClass, AdminClassList, ClassMemberList, ClassRole } from '@diary/shared';
 import { api } from './client.js';
 
-const classKeys = {
+export const classKeys = {
   list: ['admin', 'classes'] as const,
   members: (id: string) => ['classes', 'members', id] as const,
 };

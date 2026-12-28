@@ -20,6 +20,7 @@ import { TextField } from '../../components/Field.js';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.js';
 import { useToast } from '../../components/Toast.js';
 import { useI18n } from '../../i18n/index.js';
+import { InvitePanel } from '../class/InvitePanel.js';
 import adminStyles from './admin.module.css';
 import styles from './classes.module.css';
 
@@ -56,6 +57,7 @@ export function ClassEditScreen() {
       <DetailHeader fallback={back} />
       <h1>{name}</h1>
       <RenameForm key={name} id={id} name={name} />
+      {!archived && <InvitePanel classId={id} />}
       <AddForm id={id} />
       <section className={adminStyles.section} aria-labelledby="members-list">
         <h2 id="members-list">{t('members.count', { n: members.length })}</h2>

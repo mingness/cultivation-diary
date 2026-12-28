@@ -909,7 +909,7 @@ export const vi: Messages = {
   'members.removed': '{name} không còn ở trong lớp.',
   'classes.title': 'Lớp',
   'classes.about':
-    'Tạo lớp ở đây, rồi mở từng lớp để chọn người hướng dẫn và trợ giảng. Họ tự thêm học viên của mình. “Mọi người” gồm tất cả thành viên nên không có trong danh sách.',
+    'Tạo lớp ở đây, rồi mở từng lớp để chọn người hướng dẫn và trợ giảng. Họ mời học viên vào bằng liên kết. “Mọi người” gồm tất cả thành viên nên không có trong danh sách.',
   'classes.name': 'Lớp',
   'classes.newName': 'Tên lớp mới',
   'classes.create': 'Tạo lớp',
@@ -999,4 +999,65 @@ export const vi: Messages = {
   'activity.emailChanged': 'thay cho email trước', // D51, for the reviewer
   'error.code_invalid': 'Mã không đúng hoặc đã hết hạn.', // D51, for the reviewer
   'error.email_unavailable': 'Máy chủ này không gửi được email, vui lòng dùng mật khẩu.', // D51, for the reviewer
+  'members.title': 'Thành viên', // D55, for the reviewer
+  'members.newest': 'Người mới nhất ở trên cùng.', // D55, for the reviewer
+  'members.joined': 'Vào lớp {when}', // D55, for the reviewer
+  'members.joinedByLink': 'Vào lớp bằng liên kết {when}', // D55, for the reviewer
+  'members.removeLinkOpen':
+    'Liên kết mời vẫn đang mở nên họ có thể vào lại. Nếu không muốn vậy, hãy đóng liên kết trước.', // D55, for the reviewer
+  'invite.title': 'Liên kết mời', // D55, for the reviewer
+  'invite.about':
+    'Tạo liên kết để mọi người vào lớp này với vai trò học viên. Liên kết dùng được 7 ngày hoặc đến khi bạn đóng.', // D55, for the reviewer
+  'invite.places': 'Số người có thể vào', // D55, for the reviewer
+  'invite.placesHint': 'Nhiều hơn dự kiến vài người, phòng khi nhầm lẫn.', // D55, for the reviewer
+  'invite.placesInvalid': 'Nhập một số từ 1 đến {max}', // D55, for the reviewer
+  'invite.make': 'Tạo liên kết', // D55, for the reviewer
+  'invite.scan':
+    'Quét bằng camera điện thoại để vào lớp. Ai có mã này đều vào được, nên chỉ chia sẻ với lớp của bạn.', // D55, for the reviewer
+  'invite.qr': 'Mã QR của liên kết mời', // D55, for the reviewer
+  'invite.joined': '{n}/{places} người đã vào', // D55, for the reviewer
+  'invite.full': 'Liên kết đã đủ người. Nếu còn thiếu ai, hãy tăng số người bên dưới.', // D55, for the reviewer
+  'invite.until': 'Dùng được đến {when}', // D55, for the reviewer
+  'invite.save': 'Lưu thành ảnh', // D55, for the reviewer
+  'invite.copy': 'Sao chép liên kết', // D55, for the reviewer
+  'invite.copied': 'Đã sao chép liên kết.', // D55, for the reviewer
+  'invite.copyFailed': 'Không sao chép được liên kết. Hãy lưu ảnh thay thế.', // D55, for the reviewer
+  'invite.close': 'Đóng liên kết', // D55, for the reviewer
+  'invite.closeTitle': 'Đóng liên kết này?', // D55, for the reviewer
+  'invite.closeBody':
+    'Không ai vào bằng liên kết này được nữa, kể cả người đang làm dở. Người đã vào vẫn ở lại. Bạn có thể tạo liên kết mới.', // D55, for the reviewer
+  'invite.closed': 'Đã đóng liên kết.', // D55, for the reviewer
+  'invite.change': 'Đổi số người', // D55, for the reviewer
+  'invite.changed': 'Đã đổi số người.', // D55, for the reviewer
+  'invite.noEmail':
+    'Máy chủ này không gửi được email nên chỉ người đã đăng nhập mới vào lớp bằng liên kết được.', // D55, for the reviewer
+  'join.title': 'Vào lớp {class}', // D55, for the reviewer
+  'join.as': 'Bạn đang đăng nhập là {name}.', // D55, for the reviewer
+  'join.join': 'Vào lớp', // D55, for the reviewer
+  'join.notMe': 'Tôi là người khác', // D55, for the reviewer
+  'join.emailHint':
+    'Chúng tôi sẽ gửi mã tới đây. Nếu bạn đã có tài khoản, hãy dùng email của tài khoản đó.', // D55, for the reviewer
+  'join.password': 'Tôi đăng nhập bằng mật khẩu', // D55, for the reviewer
+  'join.details': 'Email đã được xác nhận. Hãy cho lớp biết bạn là ai.', // D55, for the reviewer
+  'join.tooLate': 'Đã quá thời gian, vui lòng bắt đầu lại với email của bạn.', // D55, for the reviewer
+  'join.again': 'Bắt đầu lại', // D55, for the reviewer
+  'join.already': 'Bạn đã ở trong lớp {class}', // D55, for the reviewer
+  'join.done': 'Bạn đã vào lớp {class}', // D55, for the reviewer
+  'join.open': 'Mở lớp', // D55, for the reviewer
+  'join.openApp': 'Mở ứng dụng', // D55, for the reviewer
+  'join.signInAgain':
+    'Ứng dụng trên màn hình chính có thể yêu cầu bạn đăng nhập thêm một lần. Hãy dùng cùng email.', // D55, for the reviewer
+  'join.closedTitle': 'Liên kết này không còn dùng được', // D55, for the reviewer
+  'join.closed':
+    'Liên kết đã đóng hoặc hết hạn. Hãy xin người hướng dẫn hoặc trợ giảng của lớp một liên kết mới.', // D55, for the reviewer
+  'join.full':
+    'Liên kết đã đủ người. Hãy báo người hướng dẫn hoặc trợ giảng của lớp để họ thêm chỗ.', // D55, for the reviewer
+  'join.noEmail':
+    'Máy chủ hiện không gửi được email. Hãy báo người hướng dẫn hoặc trợ giảng của lớp.', // D55, for the reviewer
+  'join.wechatTitle': 'Hãy mở bằng trình duyệt', // D55, for the reviewer
+  'join.wechat':
+    'Chạm “⋯” ở góc trên bên phải, chọn “Mở bằng trình duyệt”, rồi vào lớp từ đó. Đăng nhập trong WeChat sẽ không có hiệu lực ở trình duyệt.', // D55, for the reviewer
+  'join.wechatStay': 'Vẫn tiếp tục ở đây', // D55, for the reviewer
+  'error.invite_closed': 'Liên kết mời này đã đóng hoặc hết hạn.', // D55, for the reviewer
+  'error.invite_full': 'Liên kết mời này đã đủ người.', // D55, for the reviewer
 };

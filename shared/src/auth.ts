@@ -119,7 +119,7 @@ export const EMAIL_CODE_MINUTES = 10;
 export const EMAIL_CODE_RESEND_SECONDS = 60;
 
 /** The language the app is in, for the email. */
-const EmailLang = z.enum(['zh-Hant', 'en', 'vi']).default('en');
+export const EmailLang = z.enum(['zh-Hant', 'en', 'vi']).default('en');
 export type EmailLang = z.infer<typeof EmailLang>;
 
 /** Asks for a sign-in code (D51). The answer is the same whether or not the email has an account. */
@@ -143,6 +143,8 @@ export const ForgotPasswordRequest = CaptchaAnswer.extend({
 export const MeResponse = z.object({
   user: SessionUser.extend({
     email: z.string().nullable(),
+    /** False for someone who joined by invite link: they only ever use codes. */
+    hasPassword: z.boolean(),
     /** Its owner has entered a code sent there, so it can sign them in (D51). */
     emailConfirmed: z.boolean(),
     /** A changed email that isn't confirmed yet; `email` works until it is. */

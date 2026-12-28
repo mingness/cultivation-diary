@@ -17,7 +17,14 @@ import {
 import { randomUUID } from 'node:crypto';
 import type { AppContext } from '../context.js';
 import type { Db } from '../db/client.js';
-import { announcements, classes, classMembers, documents, users } from '../db/schema.js';
+import {
+  announcements,
+  classes,
+  classInvites,
+  classMembers,
+  documents,
+  users,
+} from '../db/schema.js';
 import {
   documentFacts,
   isAdminIn,
@@ -293,17 +300,26 @@ export async function renameClass(ctx: AppContext, id: string, name: string): Pr
   }
 }
 
-/** Archives a class, or brings it back. Its members keep their roles, and go on reading what is there. */
+/**
+ * Archives a class, or brings it back. Its members keep their roles, and go on reading what is there. Archiving closes its
+ * invite link (D55).
+ */
 export async function archiveClass(ctx: AppContext, id: string, archived: boolean): Promise<void> {
   if (id === EVERYONE_CLASS_ID) throw classNotFound();
-  const [row] = await ctx.db
-    .update(classes)
-    .set({
-      archivedAt: archived ? sql`coalesce(${classes.archivedAt}, ${ctx.clock()})` : null,
-    })
-    .where(eq(classes.id, id))
-    .returning({ id: classes.id });
-  if (!row) throw classNotFound();
+  const now = ctx.clock();
+  await ctx.db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(classes)
+      .set({ archivedAt: archived ? sql`coalesce(${classes.archivedAt}, ${now})` : null })
+      .where(eq(classes.id, id))
+      .returning({ id: classes.id });
+    if (!row) throw classNotFound();
+    if (!archived) return;
+    await tx
+      .update(classInvites)
+      .set({ closedAt: now })
+      .where(and(eq(classInvites.classId, id), isNull(classInvites.closedAt)));
+  });
 }
 
 /**
@@ -359,7 +375,7 @@ export async function deleteClass(ctx: AppContext, id: string): Promise<RoleChan
 }
 
 /** The class, for someone who manages its members: a SYS_ADMIN, or one of its admins. 404 otherwise. */
-async function managedClass(db: Reader, actor: Actor, id: string) {
+export async function managedClass(db: Reader, actor: Actor, id: string) {
   const [row] = await db
     .select({ id: classes.id, name: classes.name, archived: isArchived })
     .from(classes)
@@ -372,7 +388,12 @@ async function managedClass(db: Reader, actor: Actor, id: string) {
 export async function classMembersOf(ctx: AppContext, actor: Actor, id: string) {
   const row = await managedClass(ctx.db, actor, id);
   const found = await ctx.db
-    .select({ userId: classMembers.userId, role: classMembers.role })
+    .select({
+      userId: classMembers.userId,
+      role: classMembers.role,
+      joinedAt: classMembers.joinedAt,
+      inviteId: classMembers.inviteId,
+    })
     .from(classMembers)
     .innerJoin(users, eq(users.id, classMembers.userId))
     .where(and(eq(classMembers.classId, id), sql`${users.deletedAt} IS NULL`));
@@ -382,7 +403,17 @@ export async function classMembersOf(ctx: AppContext, actor: Actor, id: string) 
   );
   const members: ClassMember[] = found.flatMap((m) => {
     const person = people.get(m.userId);
-    return person ? [{ person, city: person.city, role: m.role }] : [];
+    if (!person) return [];
+    const { role, joinedAt, inviteId } = m;
+    return [
+      {
+        person,
+        city: person.city,
+        role,
+        joinedAt: joinedAt.toISOString(),
+        byLink: inviteId !== null,
+      },
+    ];
   });
   members.sort(
     (a, b) =>

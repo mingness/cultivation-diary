@@ -17,7 +17,8 @@ import { Button } from './Button.js';
 import { Sheet } from './Dialog.js';
 import styles from './Banners.module.css';
 
-function Steps() {
+/** The steps themselves, also shown to someone who has just joined by invite link (D55). */
+export function InstallSteps() {
   const t = useT();
   const offer = useInstallOffer();
   const platform = currentPlatform();
@@ -67,7 +68,7 @@ export function InstallButton() {
     <>
       <Button onClick={() => setOpen(true)}>{t('install.open')}</Button>
       <Sheet open={open} title={t('install.title')} onClose={() => setOpen(false)}>
-        <Steps />
+        <InstallSteps />
       </Sheet>
     </>
   );
@@ -100,7 +101,7 @@ export function InstallSuggestion() {
         {t('install.dismiss')}
       </Button>
       <Sheet open={open} title={t('install.title')} onClose={() => setOpen(false)}>
-        <Steps />
+        <InstallSteps />
       </Sheet>
     </div>
   );

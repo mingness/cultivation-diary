@@ -5,6 +5,11 @@ export function classPath(classId: string): string {
   return `/class?class=${classId}`;
 }
 
+/** Who is in a class, and its invite link (D55); for its admins. */
+export function membersPath(classId: string): string {
+  return `/class/${classId}/members`;
+}
+
 /** My archived classes (D53). */
 export const archivePath = '/class/archive';
 

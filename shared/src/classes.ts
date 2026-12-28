@@ -50,6 +50,9 @@ export const ClassMember = z.object({
   /** '' when not given (D56). */
   city: z.string(),
   role: ClassRole,
+  joinedAt: z.iso.datetime(),
+  /** They used an invite link (D55). */
+  byLink: z.boolean(),
 });
 export type ClassMember = z.infer<typeof ClassMember>;
 /** A class's members, for its admins and SYS_ADMINs: leaders, TAs, then students, by name. */

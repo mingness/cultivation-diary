@@ -1,0 +1,82 @@
+.page,
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.panel {
+  gap: var(--space-3);
+}
+
+.muted {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* Large, to be scanned from across a room; always on white, whatever the theme, or phones can't read it. */
+.qr {
+  align-self: center;
+  width: min(100%, 26rem);
+  height: auto;
+  background: #ffffff;
+  border-radius: var(--radius-input);
+}
+
+.joined {
+  align-self: center;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.until {
+  align-self: center;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.form > :first-child {
+  flex: 0 1 18rem;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.member {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: var(--touch);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.member:last-child {
+  border-bottom: 0;
+}
+
+.who {
+  display: flex;
+  flex: 1 1 8rem;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
