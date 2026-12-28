@@ -38,7 +38,7 @@ export function HomeworkScreen() {
     <div className={styles.page}>
       <DetailHeader fallback={prompt.data ? classPath(prompt.data.classId) : '/class'} />
       <h1 className="visually-hidden">{t('homework.chip')}</h1>
-      <AnnouncementCard id={id} unread={false} level={2} onPromptPage />
+      <AnnouncementCard id={id} level={2} />
       {answers && <MyResponse homeworkId={id} mine={mine} />}
       {/* Which of the two depends on my role in the prompt's class, known once it has loaded. */}
       {prompt.data &&

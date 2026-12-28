@@ -67,6 +67,22 @@ li.announcement {
   font-weight: 700;
 }
 
+/* The title folds the rest of the card away: a full-size target that still reads as the title. */
+.foldButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch);
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
 /* Instructions rather than writing: no boxed page, a comfortable line length. */
 .description {
   max-width: 40rem;
@@ -142,7 +158,8 @@ li.announcement {
   transition: transform 0.15s ease;
 }
 
-details[open] > summary > .chevron {
+details[open] > summary > .chevron,
+.foldButton[aria-expanded='true'] > .chevron {
   transform: rotate(90deg);
 }
 

@@ -1,11 +1,12 @@
 /**
- * One announcement in full in the 課堂 feed (FRONTEND.md §4.9): title with its kind (Announcement or Homework)
+ * One announcement in the 課堂 feed, folding to its title (FRONTEND.md §4.9): title with its kind (Announcement or Homework)
  * beside it, the leader and the time, the description in the interface face (instructions, not a diary
  * entry), translate, then the questions or replies, folded away. The author edits it; any leader may delete it. Fetching it records the
  * read, so it is only fetched when it comes near the screen (see `WhenNear`).
  */
+import { useId, useState } from 'react';
 import { Link } from 'react-router';
-import type { AnnouncementView } from '@diary/shared';
+import type { AnnouncementSummary, AnnouncementView } from '@diary/shared';
 import { useAnnouncement, useDeleteAnnouncement } from '../../api/announcements.js';
 import { ApiError } from '../../api/client.js';
 import { useClasses } from '../../api/session.js';
@@ -19,6 +20,7 @@ import { ErrorState, LoadingState } from '../../components/States.js';
 import { useToast } from '../../components/Toast.js';
 import { useI18n } from '../../i18n/index.js';
 import { formatDateTime, formatDiaryDate, formatTime } from '../../lib/dates.js';
+import { foldVersion, isFolded, saveFolded } from '../../lib/foldedAnnouncements.js';
 import { RichContent } from '../diary/RichContent.js';
 import { TranslateBlock } from '../diary/TranslateBlock.js';
 import articleStyles from '../diary/EntryArticle.module.css';
@@ -27,60 +29,144 @@ import { announcementEditPath, classWritePath, homeworkPath, respondPath } from 
 import { useRuns } from './places.js';
 import { ReplyThread } from './ReplyThread.js';
 
-export function AnnouncementCard({
-  id,
-  unread,
-  level,
-  onPromptPage = false,
-}: {
-  id: string;
-  /** From the list, fetched before this read: new to the reader until the list is next loaded. */
-  unread: boolean;
-  level: 2 | 3;
-  /** On the homework's own page, which shows my response and the others' below it instead of links. */
-  onPromptPage?: boolean;
-}) {
+/** An announcement on its own page (homework): always open, all of it from one fetch. */
+export function AnnouncementCard({ id, level }: { id: string; level: 2 | 3 }) {
   const query = useAnnouncement(id);
   if (query.isPending) return <LoadingState />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   return (
-    <AnnouncementArticle
-      announcement={query.data}
-      unread={unread}
-      level={level}
-      onPromptPage={onPromptPage}
-    />
+    <article className={articleStyles.article}>
+      <AnnouncementHeader announcement={query.data} level={level} />
+      <AnnouncementDetails announcement={query.data} unread={false} level={level} onPromptPage />
+    </article>
   );
 }
 
-function AnnouncementArticle({
+/**
+ * An announcement in the feed: its title folds everything else away, and this device remembers it. A folded
+ * one isn't fetched, so new replies in it stay unread (New shows beside its title) until it is opened.
+ */
+export function FoldableAnnouncement({
   announcement: a,
+  level,
+}: {
+  /** From the list, fetched before this read: `unread` is new to the reader until the list is next loaded. */
+  announcement: AnnouncementSummary;
+  level: 2 | 3;
+}) {
+  const detailsId = useId();
+  const version = foldVersion(a);
+  const [fold, setFold] = useState(() => ({ version, folded: isFolded(a) }));
+  // An edit since makes it a different version, which opens.
+  const folded = fold.folded && fold.version === version;
+  const [opened, setOpened] = useState(!folded);
+  if (!folded && !opened) setOpened(true);
+
+  function toggle() {
+    setFold({ version, folded: !folded });
+    saveFolded(a, !folded);
+  }
+
+  return (
+    <article className={articleStyles.article}>
+      <AnnouncementHeader
+        announcement={a}
+        level={level}
+        fold={{ folded, detailsId, isNew: a.unread && !opened, onToggle: toggle }}
+      />
+      {/* Hidden rather than removed once opened: folding must not lose a reply being typed. */}
+      <div id={detailsId} hidden={folded}>
+        {opened && <FetchedDetails id={a.id} unread={a.unread} level={level} folded={folded} />}
+      </div>
+    </article>
+  );
+}
+function FetchedDetails({
+  id,
   unread,
   level,
-  onPromptPage,
+  folded,
 }: {
-  announcement: AnnouncementView;
+  id: string;
   unread: boolean;
   level: 2 | 3;
-  onPromptPage: boolean;
+  /** Not fetched again while folded: that would mark replies read that nobody saw. */
+  folded: boolean;
 }) {
-  const { t, tError, lang } = useI18n();
+  const query = useAnnouncement(id, !folded);
+  if (query.isPending) return <LoadingState />;
+  if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  return (
+    <div className={articleStyles.article}>
+      <AnnouncementDetails
+        announcement={query.data}
+        unread={unread}
+        level={level}
+        onPromptPage={false}
+      />
+    </div>
+  );
+}
+
+interface Fold {
+  folded: boolean;
+  detailsId: string;
+  /** Folded with something unread in it. */
+  isNew: boolean;
+  onToggle: () => void;
+}
+
+/** The kind and the title, which stay when it is folded, and a class admin's Edit and Delete, which don't. */
+function AnnouncementHeader({
+  announcement: a,
+  level,
+  fold,
+}: {
+  announcement: AnnouncementSummary;
+  level: 2 | 3;
+  /** Left out where it can't be folded. */
+  fold?: Fold;
+}) {
+  const { t, tError } = useI18n();
   const admin = useRuns(a.classId);
   const toast = useToast();
   const remove = useDeleteAnnouncement();
   const Title = `h${level}` as const;
+  const title = a.title || t('entry.untitled');
   const deleteError = remove.error instanceof ApiError ? remove.error : null;
 
   return (
-    <article className={articleStyles.article}>
+    <>
       <div className={articleStyles.titleRow}>
         <div className={styles.kindTitle}>
           <Chip tone="primary" strong>
             {t(a.kind === 'homework' ? 'homework.chip' : 'announcement.chip')}
           </Chip>
-          <Title className={styles.announcementTitle}>{a.title || t('entry.untitled')}</Title>
+          {fold?.isNew && (
+            <Chip tone="blue" strong>
+              {t('entry.newComment')}
+            </Chip>
+          )}
+          <Title className={styles.announcementTitle}>
+            {fold ? (
+              <button
+                type="button"
+                className={styles.foldButton}
+                aria-expanded={!fold.folded}
+                aria-controls={fold.detailsId}
+                onClick={fold.onToggle}
+              >
+                <span className={styles.chevron}>
+                  <Icon name="forward" size="1em" />
+                </span>
+                <span>{title}</span>
+              </button>
+            ) : (
+              title
+            )}
+          </Title>
         </div>
-        {admin && (
+        {admin && !fold?.folded && (
           <div className={articleStyles.meta}>
             {a.mine && (
               <Link
@@ -104,6 +190,31 @@ function AnnouncementArticle({
           </div>
         )}
       </div>
+      {deleteError && (
+        <Notice kind="error" requestId={deleteError.requestId}>
+          {tError(deleteError.code)}
+        </Notice>
+      )}
+    </>
+  );
+}
+
+/** Everything under the title. */
+function AnnouncementDetails({
+  announcement: a,
+  unread,
+  level,
+  onPromptPage,
+}: {
+  announcement: AnnouncementView;
+  unread: boolean;
+  level: 2 | 3;
+  /** On the homework's own page, which shows my response and the others' below it instead of links. */
+  onPromptPage: boolean;
+}) {
+  const { t, lang } = useI18n();
+  return (
+    <>
       <div className={articleStyles.meta}>
         {a.dueOn && <span>{t('homework.due', { date: formatDiaryDate(a.dueOn, lang) })}</span>}
         {a.pinned && <Chip>{t('class.pinned')}</Chip>}
@@ -125,11 +236,6 @@ function AnnouncementArticle({
           <span>{t('announcement.seen', { read: a.seenBy.read, of: a.seenBy.of })}</span>
         )}
       </div>
-      {deleteError && (
-        <Notice kind="error" requestId={deleteError.requestId}>
-          {tError(deleteError.code)}
-        </Notice>
-      )}
       {a.body && (
         <>
           <div className={styles.description}>
@@ -140,7 +246,7 @@ function AnnouncementArticle({
       )}
       {a.kind === 'homework' && !onPromptPage && <HomeworkActions announcement={a} />}
       <ReplyThread announcement={a} level={level === 2 ? 3 : 4} />
-    </article>
+    </>
   );
 }
 
