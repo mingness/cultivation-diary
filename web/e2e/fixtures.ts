@@ -199,7 +199,7 @@ export async function signIn(
   password = SEED_PASSWORD,
 ): Promise<void> {
   await startSignIn(page, t, username);
-  await page.getByLabel(t('auth.password'), { exact: true }).fill(password);
+  await page.getByLabel(t('auth.passwordOrCode'), { exact: true }).fill(password);
   await page.getByRole('button', { name: t('auth.login'), exact: true }).click();
 }
 

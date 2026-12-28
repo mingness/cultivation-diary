@@ -77,7 +77,7 @@ export const CaptchaResponse = z.object({
 });
 
 export const LoginRequest = CaptchaAnswer.extend({
-  /** A username or, from slice 50, the account's email. */
+  /** A username or, from slice 50, the account's email; the password may be an issued code. */
   username: z.string().max(200),
   password: z.string().max(256),
   /** "Remember this device": a long-lived session instead of a 12-hour one (spec §4.1). */
@@ -136,6 +136,28 @@ export const EmailCodeLogin = EmailCodeEntry.extend({ remember: z.boolean().defa
 /** Sends a code to my own unconfirmed (or changed) email. */
 export const ConfirmEmailRequest = z.object({ lang: EmailLang });
 
+/** A code an admin makes for someone and passes on outside the app (spec §4.3); typed in place of the password. */
+export const ISSUED_CODE_DAYS = 3;
+export const IssuedCode = z.object({
+  username: z.string(),
+  /** Shown to the admin this once. */
+  code: z.string(),
+  expiresAt: z.iso.datetime(),
+});
+export type IssuedCode = z.infer<typeof IssuedCode>;
+
+/** One made for me: shown on my account so that misuse is noticed. */
+export const MyIssuedCode = z.object({
+  id: z.uuid(),
+  /** The admin's name. */
+  by: z.string(),
+  createdAt: z.iso.datetime(),
+  usedAt: z.iso.datetime().nullable(),
+  /** The device that used it. */
+  device: z.string().nullable(),
+});
+export type MyIssuedCode = z.infer<typeof MyIssuedCode>;
+
 export const ForgotPasswordRequest = CaptchaAnswer.extend({
   username: z.string().max(200),
 });
@@ -155,6 +177,8 @@ export const MeResponse = z.object({
     storageBytes: z.number().int(),
     /** A leader's colour number (D36, as `EntryAuthor.leaderColour`), for their own comments; null otherwise. */
     leaderColour: z.number().int().nullable(),
+    /** Sign-in codes admins made for me in the last 90 days, newest first. */
+    issuedCodes: z.array(MyIssuedCode),
   }),
   /**
    * What this server has switched on, so the app can grey out what isn't (the translate buttons) or leave it

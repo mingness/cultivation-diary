@@ -55,6 +55,7 @@ describe('sessionFromMe', () => {
       totpEnabled,
       storageBytes: 0,
       leaderColour: null,
+      issuedCodes: [],
     },
     features: { translation: false, recitation: true, emailCodes: true },
     classes: [],

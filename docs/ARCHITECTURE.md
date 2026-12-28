@@ -123,7 +123,8 @@ users
   email_verified_at NULL, pending_email NULL, phone_lookup UNIQUE NULL   -- D51; written from slices 50 and 52
   password_hash NULL                      -- argon2id PHC string (parameters inside, upgraded on login); NULL: no password signs in
   password_outdated BOOL                  -- a SYS_ADMIN's broke the rules when last typed (D51), so the app asks for a better one
-  reset_pending BOOL                      -- §4.3 lock-out: login refused, old hash kept until an admin resets
+  reset_pending BOOL                      -- locked by a SYS_ADMIN: login refused until one sets a password or issues a code
+  reset_requested_at NULL                 -- pressed Forgot password; locks nothing, cleared by the next sign-in
   totp_secret_ct/nonce NULL, totp_enabled_at NULL    -- secret encrypted with the profile DEK; required for SYS_ADMIN
   totp_last_step NULL                     -- last accepted code's time step, so a code can't be replayed
   font_size SMALLINT DEFAULT 18, theme ENUM(light, dark, system) DEFAULT system,
@@ -384,7 +385,7 @@ bodies are ignored.
 | `GET /api/admin/users?q=&role=&status=&page=&size=`; `GET /api/admin/users/:id` | – | ❌ | ❌ | ✅ incl. decrypted profiles |
 | `POST /api/admin/users`; `PATCH /api/admin/users/:id` (role, `isSysAdmin`, email, profile; never username) | – | ❌ | ❌ | ✅ at least two SYS_ADMINs stay |
 | `DELETE /api/admin/users/:id`; `POST /api/admin/users/batch-delete` (NORMAL_USER only) | – | ❌ | ❌ | ✅ not yourself; at least two SYS_ADMINs stay |
-| `POST /api/admin/users/:id/password` (chosen or generated; unlocks reset-pending); `DELETE /api/admin/users/:id/totp` | – | ❌ | ❌ | ✅ (TOTP: not your own) |
+| `POST /api/admin/users/:id/password` (chosen or generated; unlocks a locked account); `POST …/code` (§8.19; not for a SYS_ADMIN); `DELETE /api/admin/users/:id/totp` | – | ❌ | ❌ | ✅ (TOTP: not your own) |
 | `GET /api/admin/documents?user&date`, `DELETE /:id` | – | ❌ | ❌ | ✅ metadata only |
 | `GET /api/count/summary` (with the current recitation and goal), `/latest`; `POST /api/count` (`{count, countDate}`); `GET/PUT /api/count/settings` | – | ✅ | ✅ | ✅ |
 | `PUT /api/count/recitation` (`{recitation, goal, restart}`, D40) | – | ❌ | ✅ | ✅ |
@@ -418,7 +419,8 @@ lists of a class take `classId` (`/announcements?month=`, `/documents/open?month
 `/homework/open`, `/leader/documents`), as do creating a Class entry or announcement and sharing; left out, it is
 the caller's only class, and 400 with several. `GET`/`POST /api/admin/classes` and `PUT /:id` are SYS_ADMIN's.
 `GET`/`POST /api/classes/:id/members` and `DELETE …/:userId` are for SYS_ADMINs and the class's own admins, who
-may only add and remove students; anyone else gets 404.
+may only add and remove students; anyone else gets 404. `POST …/:userId/code` makes a sign-in code for a student
+(`canIssueCode` in the member list, §8.19).
 
 **SYS_ADMIN is a switch on top of a class role** (D50, §8.19): the SYS_ADMIN column is what the switch adds, and the same
 person also has the column of their class role, or NORMAL_USER's in Everyone if they are in no class. The switch adds no
@@ -444,7 +446,8 @@ any submitted entry, their own included, and the review lists include their own 
 - **CAPTCHA (§4.1):** server-rendered SVG whose glyphs are paths. The answer is never sent to the client and is
   stored hashed; each CAPTCHA is single-use and refreshes on failure.
 - **Rate limits:** per IP at the proxy, per username in the app.
-- **Forgot password (§4.3):** always answers "已經提交給管理員", so it doesn't reveal which usernames exist.
+- **Forgot password (§4.3):** answers the same for any name, so it doesn't reveal which usernames exist, and locks nothing
+  (2026-12-28; it used to lock the account, which let anyone who knew a username shut its owner out).
   It needs the CAPTCHA and is rate-limited, because anyone can lock any account by name. SYS_ADMIN accounts
   can't be locked from this public form (otherwise anyone could lock every admin out); a locked-out admin is
   recovered by another admin or the CLI (`set-password`, `reset-totp`).
@@ -1138,7 +1141,7 @@ users          + is_sys_admin BOOL
                + phone_lookup UNIQUE NULL   -- HMAC-SHA-256 of the number with country code, under PHONE_LOOKUP_KEY
                password_hash NULL           -- SYS_ADMINs only, once Phase M is finished
 sign_in_codes  id, kind ENUM(email, confirm_email, join, issued, device), user_id NULL, address_hash, code_hash,
-               attempts, expires_at, used_at NULL, created_at      -- issued_by comes with slice 52
+               attempts, expires_at, used_at NULL, issued_by NULL, used_device NULL, created_at
 ```
 
 - `code_hash` is an HMAC that includes the row's ID. An emailed code is bound to the browser that asked: the
@@ -1149,8 +1152,15 @@ sign_in_codes  id, kind ENUM(email, confirm_email, join, issued, device), user_i
 - **Limits:** per account, one email code a minute and five an hour, and five wrong codes of any kind in 15
   minutes block further tries, counted per address whether or not it has an account. Per IP, ten email codes a minute and sixty an hour:
   one a minute per IP would stop a class joining together on one Wi-Fi network, or behind one mobile carrier address.
-- An issued or device code is entered with the person's email or phone. Issuing replaces the last issued code. Locking or
-  deleting an account voids its codes and deleting also clears `phone_lookup`.
+- **Issued codes** (slice 52a, `services/issued-codes.ts`) are typed with the username in the password's box, through
+  `POST /api/auth/login`: whoever has one needs no other page, and installed apps from before can use them. The password
+  throttle covers wrong ones, and issuing clears it, since the person has often just used up their tries. Issuing replaces
+  the last code. A row is kept 90 days, like the activity log, for its owner to see (`issuedCodes` in `/api/me`).
+- **Who a class admin may issue for** (`classAdminMayIssue`): not only a student there with no confirmed email, but one who
+  is nowhere more than a student, isn't locked, and wasn't put in the class by a class admin typing their username
+  (`class_members.added_by`). Otherwise an admin could add any account to their class and sign in as it.
+- A SYS_ADMIN's code unlocks a locked account and removes its password: it may be locked because someone else knew that.
+- Locking an account or setting its password voids its codes; deleting also clears `phone_lookup`.
 - Every sign-in checks `is_sys_admin` again when the code is used, not only when it was issued.
 - Email codes go through `ctx.mailer`, addressed to the person, in the language their app is using, after the answer is
   decided: neither its time nor a failed send tells anyone whether an account exists. Production then needs `SMTP_URL`;
@@ -1246,6 +1256,7 @@ The rules are in the spec (§4.5).
 class_invites  id, class_id FK CASCADE, created_by NULL, places, joined, created_at, expires_at, closed_at NULL
                UNIQUE (class_id) WHERE closed_at IS NULL
 class_members  + invite_id NULL            -- how they joined, for the member list
+               + added_by NULL             -- the class admin who added them by username (§8.19)
 sign_in_codes  kind + 'join'
 -- slice 52:
 join_requests  id, invite_id FK, class_id FK CASCADE, contact_lookup, profile_ct, profile_nonce, profile_dek_wrapped,
@@ -1685,8 +1696,11 @@ Each slice is a separate deploy, after a backup (§8.19).
 51. **Invite links** for people with an email, or already signed in (§8.21); the class admins' Members screen returns.
     *(Built 2026-12-28, migration `0030_class_invites`: `services/invites.ts`, `routes/join.ts`; `/join` and `/class/:id/members` in the
     web app. Forgot password no longer locks an account that has no password.)*
-52. **People with no email:** phone numbers with a country code, "Waiting to join" with its badge and email, issued
-    codes, the notice to the person; Add a device.
+52. **People with no email**, in three parts (2026-12-28):
+    - **52a. Codes for members who can't sign in**, by username: Give code on Members and in the user list, the notice to
+      the person; Forgot password no longer locks. *(Built 2026-12-28, migration `0031_issued_codes`.)*
+    - **52b. Phone numbers** with a country code, and "Waiting to join" with its badge and email.
+    - **52c. Add a device.**
 53. **Passwords retired for members:** a member's password is cleared after their first sign-in with a code, then for
     everyone once the admin list shows nobody without a confirmed contact; the username sign-in for members, Forgot
     password and the reset list are removed.

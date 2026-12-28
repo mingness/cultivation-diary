@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { Email, Password, Profile, ProfileChange, Username } from './auth.js';
 import { HighestRole, Role } from './roles.js';
 
-/** `deleted`: kept, but closed for good (D47); listed only when the filter asks for it. */
+/** `reset_pending`: locked by a SYS_ADMIN. `deleted`: kept, but closed for good (D47); listed only when the filter asks for it. */
 export const AdminUserStatus = z.enum(['active', 'reset_pending', 'deleted']);
 
 export const AdminUser = z.object({
@@ -17,6 +17,8 @@ export const AdminUser = z.object({
   highestRole: HighestRole,
   isSysAdmin: z.boolean(),
   status: AdminUserStatus,
+  /** They pressed Forgot password and haven't signed in since. */
+  helpRequested: z.boolean(),
   totpEnabled: z.boolean(),
   email: z.string().nullable(),
   emailConfirmed: z.boolean(),
@@ -34,8 +36,8 @@ export const AdminUserListQuery = z.object({
   /** Finds a name, username or email: `?` matches one character, `*` any run; without them, anywhere. */
   q: z.string().trim().max(64).optional(),
   role: Role.optional(),
-  /** `unconfirmed`: open accounts with no confirmed email, who can't sign in with a code yet (D51). */
-  status: z.enum([...AdminUserStatus.options, 'unconfirmed']).optional(),
+  /** `unconfirmed`: open accounts with no confirmed email, who can't be emailed a code (D51). `help`: `helpRequested`. */
+  status: z.enum([...AdminUserStatus.options, 'unconfirmed', 'help']).optional(),
   page: z.coerce.number().int().min(1).default(1),
   size: z.coerce.number().int().min(1).max(100).default(20),
 });

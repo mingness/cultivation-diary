@@ -32,6 +32,7 @@ import { HttpError } from '../http-errors.js';
 import type { RoleChange } from './activity.js';
 import { passwordOwner, requireStrongPassword } from './admin-passwords.js';
 import { CLASS_ROLE, placeUser } from './classes.js';
+import { voidIssuedCodes } from './issued-codes.js';
 import { idsMatching } from './people.js';
 import { displayName, openProfile, resealProfile } from './profiles.js';
 import { revokeUserSessions } from './sessions.js';
@@ -67,6 +68,7 @@ export function toAdminUser(ctx: AppContext, row: UserRow, storageBytes: number)
     highestRole: row.highestRole,
     isSysAdmin: row.isSysAdmin,
     status: row.deletedAt ? 'deleted' : row.resetPending ? 'reset_pending' : 'active',
+    helpRequested: row.resetRequestedAt !== null,
     totpEnabled: row.totpEnabledAt !== null,
     email: row.email,
     emailConfirmed: row.emailVerifiedAt !== null,
@@ -97,7 +99,7 @@ export async function getUser(ctx: AppContext, id: string): Promise<UserRow> {
 export interface UserSearch {
   q?: string | undefined;
   role?: Role | undefined;
-  status?: 'active' | 'reset_pending' | 'deleted' | 'unconfirmed' | undefined;
+  status?: 'active' | 'reset_pending' | 'deleted' | 'unconfirmed' | 'help' | undefined;
   page: number;
   size: number;
 }
@@ -114,6 +116,7 @@ export async function searchUsers(ctx: AppContext, search: UserSearch) {
   else {
     conditions.push(isNull(users.deletedAt));
     if (search.status === 'unconfirmed') conditions.push(isNull(users.emailVerifiedAt));
+    else if (search.status === 'help') conditions.push(isNotNull(users.resetRequestedAt));
     else if (search.status)
       conditions.push(eq(users.resetPending, search.status === 'reset_pending'));
   }
@@ -324,7 +327,7 @@ function emailSetByAdmin(current: UserRow, email: string | null | undefined) {
   return { email, emailVerifiedAt: null, pendingEmail: null };
 }
 
-/** Sets a new password, unlocks a reset-pending account, and signs the user out everywhere (spec §4.3). */
+/** Sets a new password, unlocks a locked account, ends any issued code, and signs the user out everywhere (spec §4.3). */
 export async function adminSetPassword(
   ctx: AppContext,
   id: string,
@@ -335,17 +338,23 @@ export async function adminSetPassword(
     credentials,
     target.isSysAdmin ? passwordOwner(ctx, target) : null,
   );
-  const [row] = await ctx.db
-    .update(users)
-    .set({
-      passwordHash: await hashPassword(password),
-      passwordOutdated: false,
-      resetPending: false,
-      updatedAt: ctx.clock(),
-    })
-    .where(eq(users.id, id))
-    .returning({ id: users.id });
-  if (!row) throw notFound();
+  const passwordHash = await hashPassword(password);
+  const now = ctx.clock();
+  await ctx.db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(users)
+      .set({
+        passwordHash,
+        passwordOutdated: false,
+        resetPending: false,
+        resetRequestedAt: null,
+        updatedAt: now,
+      })
+      .where(eq(users.id, id))
+      .returning({ id: users.id });
+    if (!row) throw notFound();
+    await voidIssuedCodes(tx, id, now);
+  });
   await revokeUserSessions(ctx, id);
   return generated ? { generatedPassword: generated } : {};
 }
@@ -386,6 +395,7 @@ async function markDeleted(tx: Tx, ids: readonly string[], now: Date): Promise<s
       pendingEmail: null,
       phoneLookup: null,
       resetPending: false,
+      resetRequestedAt: null,
       totpSecretCt: null,
       totpSecretNonce: null,
       totpEnabledAt: null,
@@ -464,8 +474,8 @@ export async function adminSignOutAll(ctx: AppContext, id: string): Promise<void
 }
 
 /**
- * Locks an account (spec §6.5.5): marks it reset-pending, so it needs a new password from a SYS_ADMIN, and
- * signs it out everywhere. Not yourself, and never the last SYS_ADMIN who can still sign in.
+ * Locks an account (spec §6.5.5) until a SYS_ADMIN sets a new password or issues a code: signs it out everywhere and
+ * ends any code issued before. Not yourself, and never the last SYS_ADMIN who can still sign in.
  */
 export async function adminLock(ctx: AppContext, actorId: string, id: string): Promise<void> {
   if (actorId === id) throw selfAction('lock');
@@ -490,6 +500,7 @@ export async function adminLock(ctx: AppContext, actorId: string, id: string): P
       .update(users)
       .set({ resetPending: true, updatedAt: ctx.clock() })
       .where(eq(users.id, id));
+    await voidIssuedCodes(tx, id, ctx.clock());
   });
   await revokeUserSessions(ctx, id);
 }

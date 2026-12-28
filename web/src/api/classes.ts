@@ -4,7 +4,13 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { z } from 'zod';
-import type { AdminClass, AdminClassList, ClassMemberList, ClassRole } from '@diary/shared';
+import type {
+  AdminClass,
+  AdminClassList,
+  ClassMemberList,
+  ClassRole,
+  IssuedCode,
+} from '@diary/shared';
 import { api } from './client.js';
 
 export const classKeys = {
@@ -84,4 +90,16 @@ export function useMemberWrites(id: string) {
     onSuccess,
   });
   return { put, remove };
+}
+
+/** Makes a member a sign-in code to pass on (`canIssueCode`). */
+export function useIssueCodeInClass(id: string, userId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<IssuedCode>('POST', `/api/classes/${id}/members/${userId}/code`),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: classKeys.members(id) });
+      void queryClient.invalidateQueries({ queryKey: ['admin'] });
+    },
+  });
 }

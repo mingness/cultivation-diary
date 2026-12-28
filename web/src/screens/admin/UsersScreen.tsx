@@ -1,6 +1,6 @@
 /**
- * 用戶 (spec §6.5.1, §6.5.4, FRONTEND.md §4.8): search with ? and *, filter by role, and 等待重設 for accounts
- * waiting for a new password (answered right on their row). Students can be deleted several at a time; any
+ * 用戶 (spec §6.5.1, §6.5.4, FRONTEND.md §4.8): search with ? and *, filter by role, and Asked for help for people
+ * who forgot their password (answered right on their row, with a code). Students can be deleted several at a time; any
  * account one at a time, after a confirmation, except your own.
  */
 import { useEffect, useState } from 'react';
@@ -9,8 +9,9 @@ import { Role } from '@diary/shared';
 import {
   useAdminUsers,
   useBatchDelete,
+  useIssueCode,
   useUserAction,
-  useWaitingResets,
+  useHelpRequests,
   type AdminUser,
 } from '../../api/admin.js';
 import { useMe } from '../../api/session.js';
@@ -20,6 +21,7 @@ import { ConfirmButton } from '../../components/ConfirmButton.js';
 import { DataTable, tableStyles } from '../../components/DataTable.js';
 import { SegmentedControl, TextField } from '../../components/Field.js';
 import { Icon } from '../../components/Icon.js';
+import { IssueCodeButton, IssuedCodeDialog, type IssuedFor } from '../../components/IssueCode.js';
 import { Pagination } from '../../components/Pagination.js';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.js';
 import { useToast } from '../../components/Toast.js';
@@ -30,7 +32,7 @@ import { roleKey } from './labels.js';
 import { SetPasswordButton } from './NewPassword.js';
 import styles from './admin.module.css';
 
-const FILTERS = ['reset_pending', 'unconfirmed', 'deleted'] as const;
+const FILTERS = ['help', 'reset_pending', 'unconfirmed', 'deleted'] as const;
 type StatusFilter = 'all' | (typeof FILTERS)[number];
 
 export function UsersScreen() {
@@ -52,9 +54,10 @@ export function UsersScreen() {
     page,
     size,
   });
-  const waiting = useWaitingResets(true).data;
+  const waiting = useHelpRequests(true).data;
   const batchDelete = useBatchDelete();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [issued, setIssued] = useState<IssuedFor | null>(null);
 
   const set = (next: Record<string, string | undefined>) => {
     const values: Record<string, string> = {};
@@ -142,7 +145,8 @@ export function UsersScreen() {
         onChange={(s) => set({ status: s === 'all' ? undefined : s })}
         options={[
           { value: 'all', label: t('users.everyone') },
-          { value: 'reset_pending', label: t('users.waiting', { n: waiting ?? '…' }) },
+          { value: 'help', label: t('users.help', { n: waiting ?? '…' }) },
+          { value: 'reset_pending', label: t('users.locked') },
           // Who can't sign in with an emailed code yet (D51).
           { value: 'unconfirmed', label: t('users.unconfirmed') },
           // Deleted accounts are kept (D47), and listed only here.
@@ -212,11 +216,13 @@ export function UsersScreen() {
                 selectable={deletable(user)}
                 selected={selected.has(user.id)}
                 onToggle={() => toggle(user.id)}
+                onIssued={setIssued}
               />
             ))}
           </tbody>
         </DataTable>
       )}
+      <IssuedCodeDialog result={issued} onClose={() => setIssued(null)} />
       {users.data && users.data.total > 0 && (
         <Pagination
           page={page}
@@ -236,17 +242,21 @@ function UserRow({
   selectable,
   selected,
   onToggle,
+  onIssued,
 }: {
   user: AdminUser;
   isMe: boolean;
   selectable: boolean;
   selected: boolean;
   onToggle: () => void;
+  onIssued: (result: IssuedFor) => void;
 }) {
   const { t, lang } = useI18n();
   const toast = useToast();
   const act = useUserAction(user.id);
+  const issue = useIssueCode(user.id);
   const name = user.displayName;
+  const waiting = user.helpRequested || user.status === 'reset_pending';
   return (
     <tr>
       <td>
@@ -273,16 +283,15 @@ function UserRow({
       </td>
       <td>
         <span className={styles.actions}>
-          {user.status === 'reset_pending' && <Chip tone="amber">{t('admin.resetPending')}</Chip>}
+          {user.status === 'reset_pending' && <Chip tone="amber">{t('users.locked')}</Chip>}
+          {user.helpRequested && <Chip tone="amber">{t('members.helpRequested')}</Chip>}
           {user.status !== 'deleted' && !user.emailConfirmed && (
             <Chip>{t(user.email ? 'users.unconfirmed' : 'users.noEmail')}</Chip>
           )}
           {user.status === 'deleted' && <Chip>{t('users.statusDeleted')}</Chip>}
           {user.totpEnabled && <Chip tone="green">{t('admin.totpOn')}</Chip>}
-          {/* How to pass the new password on (spec §4.3). */}
-          {user.status === 'reset_pending' && (
-            <span>{[user.email, user.profile.phone].filter(Boolean).join(' · ')}</span>
-          )}
+          {/* How to pass the code on (spec §4.3). */}
+          {waiting && <span>{[user.email, user.profile.phone].filter(Boolean).join(' · ')}</span>}
         </span>
       </td>
       <td className={tableStyles.num}>{formatBytes(user.storageBytes)}</td>
@@ -290,7 +299,18 @@ function UserRow({
       <td>
         {/* A deleted account is closed for good (D47): nothing left to do to it. */}
         <span className={styles.actions} hidden={user.status === 'deleted'}>
-          {user.status === 'reset_pending' && <SetPasswordButton small user={user} />}
+          {waiting &&
+            (user.isSysAdmin ? (
+              <SetPasswordButton small user={user} />
+            ) : (
+              <IssueCodeButton
+                small
+                name={name}
+                issue={issue}
+                onIssued={onIssued}
+                locked={user.status === 'reset_pending'}
+              />
+            ))}
           <Link
             to={`/admin/users/${user.id}`}
             className={buttonClass('secondary', { small: true })}

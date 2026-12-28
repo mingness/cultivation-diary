@@ -367,24 +367,18 @@ describe('forgot password', () => {
       payload: { username, captchaId: await newCaptcha(t.app), captchaAnswer: CAPTCHA_ANSWER },
     });
 
-  it('locks the account and signs it out everywhere', async () => {
+  it('locks nothing: the password and signed-in devices go on working', async () => {
     const { username } = await newUser();
     const signin = await login(t.app, username);
     expect((await forgot(username)).json()).toEqual({ ok: true });
-    expect((await me(as(signin))).statusCode).toBe(401);
-    expect(errorCode((await login(t.app, username)).res)).toBe('invalid_credentials');
+    expect((await me(as(signin))).statusCode).toBe(200);
+    expect((await login(t.app, username)).res.statusCode).toBe(200);
   });
 
   it('answers the same for a username that does not exist', async () => {
     const res = await forgot(uniqueName('nobody'));
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ ok: true });
-  });
-
-  it('cannot lock a SYS_ADMIN out from the public form', async () => {
-    const { username } = await newUser('SYS_ADMIN');
-    expect((await forgot(username)).json()).toEqual({ ok: true });
-    expect((await login(t.app, username)).res.statusCode).toBe(200);
   });
 
   it('requires the CAPTCHA', async () => {

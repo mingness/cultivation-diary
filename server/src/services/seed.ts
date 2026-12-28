@@ -180,7 +180,7 @@ export const SEED_USERS: readonly SeedUser[] = [
     username: 'student.locked',
     role: 'NORMAL_USER',
     profile: person('陳美華', { city: '香港' }),
-    note: "waiting for a password reset: can't sign in",
+    note: "locked: can't sign in",
     resetPending: true,
   },
 ];

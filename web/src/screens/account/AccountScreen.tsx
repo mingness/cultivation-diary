@@ -14,6 +14,7 @@ import { SegmentedControl } from '../../components/Field.js';
 import { Icon } from '../../components/Icon.js';
 import { useToast } from '../../components/Toast.js';
 import { useI18n, useT } from '../../i18n/index.js';
+import { formatDateTime } from '../../lib/dates.js';
 import { formatBytes } from '../../lib/images.js';
 import { DevicesSection } from './DevicesSection.js';
 import { PasswordButton } from './PasswordSheet.js';
@@ -72,6 +73,7 @@ export function AccountScreen() {
           )}
         </section>
       )}
+      <IssuedCodes />
       <DevicesSection />
       <div>
         <Button variant="danger" onClick={logout.run} disabled={logout.isPending}>
@@ -84,6 +86,31 @@ export function AccountScreen() {
         <Link to="/about">{t('about.link')}</Link>
       </p>
     </div>
+  );
+}
+
+/** Every code an admin made for me lately (spec §4.3); without any, nothing. */
+function IssuedCodes() {
+  const { t, lang } = useI18n();
+  const { issuedCodes } = useMe();
+  if (issuedCodes.length === 0) return null;
+  return (
+    <section className={styles.section} aria-labelledby="codes-heading">
+      <h2 id="codes-heading">{t('issued.title')}</h2>
+      <ul className={styles.devices}>
+        {issuedCodes.map(({ id, by, createdAt, usedAt, device }) => (
+          <li key={id}>
+            {t('issued.made', { name: by, when: formatDateTime(createdAt, lang) })}{' '}
+            <span className={styles.muted}>
+              {usedAt
+                ? t('issued.used', { device: device ?? '?', when: formatDateTime(usedAt, lang) })
+                : t('issued.unused')}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className={styles.muted}>{t('issued.notYou')}</p>
+    </section>
   );
 }
 

@@ -118,7 +118,7 @@ test('someone who signs in with a password comes back to the link and joins', as
   await page.getByLabel(t('auth.emailOrUsername')).fill(username);
   await page.getByLabel(t('auth.captchaAnswer')).fill(CAPTCHA_ANSWER);
   await page.getByRole('button', { name: t('auth.continue'), exact: true }).click();
-  await page.getByLabel(t('auth.password'), { exact: true }).fill(SEED_PASSWORD);
+  await page.getByLabel(t('auth.passwordOrCode'), { exact: true }).fill(SEED_PASSWORD);
   await page.getByRole('button', { name: t('auth.login'), exact: true }).click();
 
   await expect(page.getByText(t('join.as', { name: 'Minh Test' }))).toBeVisible();

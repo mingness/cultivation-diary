@@ -6,11 +6,12 @@
  */
 import type { ReactNode } from 'react';
 import { NavLink, useMatches } from 'react-router';
-import { useAlertStatus, useWaitingResets } from '../api/admin.js';
+import { useAlertStatus, useHelpRequests } from '../api/admin.js';
 import { useUnreadAnnouncements } from '../api/announcements.js';
 import { useI18n, type MessageKey } from '../i18n/index.js';
 import { Icon, type IconName } from './Icon.js';
 import { InstallSuggestion } from './InstallHelp.js';
+import { IssuedCodeNotice } from './IssuedCodeNotice.js';
 import { PasswordReminder } from './PasswordReminder.js';
 import { LanguageToggle } from './LanguageToggle.js';
 import styles from './AppShell.module.css';
@@ -53,7 +54,7 @@ export function useRouteFlag(flag: 'detail' | 'wide'): boolean {
 function Badge({ kind }: { kind: NonNullable<NavItem['badge']> }) {
   const { t } = useI18n();
   const alerts = useAlertStatus(kind === 'manage').data?.openCount ?? 0;
-  const resets = useWaitingResets(kind === 'manage').data ?? 0;
+  const resets = useHelpRequests(kind === 'manage').data ?? 0;
   const announcements = useUnreadAnnouncements(kind === 'announcements').data?.count ?? 0;
   const count = kind === 'manage' ? alerts + resets : announcements;
   if (count === 0) return null;
@@ -89,6 +90,7 @@ export function AppShell({
     <>
       <InstallSuggestion />
       <PasswordReminder />
+      <IssuedCodeNotice />
       <header className={styles.header}>
         <span className={styles.brand}>{t('app.title')}</span>
         <nav

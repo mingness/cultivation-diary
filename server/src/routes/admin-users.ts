@@ -15,6 +15,7 @@ import {
   BatchDeleteResponse,
   CreateUserRequest,
   NewPassword,
+  IssuedCode,
   OkResponse,
   PasswordSet,
   UpdatedUser,
@@ -23,6 +24,9 @@ import {
   UserWithPassword,
 } from '@diary/shared';
 import type { AppContext } from '../context.js';
+import type { FailureThrottle } from '../domain/auth/throttle.js';
+import { issueAsSysAdmin } from '../services/issued-codes.js';
+import { codeIssued } from './code-issued.js';
 import { alertRecovery, recordActivity, recordRoleChanges, safely } from '../services/activity.js';
 import { Capability } from '../domain/authz/policy.js';
 import { authOf, requireCapability } from '../plugins/auth.js';
@@ -42,7 +46,12 @@ import {
 
 const TAG = ['admin: users'];
 
-export function adminUserRoutes(app: FastifyInstance, ctx: AppContext): void {
+export function adminUserRoutes(
+  app: FastifyInstance,
+  ctx: AppContext,
+  /** Wrong passwords per username. */
+  passwordThrottle: FailureThrottle,
+): void {
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const manageUsers = requireCapability(Capability.ManageUsers);
   const manageResets = requireCapability(Capability.ManagePasswordResets);
@@ -143,7 +152,7 @@ export function adminUserRoutes(app: FastifyInstance, ctx: AppContext): void {
       schema: {
         tags: TAG,
         summary:
-          'Set a new password (spec §4.3): unlocks a reset-pending account and signs the user out everywhere.',
+          'Set a new password (spec §4.3): unlocks a locked account and signs the user out everywhere.',
         params: UserIdParams,
         body: NewPassword,
         response: { 200: PasswordSet },
@@ -158,6 +167,27 @@ export function adminUserRoutes(app: FastifyInstance, ctx: AppContext): void {
       );
       await safely(request.log, () => alertRecovery(ctx, target));
       return { ok: true as const, ...result };
+    },
+  );
+
+  routes.post(
+    '/api/admin/users/:id/code',
+    {
+      onRequest: manageResets,
+      schema: {
+        tags: TAG,
+        summary:
+          'Make a sign-in code to pass on (spec §4.3), shown once; it replaces an earlier one and unlocks a locked account. 403 for a SYS_ADMIN.',
+        params: UserIdParams,
+        response: { 200: IssuedCode },
+      },
+    },
+    async (request, reply) => {
+      reply.header('cache-control', 'no-store');
+      const { actor } = authOf(request);
+      const { user, issued } = await issueAsSysAdmin(ctx, actor, request.params.id);
+      await codeIssued(ctx, request, passwordThrottle, user);
+      return issued;
     },
   );
 

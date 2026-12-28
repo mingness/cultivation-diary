@@ -38,7 +38,8 @@ export async function startSession(
   if (request.auth) await revokeSession(ctx, request.auth.session.idHash);
   await ctx.db
     .update(users)
-    .set({ ...updates, lastLoginAt: ctx.clock() })
+    // Someone who remembers their password after asking for help no longer needs it.
+    .set({ ...updates, lastLoginAt: ctx.clock(), resetRequestedAt: null })
     .where(eq(users.id, user.id));
 
   const mfa = initialMfaState(accountRole(user), user.totpEnabledAt !== null, ctx.config.skipTotp);

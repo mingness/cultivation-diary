@@ -218,6 +218,13 @@
       "when": 1798440683175,
       "tag": "0030_class_invites",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798450405660,
+      "tag": "0031_issued_codes",
+      "breakpoints": true
     }
   ]
 }

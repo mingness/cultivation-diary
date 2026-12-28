@@ -91,7 +91,7 @@ show (the seed command prints the same list; `server/src/services/seed.ts` has t
 | `student.new` | NORMAL_USER | No entries yet (empty diary); one count; hid the overdue homework |
 | `student.exleader` | NORMAL_USER | A former leader: their shared entry keeps its voice note (D35) |
 | `student.vietnamese` | NORMAL_USER | Writes in Vietnamese: a shared entry, one sent to leaders with an English comment, a draft, a Class entry a leader stopped sharing (D43); a homework response sent but not yet reviewed, another in draft; replies |
-| `student.locked` | NORMAL_USER | Waiting for a password reset: can't sign in until an admin sets one |
+| `student.locked` | NORMAL_USER | Locked: can't sign in until a SYS_ADMIN gives a code or sets a password |
 
 `leader.departed` is created, comments and posts an announcement, and is deleted again, so `student.full`'s
 "Releasing life" shows a comment from a former leader, and "Thank you, and goodbye" is a former leader's
