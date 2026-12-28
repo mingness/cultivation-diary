@@ -1,0 +1,159 @@
+# Made once per environment (stack diary-roles-dev, diary-roles-prod) by an administrator, after infra/bootstrap.yaml
+# (docs/DEPLOY-AWS.md): what the GitHub workflow and CloudFormation may do there, and the most the app itself may ever do.
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Cultivation Diary - deploy roles of one environment
+
+Parameters:
+  Stage:
+    Type: String
+    AllowedValues: [dev, prod]
+  Repository:
+    Type: String
+    Default: mingness/cultivation-diary
+    Description: The GitHub repository that may deploy (owner/name)
+  GitHubProviderArn:
+    Type: String
+    Description: Output of the bootstrap stack
+
+Resources:
+  # The app's roles can't have more than this, whatever a deploy asks for, so deploying to dev can't reach prod's secrets.
+  Boundary:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: !Sub 'diary-${Stage}-boundary-${AWS::Region}'
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: ssm:GetParametersByPath
+            Resource:
+              - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/diary/${Stage}'
+              - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/diary/${Stage}/*'
+          - Effect: Allow
+            Action: kms:Decrypt
+            Resource: !Sub 'arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*'
+            Condition:
+              StringEquals: { kms:ViaService: !Sub 'ssm.${AWS::Region}.amazonaws.com' }
+          - Effect: Allow
+            Action: lambda:InvokeFunction
+            Resource: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:diary-${Stage}-jobs'
+          - Effect: Allow
+            Action: [logs:CreateLogStream, logs:PutLogEvents]
+            Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/*'
+
+  # What CloudFormation may do while deploying. Only CloudFormation can use it.
+  CloudFormationRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'diary-cloudformation-${Stage}-${AWS::Region}'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudformation.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: deploy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:*
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:diary-${Stage}-*'
+                  - !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:web-function/diary-${Stage}'
+                  - !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:web-function/diary-${Stage}/*'
+              - Effect: Allow
+                Action: [iam:CreateRole, iam:PutRolePolicy, iam:PutRolePermissionsBoundary]
+                Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/diary-app-${Stage}-*'
+                Condition:
+                  StringEquals: { iam:PermissionsBoundary: !Ref Boundary }
+              - Effect: Allow
+                Action:
+                  - iam:GetRole
+                  - iam:GetRolePolicy
+                  - iam:ListRolePolicies
+                  - iam:ListAttachedRolePolicies
+                  - iam:UpdateAssumeRolePolicy
+                  - iam:UpdateRole
+                  - iam:TagRole
+                  - iam:UntagRole
+                  - iam:DeleteRolePolicy
+                  - iam:DeleteRole
+                  - iam:PassRole
+                Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/diary-app-${Stage}-*'
+              - Effect: Allow
+                Action: scheduler:*
+                Resource: !Sub 'arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/default/diary-${Stage}-*'
+              - Effect: Allow
+                Action: logs:*
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/diary-${Stage}-*'
+                  - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/web/diary-${Stage}*'
+              - Effect: Allow
+                Action: logs:DescribeLogGroups
+                Resource: '*'
+              - Effect: Allow
+                Action: s3:*
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::diary-site-${Stage}-*'
+              - Effect: Allow
+                Action: [s3:GetObject, s3:GetObjectVersion]
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::diary-artifacts-${AWS::AccountId}-${AWS::Region}/${Stage}/*'
+              # CloudFront's IDs aren't known beforehand, so this can't be narrowed to one environment.
+              - Effect: Allow
+                Action: cloudfront:*
+                Resource: '*'
+              - Effect: Allow
+                Action: acm:DescribeCertificate
+                Resource: '*'
+
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'diary-deploy-${Stage}-${AWS::Region}'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: !Ref GitHubProviderArn }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                # Only a job in this GitHub environment, so prod's required approval can't be skipped.
+                token.actions.githubusercontent.com:sub: !Sub 'repo:${Repository}:environment:${Stage}'
+      Policies:
+        - PolicyName: deploy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:DescribeStacks
+                  - cloudformation:DescribeStackEvents
+                Resource: !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/diary-${Stage}/*'
+              - Effect: Allow
+                Action: cloudformation:GetTemplateSummary
+                Resource: '*'
+              - Effect: Allow
+                Action: iam:PassRole
+                Resource: !GetAtt CloudFormationRole.Arn
+                Condition:
+                  StringEquals: { iam:PassedToService: cloudformation.amazonaws.com }
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:s3:::diary-artifacts-${AWS::AccountId}-${AWS::Region}/${Stage}/*'
+                  - !Sub 'arn:${AWS::Partition}:s3:::diary-site-${Stage}-${AWS::AccountId}-${AWS::Region}/*'
+
+Outputs:
+  DeployRoleArn:
+    Description: AWS_DEPLOY_ROLE in the GitHub environment
+    Value: !GetAtt DeployRole.Arn
+  CloudFormationRoleArn:
+    Description: CLOUDFORMATION_ROLE in the GitHub environment
+    Value: !GetAtt CloudFormationRole.Arn

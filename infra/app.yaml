@@ -1,0 +1,453 @@
+# One environment of the diary (D57, docs/ARCHITECTURE.md §8.22): stack diary-dev or diary-prod. Deployed by
+# infra/deploy.sh; the database is separate (Neon) and the secrets are made by infra/secrets.mjs.
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Cultivation Diary - web app, API and jobs
+
+Parameters:
+  Stage:
+    Type: String
+    AllowedValues: [dev, prod]
+  Release:
+    Type: String
+    Description: Folder of this deploy's packages in the artifacts bucket. New each time, so that a deploy always starts new copies, which read the secrets again.
+  Domain:
+    Type: String
+    Default: ''
+    Description: The site's own name; empty uses the cloudfront.net address
+  CertificateArn:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^arn:aws[a-zA-Z-]*:acm:us-east-1:\d{12}:certificate/.+$'
+    Description: ACM certificate for Domain. CloudFront needs it in us-east-1, wherever the rest runs.
+  MaxEnvironments:
+    Type: Number
+    Default: 2
+    MinValue: 2
+    MaxValue: 20
+    Description: Most copies of the API at once; each opens up to 5 database connections
+  RateLimit:
+    Type: Number
+    Default: 200
+    Description: Requests a second the API accepts, which bounds what a flood of traffic can cost
+  Recitation:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+  LogDays:
+    Type: Number
+    Default: 30
+
+Conditions:
+  HasDomain: !Not [!Equals [!Ref Domain, '']]
+  HasRecitation: !Equals [!Ref Recitation, 'true']
+
+Rules:
+  DomainNeedsCertificate:
+    RuleCondition: !Not [!Equals [!Ref Domain, '']]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref CertificateArn, '']]
+        AssertDescription: Domain needs CertificateArn
+
+Resources:
+  # ---- Jobs: schedules, emails, migrations ----------------------------------------------------------------
+
+  JobsLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/diary-${Stage}-jobs'
+      RetentionInDays: !Ref LogDays
+
+  JobsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'diary-app-${Stage}-jobs-${AWS::Region}'
+      PermissionsBoundary: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/diary-${Stage}-boundary-${AWS::Region}'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: jobs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ssm:GetParametersByPath
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/diary/${Stage}'
+                  - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/diary/${Stage}/*'
+              - Effect: Allow
+                Action: kms:Decrypt
+                Resource: !Sub 'arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*'
+                Condition:
+                  StringEquals: { kms:ViaService: !Sub 'ssm.${AWS::Region}.amazonaws.com' }
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt JobsLogs.Arn
+
+  JobsFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub 'diary-${Stage}-jobs'
+      Description: Scheduled jobs, emails and database migrations
+      Runtime: nodejs26.x
+      Architectures: [arm64]
+      Handler: index.handler
+      Code:
+        S3Bucket: !Sub 'diary-artifacts-${AWS::AccountId}-${AWS::Region}'
+        S3Key: !Sub '${Stage}/${Release}/jobs.zip'
+      Role: !GetAtt JobsRole.Arn
+      MemorySize: 512
+      Timeout: 300
+      LoggingConfig: { LogGroup: !Ref JobsLogs }
+      Environment:
+        Variables:
+          NODE_ENV: production
+          PARAMETERS_PATH: !Sub '/diary/${Stage}'
+          DATABASE_POOL_MAX: '3'
+          RECITATION_ENABLED: !Ref Recitation
+
+  # An email that fails is tried once more, while its 10-minute code is still good.
+  JobsRetries:
+    Type: AWS::Lambda::EventInvokeConfig
+    Properties:
+      FunctionName: !Ref JobsFunction
+      Qualifier: $LATEST
+      MaximumRetryAttempts: 1
+      MaximumEventAgeInSeconds: 300
+
+  # Runs on every deploy, before the API's new version gets traffic. If it fails, the deploy is undone.
+  Migrations:
+    Type: Custom::Migrations
+    Properties:
+      ServiceToken: !GetAtt JobsFunction.Arn
+      ServiceTimeout: 310
+      Release: !Ref Release
+
+  SchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'diary-app-${Stage}-scheduler-${AWS::Region}'
+      PermissionsBoundary: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/diary-${Stage}-boundary-${AWS::Region}'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: scheduler.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: { aws:SourceAccount: !Ref AWS::AccountId }
+      Policies:
+        - PolicyName: invoke
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt JobsFunction.Arn
+
+  # The names and times are those of server/src/jobs.ts. Alert emails go out every 15 minutes here, not every
+  # minute, so that a database that sleeps when idle can.
+  AlertEmails:
+    Type: AWS::Scheduler::Schedule
+    DependsOn: Migrations
+    Properties:
+      Name: !Sub 'diary-${Stage}-alert-emails'
+      ScheduleExpression: rate(15 minutes)
+      FlexibleTimeWindow: { Mode: 'OFF' }
+      Target:
+        Arn: !GetAtt JobsFunction.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: '{"type":"job","name":"alert-emails"}'
+
+  DailySummary:
+    Type: AWS::Scheduler::Schedule
+    DependsOn: Migrations
+    Properties:
+      Name: !Sub 'diary-${Stage}-alert-daily-summary'
+      ScheduleExpression: cron(0 8 * * ? *)
+      ScheduleExpressionTimezone: Asia/Shanghai
+      FlexibleTimeWindow: { Mode: 'OFF' }
+      Target:
+        Arn: !GetAtt JobsFunction.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: '{"type":"job","name":"alert-daily-summary"}'
+
+  Retention:
+    Type: AWS::Scheduler::Schedule
+    DependsOn: Migrations
+    Properties:
+      Name: !Sub 'diary-${Stage}-retention'
+      ScheduleExpression: cron(0 3 * * ? *)
+      ScheduleExpressionTimezone: Asia/Shanghai
+      FlexibleTimeWindow: { Mode: 'OFF' }
+      Target:
+        Arn: !GetAtt JobsFunction.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: '{"type":"job","name":"retention"}'
+
+  CountAutoSubmit:
+    Type: AWS::Scheduler::Schedule
+    Condition: HasRecitation
+    DependsOn: Migrations
+    Properties:
+      Name: !Sub 'diary-${Stage}-count-auto-submit'
+      ScheduleExpression: cron(0 2 * * ? *)
+      ScheduleExpressionTimezone: Asia/Shanghai
+      FlexibleTimeWindow: { Mode: 'OFF' }
+      Target:
+        Arn: !GetAtt JobsFunction.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: '{"type":"job","name":"count-auto-submit"}'
+
+  # ---- API --------------------------------------------------------------------------------------------------
+
+  WebLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/web/diary-${Stage}'
+      RetentionInDays: !Ref LogDays
+
+  WebLocalLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/web/diary-${Stage}.local'
+      RetentionInDays: !Ref LogDays
+
+  WebRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'diary-app-${Stage}-web-${AWS::Region}'
+      PermissionsBoundary: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/diary-${Stage}-boundary-${AWS::Region}'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: web
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ssm:GetParametersByPath
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/diary/${Stage}'
+                  - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/diary/${Stage}/*'
+              - Effect: Allow
+                Action: kms:Decrypt
+                Resource: !Sub 'arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*'
+                Condition:
+                  StringEquals: { kms:ViaService: !Sub 'ssm.${AWS::Region}.amazonaws.com' }
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt JobsFunction.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: [!GetAtt WebLogs.Arn, !GetAtt WebLocalLogs.Arn]
+
+  WebFunction:
+    Type: AWS::Lambda::WebFunction
+    Properties:
+      FunctionName: !Sub 'diary-${Stage}'
+
+  WebRevision:
+    Type: AWS::Lambda::WebFunctionRevision
+    DependsOn: Migrations
+    # Kept, so that the previous version is there to go back to. AWS clears old ones after 50.
+    UpdateReplacePolicy: Retain
+    DeletionPolicy: Delete
+    Properties:
+      FunctionName: !Ref WebFunction
+      Description: !Ref Release
+      BuildConfig:
+        CodeConfig:
+          S3Object:
+            Bucket: !Sub 'diary-artifacts-${AWS::AccountId}-${AWS::Region}'
+            Key: !Sub '${Stage}/${Release}/web.zip'
+        RuntimeConfig: { Runtime: nodejs26.x }
+      ServiceConfig:
+        ExecutionRoleArn: !GetAtt WebRole.Arn
+        TimeoutSeconds: 30
+        MaxConcurrencyPerEnvironment: 32
+        EnvironmentVariables:
+          NODE_ENV: production
+          PARAMETERS_PATH: !Sub '/diary/${Stage}'
+          JOBS_FUNCTION: !Ref JobsFunction
+          DATABASE_POOL_MAX: '5'
+          RECITATION_ENABLED: !Ref Recitation
+          # CloudFront adds the visitor's address and Lambda adds CloudFront's.
+          TRUST_PROXY_HOPS: '2'
+
+  WebEndpoint:
+    Type: AWS::Lambda::WebFunctionEndpoint
+    Properties:
+      FunctionName: !Ref WebFunction
+      EndpointName: live
+      EndpointType: HomeRegion
+      # Only signed requests, and WebPolicy lets only our CloudFront distribution sign them.
+      AuthType: IamAuth
+      RevisionWeights:
+        - RevisionId: !GetAtt WebRevision.RevisionId
+          Weight: 100
+      ScalingConfig: { MaxEnvironments: !Ref MaxEnvironments }
+      ThrottleConfig: { RateLimit: !Ref RateLimit }
+
+  WebPolicy:
+    Type: AWS::Lambda::ResourcePolicy
+    Properties:
+      ResourceArn: !GetAtt WebFunction.FunctionArn
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowCloudFront
+            Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: lambda:InvokeWebFunctionEndpoint
+            Resource: !GetAtt WebEndpoint.EndpointArn
+            Condition:
+              StringEquals:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}'
+
+  # ---- Web app and front door -------------------------------------------------------------------------------
+
+  Site:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub 'diary-site-${Stage}-${AWS::AccountId}-${AWS::Region}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  SitePolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Site
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub '${Site.Arn}/*'
+            Condition:
+              StringEquals:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}'
+
+  SiteAccess:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub 'diary-${Stage}-site-${AWS::Region}'
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  ApiAccess:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub 'diary-${Stage}-api-${AWS::Region}'
+        OriginAccessControlOriginType: lambda
+        SigningBehavior: always-amz-auth
+        SigningProtocol: sigv4
+
+  # Every path without a file name is a screen of the single-page app (as nginx's try_files does). Not custom error
+  # pages, which would also replace the API's own 404 answers.
+  ScreenPaths:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub 'diary-${Stage}-screens-${AWS::Region}'
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Screens of the single-page app are index.html
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          var last = request.uri.slice(request.uri.lastIndexOf('/') + 1);
+          if (last.indexOf('.') === -1) request.uri = '/index.html';
+          return request;
+        }
+
+  # Keep the same as web/nginx/security-headers.conf, which explains the policy; a test compares them.
+  SecurityHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub 'diary-${Stage}-security-${AWS::Region}'
+        SecurityHeadersConfig:
+          ContentSecurityPolicy:
+            Override: true
+            ContentSecurityPolicy: "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+          ContentTypeOptions: { Override: true }
+          ReferrerPolicy: { Override: true, ReferrerPolicy: same-origin }
+          FrameOptions: { Override: true, FrameOption: DENY }
+          StrictTransportSecurity: { Override: true, AccessControlMaxAgeSec: 31536000 }
+
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Metadata:
+      # CertificateArn is empty by default, and then unused.
+      cfn-lint: { config: { ignore_checks: [W1030] } }
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub 'Cultivation Diary (${Stage})'
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        DefaultRootObject: index.html
+        Aliases: !If [HasDomain, [!Ref Domain], !Ref AWS::NoValue]
+        ViewerCertificate: !If
+          - HasDomain
+          - AcmCertificateArn: !Ref CertificateArn
+            SslSupportMethod: sni-only
+            MinimumProtocolVersion: TLSv1.2_2021
+          - CloudFrontDefaultCertificate: true
+        Origins:
+          - Id: site
+            DomainName: !GetAtt Site.RegionalDomainName
+            OriginAccessControlId: !GetAtt SiteAccess.Id
+            S3OriginConfig: { OriginAccessIdentity: '' }
+          - Id: api
+            DomainName: !GetAtt WebEndpoint.DomainName
+            OriginAccessControlId: !GetAtt ApiAccess.Id
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+        DefaultCacheBehavior:
+          TargetOriginId: site
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          # AWS's CachingOptimized. deploy.sh marks each file with how long it may be kept.
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          ResponseHeadersPolicyId: !Ref SecurityHeaders
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt ScreenPaths.FunctionARN
+        # Only /api/ reaches the server: not /internal/, /healthz or /readyz.
+        CacheBehaviors:
+          - PathPattern: /api/*
+            TargetOriginId: api
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+            Compress: true
+            # AWS's CachingDisabled: diaries must never be kept here.
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            # AWS's AllViewerExceptHostHeader: Lambda refuses a Host that isn't its own.
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            ResponseHeadersPolicyId: !Ref SecurityHeaders
+
+Outputs:
+  Address:
+    Value: !If [HasDomain, !Ref Domain, !GetAtt Distribution.DomainName]
+  DistributionDomain:
+    Description: Point Domain here (CNAME or alias)
+    Value: !GetAtt Distribution.DomainName
+  SiteBucket:
+    Value: !Ref Site

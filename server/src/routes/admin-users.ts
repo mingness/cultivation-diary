@@ -24,7 +24,7 @@ import {
   UserWithPassword,
 } from '@diary/shared';
 import type { AppContext } from '../context.js';
-import type { FailureThrottle } from '../domain/auth/throttle.js';
+import type { Throttle } from '../services/throttle.js';
 import { issueAsSysAdmin } from '../services/issued-codes.js';
 import { codeIssued } from './code-issued.js';
 import { alertRecovery, recordActivity, recordRoleChanges, safely } from '../services/activity.js';
@@ -50,7 +50,7 @@ export function adminUserRoutes(
   app: FastifyInstance,
   ctx: AppContext,
   /** Wrong passwords per username. */
-  passwordThrottle: FailureThrottle,
+  passwordThrottle: Throttle,
 ): void {
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const manageUsers = requireCapability(Capability.ManageUsers);

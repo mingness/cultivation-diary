@@ -11,10 +11,10 @@ export interface Database {
   close(): Promise<void>;
 }
 
-export function createDatabase(databaseUrl: string): Database {
+export function createDatabase(databaseUrl: string, max = 10): Database {
   const pool = new pg.Pool({
     connectionString: databaseUrl,
-    max: 10,
+    max,
     connectionTimeoutMillis: 5_000,
   });
   // An idle client erroring (e.g. the DB restarted) must not crash the process; the next query reconnects.

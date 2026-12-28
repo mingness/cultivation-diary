@@ -17,6 +17,13 @@ export interface Config {
   readonly port: number;
   readonly logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace';
   readonly databaseUrl: string;
+  /**
+   * Migrations and scheduled jobs connect here. The same as `databaseUrl`, unless that goes through a connection pooler,
+   * which migrations must not (Neon, D57).
+   */
+  readonly databaseDirectUrl: string;
+  /** Most connections one copy of the server opens. Small where many copies may run. */
+  readonly databasePoolMax: number;
   readonly migrationsDir: string;
   readonly diaryKeyring: Keyring;
   readonly profileKeyring: Keyring;
@@ -95,6 +102,12 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//),
+  DATABASE_DIRECT_URL: z
+    .string()
+    .regex(/^postgres(ql)?:\/\//)
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  DATABASE_POOL_MAX: z.coerce.number().int().min(2).max(100).default(10),
   MIGRATIONS_DIR: z.string().min(1).optional(),
   DIARY_KEYRING: z.string().min(1),
   PROFILE_KEYRING: z.string().min(1),
@@ -191,6 +204,8 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
     port: e.PORT,
     logLevel: e.LOG_LEVEL,
     databaseUrl: e.DATABASE_URL,
+    databaseDirectUrl: e.DATABASE_DIRECT_URL ?? e.DATABASE_URL,
+    databasePoolMax: e.DATABASE_POOL_MAX,
     migrationsDir: e.MIGRATIONS_DIR ?? defaultMigrationsDir,
     diaryKeyring,
     profileKeyring,

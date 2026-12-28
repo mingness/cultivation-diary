@@ -24,7 +24,7 @@ async function main(): Promise<void> {
     throw err;
   }
 
-  const database = createDatabase(config.databaseUrl);
+  const database = createDatabase(config.databaseUrl, config.databasePoolMax);
   const app = await buildApp({ config, database });
   if (config.captchaFixed) {
     app.log.warn('CAPTCHA_FIXED is on: every CAPTCHA answer is 3. Development only.');

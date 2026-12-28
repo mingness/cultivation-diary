@@ -9,7 +9,7 @@ import { ErrorCode } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { users } from '../db/schema.js';
 import { verifyPassword } from '../domain/auth/passwords.js';
-import type { FailureThrottle } from '../domain/auth/throttle.js';
+import type { Throttle } from './throttle.js';
 import { checkTotp, generateTotpSecret } from '../domain/auth/totp.js';
 import { HttpError, rateLimited } from '../http-errors.js';
 import { openTotpPending, openTotpSecret, sealTotpPending, sealTotpSecret } from './profiles.js';
@@ -18,9 +18,9 @@ import type { UserRow } from './users.js';
 
 export interface TotpChangeThrottles {
   /** Wrong passwords per username, shared with sign-in, so a stolen session can't guess the password. */
-  readonly password: FailureThrottle;
+  readonly password: Throttle;
   /** Wrong codes per user, shared with sign-in. */
-  readonly totp: FailureThrottle;
+  readonly totp: Throttle;
 }
 
 /** Checks the password and the current app's code, then stores a new pending secret and returns it. */
@@ -34,24 +34,24 @@ export async function startTotpChange(
     throw new HttpError(409, ErrorCode.InvalidTransition, 'No authenticator to change');
   }
   const passwordKey = user.username.toLowerCase();
-  if (throttles.password.isBlocked(passwordKey) || throttles.totp.isBlocked(user.id)) {
+  // Before the password is checked, so that a refusal over codes says nothing about it.
+  if ((await throttles.totp.isBlocked(user.id)) || !(await throttles.password.take(passwordKey))) {
     throw rateLimited();
   }
   if (!(await verifyPassword(user.passwordHash, proof.currentPassword))) {
-    throttles.password.recordFailure(passwordKey);
     throw new HttpError(403, ErrorCode.WrongPassword, 'The current password is wrong');
   }
-  throttles.password.reset(passwordKey);
+  await throttles.password.reset(passwordKey);
   const current = openTotpSecret(ctx.config.profileKeyring, user.id, user.profileDekWrapped, {
     totpSecretCt: user.totpSecretCt,
     totpSecretNonce: user.totpSecretNonce,
   });
+  if (!(await throttles.totp.take(user.id))) throw rateLimited();
   const check = checkTotp(current, proof.code, ctx.clock(), user.totpLastStep);
   if (!check.ok) {
-    throttles.totp.recordFailure(user.id);
     throw new HttpError(401, ErrorCode.TotpInvalid, 'Wrong or reused authenticator code');
   }
-  throttles.totp.reset(user.id);
+  await throttles.totp.reset(user.id);
   const secret = generateTotpSecret();
   await ctx.db
     .update(users)
@@ -74,12 +74,12 @@ export async function confirmTotpChange(
   user: UserRow,
   current: SessionRow,
   code: string,
-  throttle: FailureThrottle,
+  throttle: Throttle,
 ): Promise<void> {
   if (!user.totpPendingCt || !user.totpPendingNonce) {
     throw new HttpError(409, ErrorCode.InvalidTransition, 'No authenticator change in progress');
   }
-  if (throttle.isBlocked(user.id)) throw rateLimited();
+  if (!(await throttle.take(user.id))) throw rateLimited();
   const secret = openTotpPending(ctx.config.profileKeyring, user.id, user.profileDekWrapped, {
     totpPendingCt: user.totpPendingCt,
     totpPendingNonce: user.totpPendingNonce,
@@ -87,10 +87,9 @@ export async function confirmTotpChange(
   const now = ctx.clock();
   const check = checkTotp(secret, code, now, null);
   if (!check.ok) {
-    throttle.recordFailure(user.id);
     throw new HttpError(401, ErrorCode.TotpInvalid, 'Wrong authenticator code');
   }
-  throttle.reset(user.id);
+  await throttle.reset(user.id);
   const swapped = await ctx.db
     .update(users)
     .set({

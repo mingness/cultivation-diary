@@ -2,7 +2,14 @@
 import { and, isNotNull, lt, ne, or } from 'drizzle-orm';
 import type { Config } from './config.js';
 import type { AppContext } from './context.js';
-import { activityEvents, captchas, readAudit, sessions, signInCodes } from './db/schema.js';
+import {
+  activityEvents,
+  captchas,
+  readAudit,
+  sessions,
+  signInCodes,
+  throttleHits,
+} from './db/schema.js';
 import { sendDailySummary, sendPendingAlertEmails } from './services/alerts.js';
 import { AUTO_SUBMIT_JOB, runAutoSubmit } from './services/count.js';
 import { AUTO_SUBMIT_HOUR_BEIJING } from './domain/count/schedule.js';
@@ -55,6 +62,7 @@ export async function purgeExpired(ctx: AppContext): Promise<Record<string, numb
       ),
     )
     .returning({ id: signInCodes.id });
+  await ctx.db.delete(throttleHits).where(lt(throttleHits.expiresAt, new Date(now)));
   return {
     events: events.length,
     reads: reads.length,

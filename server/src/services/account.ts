@@ -8,7 +8,7 @@ import { ErrorCode, type Palette, type ProfileChange, type Theme } from '@diary/
 import type { AppContext } from '../context.js';
 import { sessions, users } from '../db/schema.js';
 import { hashPassword, verifyPassword } from '../domain/auth/passwords.js';
-import type { FailureThrottle } from '../domain/auth/throttle.js';
+import type { Throttle } from './throttle.js';
 import { HttpError, rateLimited } from '../http-errors.js';
 import { passwordOwner, requireStrongPassword } from './admin-passwords.js';
 import { resealProfile } from './profiles.js';
@@ -81,15 +81,14 @@ export async function changePassword(
   user: UserRow,
   current: SessionRow,
   passwords: { currentPassword: string; newPassword: string },
-  throttle: FailureThrottle,
+  throttle: Throttle,
 ): Promise<void> {
   const key = user.username.toLowerCase();
-  if (throttle.isBlocked(key)) throw rateLimited();
+  if (!(await throttle.take(key))) throw rateLimited();
   if (!(await verifyPassword(user.passwordHash, passwords.currentPassword))) {
-    throttle.recordFailure(key);
     throw new HttpError(403, ErrorCode.WrongPassword, 'The current password is wrong');
   }
-  throttle.reset(key);
+  await throttle.reset(key);
   if (user.isSysAdmin) requireStrongPassword(passwords.newPassword, passwordOwner(ctx, user));
   await ctx.db
     .update(users)

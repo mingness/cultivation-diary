@@ -93,6 +93,20 @@ jobs:
       - if: always()
         run: docker compose down -v
 
+  aws:
+    name: AWS packages start, and the templates are valid
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: node infra/build.mjs --arch x64
+      - run: node infra/smoke.mjs
+      - run: pipx run cfn-lint==1.60.1 -r eu-west-1 -t infra/*.yaml
+
   secrets:
     name: Secret scan
     runs-on: ubuntu-24.04

@@ -1,0 +1,63 @@
+# Deploys to AWS (docs/DEPLOY-AWS.md): dev after CI passes on main, prod only by hand and once approved. Nothing runs
+# until the GitHub environments "dev" and "prod" exist and the repository variable AWS_DEPLOY is "true".
+name: Deploy to AWS
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: Which environment. To go back to an older version, run this from its tag.
+        type: choice
+        options: [dev, prod]
+        default: dev
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.stage || 'dev' }}
+  cancel-in-progress: false
+
+env:
+  LEFTHOOK: '0'
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.stage || 'dev' }}
+    if: >-
+      vars.AWS_DEPLOY == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: ${{ inputs.stage || 'dev' }}
+    permissions:
+      contents: read
+      # Signs in to AWS as the environment's role, so no AWS key is stored here.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: node infra/build.mjs
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - run: infra/deploy.sh "$STAGE"
+        env:
+          STAGE: ${{ inputs.stage || 'dev' }}
+          CLOUDFORMATION_ROLE: ${{ vars.CLOUDFORMATION_ROLE }}
+          DOMAIN: ${{ vars.DOMAIN }}
+          CERTIFICATE_ARN: ${{ vars.CERTIFICATE_ARN }}
+          MAX_ENVIRONMENTS: ${{ vars.MAX_ENVIRONMENTS }}
+          RECITATION_ENABLED: ${{ vars.RECITATION_ENABLED || 'false' }}

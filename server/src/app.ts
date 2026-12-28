@@ -22,7 +22,7 @@ import type { Config } from './config.js';
 import { createContext, type AppContext } from './context.js';
 import type { Database } from './db/client.js';
 import { createCodeThrottles } from './services/email-codes.js';
-import { FailureThrottle } from './domain/auth/throttle.js';
+import { Throttle } from './services/throttle.js';
 import { HttpError, rateLimited } from './http-errors.js';
 import { loggerOptions } from './logging.js';
 import { installAuth } from './plugins/auth.js';
@@ -168,9 +168,9 @@ export async function buildApp({
   healthRoutes(app, { pool: database.pool, migrationsDir: config.migrationsDir });
   // Shared by sign-in and password change, so guesses through either count toward one limit.
   const throttles = {
-    password: new FailureThrottle({ maxFailures: 5, windowMs: 15 * 60 * 1000 }, ctx.clock),
-    totp: new FailureThrottle({ maxFailures: 5, windowMs: 15 * 60 * 1000 }, ctx.clock),
-    codes: createCodeThrottles(ctx.clock),
+    password: new Throttle(ctx, { scope: 'password', max: 5, windowMs: 15 * 60 * 1000 }),
+    totp: new Throttle(ctx, { scope: 'totp', max: 5, windowMs: 15 * 60 * 1000 }),
+    codes: createCodeThrottles(ctx),
   };
   const limits = { ...DEFAULT_AUTH_LIMITS, ...authLimits };
   authRoutes(app, ctx, limits, throttles);

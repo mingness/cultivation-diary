@@ -3,7 +3,7 @@
 Working notes for anyone (human or AI) changing this repo. Read `docs/project_prompt.md` (what to build),
 `docs/project_prompt_engineering.md` (how), `docs/ARCHITECTURE.md` and `docs/FRONTEND.md` (the design) first.
 Day-to-day workflows (sample data, testing the authenticator, recovery, phones) are in `docs/DEVELOPING.md`;
-a single-server test deploy (`deploy/`) is in `docs/DEPLOY-EC2.md`.
+a single-server test deploy (`deploy/`) is in `docs/DEPLOY-EC2.md`, the AWS Lambda one (`infra/`) in `docs/DEPLOY-AWS.md`.
 Keep this file up to date when commands, conventions or pitfalls change.
 
 ## Commands
@@ -33,6 +33,7 @@ Keep this file up to date when commands, conventions or pitfalls change.
 | New migration after editing `server/src/db/schema.ts`  | `npm run db:generate -w server`, then review the SQL                                                                   |
 | Apply migrations now (the server also does at start)   | `npm run db:migrate` (production: `node server/dist/cli.js migrate`)                                                   |
 | Regenerate the app icons (after changing the design)   | `node web/scripts/make-icons.mjs` (writes both sites' `icons/`)                                                        |
+| Build the AWS packages, and check that they start      | `node infra/build.mjs --arch x64 && node infra/smoke.mjs` (deploys build for arm64: no `--arch`)                       |
 | Stop the database                                      | `npm run db:down` (add `-v` to `docker compose down` to wipe data)                                                     |
 
 ## Layout
@@ -48,6 +49,8 @@ Keep this file up to date when commands, conventions or pitfalls change.
   community's 報數 site is a separate app since 2026-11-16, ARCHITECTURE.md §8.11: changes to it go there.)
 - `server/test/unit/` and `server/test/integration/`; helpers in `server/test/helpers/`. The test scripts also
   work from inside `server/` (`npm test`, `npm run test:unit`, …); they share the root `vitest.config.ts`.
+- `infra/`: the AWS Lambda deployment (D57): CloudFormation templates and scripts. Its entry points are
+  `server/src/lambda/` (`web.ts` for the API; `jobs.ts` for schedules, emails and migrations).
 - `db/migrations/`: generated SQL plus `meta/_journal.json`. Append-only once shipped.
 
 ## Conventions
@@ -94,6 +97,12 @@ Keep this file up to date when commands, conventions or pitfalls change.
 - **Invite links** (D55, `services/invites.ts`): the code stays after `#` in the address and in request bodies, never in a
   URL a server sees, and is never logged. Joining goes through `joinClass`, which locks the invite's row to keep its limit.
   An account made by joining has no password (`password_hash` null, `hasPassword` in `/api/me`), so never assume one.
+- **More than one copy of the server** may run, and one may stop at any moment (Lambda, D57). Keep nothing in memory that must
+  outlive a request: limits go through `Throttle` (`services/throttle.ts`, in the database; `take` before checking a secret,
+  `reset` if it was right). Nothing may run after the answer: await it, or hand it to the jobs function as emails are
+  (`Mailer.handOver`). No session-level Postgres features (`SET`, session advisory locks, `LISTEN`): the pooler breaks them.
+- **Migrations only add:** on Lambda the previous version keeps running on the new schema during a deploy, and after going back.
+  Remove a column in a later deploy.
 - **Time and randomness** come from the context (`ctx.clock()`, `ctx.captchaQuestion()`), never `new Date()`
   inside services, so tests can control them.
 - **The user's day** (D45) starts at 04:00 in the zone their device last sent: use `todayOf` from
@@ -140,7 +149,7 @@ Keep this file up to date when commands, conventions or pitfalls change.
   failure never breaks the user's request. `detail` holds small facts only (device label, reason, which
   limit); never content, titles or profile fields.
 - **Scheduled jobs** live in `server/src/jobs.ts` and run via `server/src/scheduler.ts` (started by `main.ts`
-  only). Tests call a job's function directly, or `runJob` to check run records and locking.
+  only; on Lambda by the schedules in `infra/app.yaml`, which a unit test compares). Tests call a job's function directly, or `runJob` to check run records and locking.
 - **Email** goes through `ctx.mailer`; tests pass a `FakeMailer` to `createTestApp({ mailer })`. Without
   `SMTP_URL` there is no mailer and alerts stay in the app.
 - **Translation** goes through `ctx.translator`; tests pass a `FakeTranslator` to

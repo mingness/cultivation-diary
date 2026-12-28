@@ -40,7 +40,7 @@ export default tseslint.config(
     rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
   },
   {
-    files: ['scripts/**'],
+    files: ['scripts/**', 'infra/**'],
     rules: { 'no-console': 'off' },
   },
   {

@@ -26,7 +26,6 @@ import {
   newSessionToken,
   PRIVILEGED_DEVICE_IDLE_MS,
 } from '../../../src/domain/auth/sessions.js';
-import { FailureThrottle } from '../../../src/domain/auth/throttle.js';
 import {
   checkTotp,
   currentTotpCode,
@@ -217,33 +216,5 @@ describe('session rules', () => {
     [undefined, 'Unknown device · Browser'],
   ])('labels %s as %s', (ua, label) => {
     expect(deviceLabel(ua)).toBe(label);
-  });
-});
-
-describe('FailureThrottle', () => {
-  it('blocks after the limit within the window and recovers when it passes', () => {
-    let now = 0;
-    const throttle = new FailureThrottle({ maxFailures: 3, windowMs: 1000 }, () => new Date(now));
-    for (let i = 0; i < 3; i++) throttle.recordFailure('k');
-    expect(throttle.isBlocked('k')).toBe(true);
-    expect(throttle.isBlocked('other')).toBe(false);
-    now = 1001;
-    expect(throttle.isBlocked('k')).toBe(false);
-  });
-
-  it('reset clears a key', () => {
-    const throttle = new FailureThrottle({ maxFailures: 1, windowMs: 1000 }, () => new Date(0));
-    throttle.recordFailure('k');
-    throttle.reset('k');
-    expect(throttle.isBlocked('k')).toBe(false);
-  });
-
-  it('forgets stale keys, so spraying many usernames cannot grow memory without bound', () => {
-    let now = 0;
-    const throttle = new FailureThrottle({ maxFailures: 5, windowMs: 1000 }, () => new Date(now));
-    for (let i = 0; i < 10_000; i++) throttle.recordFailure(`user${i}`);
-    now = 5000;
-    throttle.recordFailure('late');
-    expect(throttle.trackedKeys).toBe(1);
   });
 });
