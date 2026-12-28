@@ -13,7 +13,7 @@ import { HttpError, rateLimited } from '../http-errors.js';
 import { passwordOwner, requireStrongPassword } from './admin-passwords.js';
 import { resealProfile } from './profiles.js';
 import { revokeSession, revokeUserSessions, type SessionRow } from './sessions.js';
-import { isUniqueViolation, type UserRow } from './users.js';
+import { findUserByEmail, isUniqueViolation, sameEmail, type UserRow } from './users.js';
 
 /** Fields left out (or undefined) stay as they are. */
 export interface MeChanges {
@@ -22,6 +22,21 @@ export interface MeChanges {
   readonly fontSize?: 16 | 18 | 20 | 22 | undefined;
   readonly theme?: Theme | undefined;
   readonly palette?: Palette | undefined;
+}
+
+const emailTaken = () => new HttpError(409, ErrorCode.EmailTaken, 'Email already in use');
+
+/**
+ * A confirmed email stays until its replacement is confirmed (spec §4.2), so a typing mistake locks nobody out. An
+ * unconfirmed one signs nobody in and is simply replaced. Sending the current one back drops a change still waiting.
+ */
+async function emailChange(ctx: AppContext, user: UserRow, email: string | null | undefined) {
+  if (email === undefined) return {};
+  if (email !== null && sameEmail(email, user.email)) return { email, pendingEmail: null };
+  if (email === null || !user.emailVerifiedAt)
+    return { email, emailVerifiedAt: null, pendingEmail: null };
+  if (await findUserByEmail(ctx, email)) throw emailTaken();
+  return { pendingEmail: email };
 }
 
 /** Saves whichever fields were sent and returns the updated row. */
@@ -37,7 +52,7 @@ export async function updateMe(
     const [row] = await ctx.db
       .update(users)
       .set({
-        ...(changes.email !== undefined ? { email: changes.email } : {}),
+        ...(await emailChange(ctx, user, changes.email)),
         ...(changes.fontSize !== undefined ? { fontSize: changes.fontSize } : {}),
         ...(changes.theme !== undefined ? { theme: changes.theme } : {}),
         ...(changes.palette !== undefined ? { palette: changes.palette } : {}),
@@ -50,7 +65,7 @@ export async function updateMe(
     return row;
   } catch (err) {
     if (isUniqueViolation(err, 'users_email_lower_key')) {
-      throw new HttpError(409, ErrorCode.EmailTaken, 'Email already in use');
+      throw emailTaken();
     }
     throw err;
   }

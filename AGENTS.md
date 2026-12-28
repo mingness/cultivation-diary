@@ -29,6 +29,7 @@ Keep this file up to date when commands, conventions or pitfalls change.
 | Sample users and entries (dev; wipes)                  | `npm run seed -- --reset` (every password is `password123`; admins' authenticator keys are printed)                    |
 | Current code for a seeded admin's authenticator key    | `npm run cli -w server -- totp-code <key>` (only needed with `SKIP_TOTP=false`; dev skips the code)                    |
 | First admin / recovery (production, in the container)  | `node server/dist/cli.js create-sysadmin <name>` · `set-password <name>` · `reset-totp <name>`                         |
+| Check that email works                                 | `node server/dist/cli.js test-email <address>`                                                                         |
 | New migration after editing `server/src/db/schema.ts`  | `npm run db:generate -w server`, then review the SQL                                                                   |
 | Apply migrations now (the server also does at start)   | `npm run db:migrate` (production: `node server/dist/cli.js migrate`)                                                   |
 | Regenerate the app icons (after changing the design)   | `node web/scripts/make-icons.mjs` (writes both sites' `icons/`)                                                        |
@@ -83,6 +84,10 @@ Keep this file up to date when commands, conventions or pitfalls change.
   get 400 instead of 401),
   and read the session with `authOf(request)`. Anything that changes data automatically needs the
   `X-CSRF-Token` header. Never trust a role or user ID sent in a request body.
+- **Emailed codes** (D51) go through `services/email-codes.ts`. Asking for a sign-in code must look the same for every
+  address: same answer, limits and refusals, and never wait for the email. Never log a code or an address. With
+  `EMAIL_CODE_FIXED=true` (dev, e2e) every code is 123456. A test account that signs in through the page needs a city and a
+  contact (`contact: 'phone'` avoids confirming an email), or `DetailsGate` asks for them first.
 - **Time and randomness** come from the context (`ctx.clock()`, `ctx.captchaQuestion()`), never `new Date()`
   inside services, so tests can control them.
 - **The user's day** (D45) starts at 04:00 in the zone their device last sent: use `todayOf` from

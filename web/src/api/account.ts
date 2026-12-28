@@ -1,7 +1,8 @@
 /** The account page's data (spec §4.4): profile, password, and signed-in devices. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { z } from 'zod';
-import type { DeviceList, MeResponse, Profile } from '@diary/shared';
+import type { DeviceList, EmailCodeSent, MeResponse, Profile } from '@diary/shared';
+import { useI18n } from '../i18n/index.js';
 import { api } from './client.js';
 import { SESSION_KEY, sessionFromMe } from './session.js';
 
@@ -28,6 +29,24 @@ export function useSaveProfile() {
   return useMutation({
     mutationFn: (body: { email: string | null; profile: Profile }) =>
       api<MeResponse>('PUT', '/api/me', body),
+    onSuccess: (me) => queryClient.setQueryData(SESSION_KEY, sessionFromMe(me)),
+  });
+}
+
+/** Emails a code to my unconfirmed email. */
+export function useSendConfirmCode() {
+  const { lang } = useI18n();
+  return useMutation({
+    mutationFn: () => api<EmailCodeSent>('POST', '/api/me/email/code', { lang }),
+  });
+}
+
+export function useConfirmEmail() {
+  const queryClient = useQueryClient();
+  const { lang } = useI18n();
+  return useMutation({
+    mutationFn: (entry: { id: string; code: string }) =>
+      api<MeResponse>('POST', '/api/me/email/confirm', { ...entry, lang }),
     onSuccess: (me) => queryClient.setQueryData(SESSION_KEY, sessionFromMe(me)),
   });
 }

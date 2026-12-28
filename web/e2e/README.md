@@ -41,7 +41,7 @@ npm run test:e2e                  # about 5 min, including the stack
 npm run e2e:down                  # remove the test stack and its data when you're done
 ```
 
-Needs `.env` from `npm run dev:setup` (it reads `POSTGRES_PASSWORD` and relies on `CAPTCHA_FIXED=true`).
+Needs `.env` from `npm run dev:setup` (it reads `POSTGRES_PASSWORD` and relies on `CAPTCHA_FIXED=true`). Emailed codes are always 123456 here (`stack.env`).
 
 Chromium starts with a fake microphone (a steady tone, allowed without a prompt; `launchOptions` in
 `../playwright.config.ts`), so `voice.spec.ts` records real voice notes (MP3, as in every browser).

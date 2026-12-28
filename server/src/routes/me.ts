@@ -8,7 +8,10 @@ import { and, eq, isNull } from 'drizzle-orm';
 import QRCode from 'qrcode';
 import {
   ChangePasswordRequest,
+  ConfirmEmailRequest,
   DeviceList,
+  EmailCodeEntry,
+  EmailCodeSent,
   ErrorCode,
   MeResponse,
   OkResponse,
@@ -20,25 +23,31 @@ import {
 } from '@diary/shared';
 import { actorFor, hasLeaders, myClasses } from '../services/classes.js';
 import { leaderColourOf } from '../services/people.js';
-import type { AppContext } from '../context.js';
+import { canEmailCodes, type AppContext } from '../context.js';
 import { users } from '../db/schema.js';
 import { checkTotp, generateTotpSecret, totpUri } from '../domain/auth/totp.js';
 import { HttpError } from '../http-errors.js';
 import { authOf, clearSessionCookie, requireAuth } from '../plugins/auth.js';
 import { changePassword, listMySessions, revokeMySession, updateMe } from '../services/account.js';
 import { recordActivity, safely } from '../services/activity.js';
+import { confirmEmail, requestConfirmCode } from '../services/email-codes.js';
 import { countSysAdmins, MIN_SYS_ADMINS } from '../services/admin-users.js';
 import { openProfile, openTotpSecret, sealTotpSecret } from '../services/profiles.js';
 import { setSessionMfa, type SessionRow } from '../services/sessions.js';
 import { storageBytesFor } from '../services/storage.js';
 import { confirmTotpChange, startTotpChange } from '../services/totp-change.js';
 import type { UserRow } from '../services/users.js';
-import { toSessionUser, type AuthThrottles } from './auth.js';
+import { toSessionUser, type AuthLimits, type AuthThrottles } from './auth.js';
 
 const ME_TAG = ['me'];
 const enrolmentAllowed = requireAuth({ allowMfa: ['enrolment_required'] });
 
-export function meRoutes(app: FastifyInstance, ctx: AppContext, throttles: AuthThrottles): void {
+export function meRoutes(
+  app: FastifyInstance,
+  ctx: AppContext,
+  limits: AuthLimits,
+  throttles: AuthThrottles,
+): void {
   const routes = app.withTypeProvider<ZodTypeProvider>();
   const signedIn = requireAuth();
 
@@ -49,12 +58,18 @@ export function meRoutes(app: FastifyInstance, ctx: AppContext, throttles: AuthT
       user: {
         ...toSessionUser(user),
         email: user.email,
+        emailConfirmed: user.emailVerifiedAt !== null,
+        pendingEmail: user.pendingEmail,
         profile: openProfile(ctx.config.profileKeyring, user.id, user),
         totpEnabled: user.totpEnabledAt !== null,
         storageBytes: await storageBytesFor(ctx, user.id),
         leaderColour: await leaderColourOf(ctx, user.id),
       },
-      features: { translation: ctx.translator !== null, recitation: ctx.config.recitation },
+      features: {
+        translation: ctx.translator !== null,
+        recitation: ctx.config.recitation,
+        emailCodes: canEmailCodes(ctx),
+      },
       classes: await myClasses(ctx, await actorFor(ctx.db, user)),
       hasLeaders: await hasLeaders(ctx.db, user.id),
       reminders: {
@@ -97,6 +112,54 @@ export function meRoutes(app: FastifyInstance, ctx: AppContext, throttles: AuthT
     async (request, reply) => {
       const { user, session } = authOf(request);
       return me(reply, await updateMe(ctx, user, request.body), session);
+    },
+  );
+
+  routes.post(
+    '/api/me/email/code',
+    {
+      config: { rateLimit: limits.emailCode },
+      onRequest: signedIn,
+      schema: {
+        tags: ME_TAG,
+        summary: 'Email a code to my unconfirmed (or changed) email, to confirm it is mine',
+        body: ConfirmEmailRequest,
+        response: { 200: EmailCodeSent },
+      },
+    },
+    async (request) => {
+      const { ip, log } = request;
+      return requestConfirmCode(ctx, throttles.codes, authOf(request).user, {
+        lang: request.body.lang,
+        ip,
+        log,
+      });
+    },
+  );
+
+  routes.post(
+    '/api/me/email/confirm',
+    {
+      config: { rateLimit: limits.login },
+      onRequest: signedIn,
+      schema: {
+        tags: ME_TAG,
+        summary: 'Confirm my email with the code; it can then sign me in',
+        body: EmailCodeEntry.extend(ConfirmEmailRequest.shape),
+        response: { 200: MeResponse },
+      },
+    },
+    async (request, reply) => {
+      const { user, session } = authOf(request);
+      const { lang } = request.body;
+      const confirmed = await confirmEmail(ctx, throttles.codes, user, request.body, {
+        lang,
+        log: request.log,
+      });
+      await safely(request.log, () =>
+        recordActivity(ctx, user, 'email_confirmed', { changed: confirmed.changed }),
+      );
+      return me(reply, confirmed.user, session);
     },
   );
 

@@ -40,6 +40,7 @@ import {
   createUser,
   EmailTakenError,
   isUniqueViolation,
+  sameEmail,
   UsernameTakenError,
   type NewUser,
   type UserRow,
@@ -68,6 +69,7 @@ export function toAdminUser(ctx: AppContext, row: UserRow, storageBytes: number)
     status: row.deletedAt ? 'deleted' : row.resetPending ? 'reset_pending' : 'active',
     totpEnabled: row.totpEnabledAt !== null,
     email: row.email,
+    emailConfirmed: row.emailVerifiedAt !== null,
     displayName: displayName(profile, row.username),
     profile,
     storageBytes,
@@ -95,7 +97,7 @@ export async function getUser(ctx: AppContext, id: string): Promise<UserRow> {
 export interface UserSearch {
   q?: string | undefined;
   role?: Role | undefined;
-  status?: 'active' | 'reset_pending' | 'deleted' | undefined;
+  status?: 'active' | 'reset_pending' | 'deleted' | 'unconfirmed' | undefined;
   page: number;
   size: number;
 }
@@ -111,7 +113,9 @@ export async function searchUsers(ctx: AppContext, search: UserSearch) {
   if (search.status === 'deleted') conditions.push(isNotNull(users.deletedAt));
   else {
     conditions.push(isNull(users.deletedAt));
-    if (search.status) conditions.push(eq(users.resetPending, search.status === 'reset_pending'));
+    if (search.status === 'unconfirmed') conditions.push(isNull(users.emailVerifiedAt));
+    else if (search.status)
+      conditions.push(eq(users.resetPending, search.status === 'reset_pending'));
   }
   const found = await ctx.db
     .select()
@@ -288,7 +292,7 @@ export async function adminUpdateUser(
           ...(placed ? { highestRole: classRole } : {}),
           ...(switched ? { passwordOutdated: false } : {}),
           ...(generatedPassword ? { passwordHash: await hashPassword(generatedPassword) } : {}),
-          ...(changes.email !== undefined ? { email: changes.email } : {}),
+          ...emailSetByAdmin(current, changes.email),
           ...sealed,
           updatedAt: ctx.clock(),
         })
@@ -308,6 +312,16 @@ export async function adminUpdateUser(
     user: generatedPassword ? { ...user, generatedPassword } : user,
     changes: roleChanges,
   };
+}
+
+/**
+ * An email typed by a SYS_ADMIN isn't confirmed: only its owner can do that. The same one sent back, as the user form
+ * always does, changes nothing.
+ */
+function emailSetByAdmin(current: UserRow, email: string | null | undefined) {
+  if (email === undefined) return {};
+  if (email !== null && sameEmail(email, current.email)) return { email };
+  return { email, emailVerifiedAt: null, pendingEmail: null };
 }
 
 /** Sets a new password, unlocks a reset-pending account, and signs the user out everywhere (spec §4.3). */

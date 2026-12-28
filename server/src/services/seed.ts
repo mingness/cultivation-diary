@@ -28,6 +28,8 @@ import {
 } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import {
+  activityEvents,
+  alerts,
   announcements,
   classes,
   comments,
@@ -65,6 +67,8 @@ interface SeedUser {
   /** What this account shows, printed by the seed command. */
   readonly note: string;
   readonly resetPending?: boolean;
+  /** Asked to confirm their email on signing in (D51); everyone else already has. */
+  readonly emailUnconfirmed?: boolean;
   /** Made a NORMAL_USER after the seed has written their entries as a leader (D35: notes stay). */
   readonly demotedAfterSeed?: boolean;
   /** Deleted after the seed has written their comments (D18: submitted ones stay, as a former leader). */
@@ -80,19 +84,21 @@ const person = (name: string, more: Partial<Profile> = {}): Profile => ({
   ...more,
 });
 
+export const seedEmail = (username: string): string => `${username}@example.com`;
+
 export const SEED_USERS: readonly SeedUser[] = [
   {
     username: 'admin.main',
     role: 'TA',
     sysAdmin: true,
-    profile: person('Sam Taylor'),
+    profile: person('Sam Taylor', { city: 'Brisbane' }),
     note: 'a TA with the SYS_ADMIN switch (D50); signs in through the form in e2e (auth.spec)',
   },
   {
     username: 'admin.backup',
     role: 'TA',
     sysAdmin: true,
-    profile: person('陳志強'),
+    profile: person('陳志強', { city: '台北' }),
     note: "the e2e tests' shared admin session; sees the other admin's alerts",
   },
   {
@@ -110,7 +116,7 @@ export const SEED_USERS: readonly SeedUser[] = [
   {
     username: 'leader.departed',
     role: 'COURSE_LEADER',
-    profile: person('Daniel Chow'),
+    profile: person('Daniel Chow', { city: 'Perth' }),
     note: 'deleted after commenting: their comment shows as from a former leader',
     deletedAfterSeed: true,
   },
@@ -129,50 +135,51 @@ export const SEED_USERS: readonly SeedUser[] = [
   {
     username: 'student.full',
     role: 'NORMAL_USER',
-    profile: person('Michael Chen', { phone: '+852 5555 0101', contact: 'phone' }),
+    profile: person('Michael Chen', { city: '香港', phone: '+852 5555 0101', contact: 'phone' }),
     note: 'every entry state: draft, shared, unshared, history, photos, long, comments',
   },
   {
     username: 'student.shared',
     role: 'NORMAL_USER',
-    profile: person('張淑芬'),
+    profile: person('張淑芬', { city: 'Sydney' }),
     note: 'shares entries with the class',
   },
   {
     username: 'student.commented',
     role: 'NORMAL_USER',
-    profile: person('David Wong'),
+    profile: person('David Wong', { city: 'Sydney' }),
     note: 'a private entry with a submitted and a draft comment',
   },
   {
     username: 'student.daily',
     role: 'NORMAL_USER',
-    profile: person('吳美玲'),
+    profile: person('吳美玲', { city: '高雄' }),
     note: 'reports 1080 every day; one shared entry',
   },
   {
     username: 'student.new',
     role: 'NORMAL_USER',
-    profile: person('Lily Lin'),
+    profile: person('Lily Lin', { city: 'Melbourne' }),
     note: 'no entries yet (empty diary); one count',
   },
   {
     username: 'student.exleader',
     role: 'NORMAL_USER',
     profile: person('李建國'),
-    note: 'a former leader: a shared entry keeps its voice note',
+    note: 'a former leader: a shared entry keeps its voice note; asked for their city on signing in',
     demotedAfterSeed: true,
   },
   {
     username: 'student.vietnamese',
     role: 'NORMAL_USER',
-    profile: person('Nguyễn Thị Lan'),
-    note: 'writes in Vietnamese: shared, sent to leaders (English comment), draft; homework sent, not reviewed',
+    profile: person('Nguyễn Thị Lan', { city: 'Hà Nội' }),
+    emailUnconfirmed: true,
+    note: 'writes in Vietnamese: shared, sent to leaders (English comment), draft; homework sent, not reviewed; asked to confirm their email',
   },
   {
     username: 'student.locked',
     role: 'NORMAL_USER',
-    profile: person('陳美華'),
+    profile: person('陳美華', { city: '香港' }),
     note: "waiting for a password reset: can't sign in",
     resetPending: true,
   },
@@ -852,6 +859,9 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
     // others' comments, and Postgres can apply those in an order that breaks the comments' foreign key.
     await ctx.db.delete(documents);
     await ctx.db.delete(users);
+    // Deleting users only detaches these, so they would pile up with every reseed.
+    await ctx.db.delete(alerts);
+    await ctx.db.delete(activityEvents);
     // Back to migration 0014's single recitation, so a run that changed it (e2e, trying it out) starts clean.
     await ctx.db.delete(countRecitations).where(ne(countRecitations.startsOn, '2000-01-01'));
     await ctx.db
@@ -878,7 +888,12 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
       isSysAdmin: spec.sysAdmin,
       classId: sunday.id,
       profile: spec.profile,
+      // Reserved for examples: nothing sent there arrives anywhere.
+      email: spec.profile.contact === 'email' ? seedEmail(spec.username) : null,
     });
+    if (user.email && !spec.emailUnconfirmed) {
+      await ctx.db.update(users).set({ emailVerifiedAt: ctx.clock() }).where(eq(users.id, user.id));
+    }
     created.set(spec.username, { ...user, ...(await actorFor(ctx.db, user)) });
     let totpSecret: string | undefined;
     if (spec.sysAdmin) {

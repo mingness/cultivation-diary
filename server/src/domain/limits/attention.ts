@@ -41,6 +41,7 @@ export function triggeredRule(
     return limit !== undefined && FLAGGING_LIMITS.has(limit as LimitName) ? 'limit_reached' : null;
   }
   if (kind === 'elevated_activity') return 'elevated_activity';
+  // `sys_admin_recovered` isn't an event of its own: `alertRecovery` (services/activity.ts) raises it.
   if (kind === 'totp_changed') return 'totp_changed';
   if (kind === 'login_failed' && recentCount >= LOGIN_FAILURE_WARNING.count)
     return 'login_failures';

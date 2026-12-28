@@ -23,7 +23,7 @@ import {
   UserWithPassword,
 } from '@diary/shared';
 import type { AppContext } from '../context.js';
-import { recordActivity, recordRoleChanges, safely } from '../services/activity.js';
+import { alertRecovery, recordActivity, recordRoleChanges, safely } from '../services/activity.js';
 import { Capability } from '../domain/authz/policy.js';
 import { authOf, requireCapability } from '../plugins/auth.js';
 import {
@@ -156,6 +156,7 @@ export function adminUserRoutes(app: FastifyInstance, ctx: AppContext): void {
       await safely(request.log, () =>
         recordActivity(ctx, target, 'password_changed', { by: 'admin' }),
       );
+      await safely(request.log, () => alertRecovery(ctx, target));
       return { ok: true as const, ...result };
     },
   );
@@ -213,6 +214,8 @@ export function adminUserRoutes(app: FastifyInstance, ctx: AppContext): void {
       const actorId = authOf(request).user.id;
       await adminResetTotp(ctx, actorId, request.params.id);
       audit(request, actorId, 'reset_totp', { id: request.params.id });
+      const target = await getUser(ctx, request.params.id);
+      await safely(request.log, () => alertRecovery(ctx, target));
       return { ok: true as const };
     },
   );

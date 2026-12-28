@@ -296,7 +296,7 @@ entries one by one (D24).
 | `SESSION_SECRET` | Server secret | CSRF token derivation |
 | `PHONE_LOOKUP_KEY` | Server secret, from slice 52 (D51) | Keyed hash of phone numbers, to find an account by phone |
 | `CRON_SECRET` | Server secret | Bearer token for `/internal/count/auto-run` |
-| `SMTP_URL` | Server secret, optional | Sending admin alert emails; holds the mailbox's SMTP authorization code (授权码), never its password |
+| `SMTP_URL` | Server secret, optional | Sending sign-in codes and admin alert emails; holds the mailbox's app password, never its real one |
 | DEK | 32 random bytes per document and per profile, stored wrapped | AES-256-GCM over content, drafts, versions, comments and profiles |
 
 - Every encryption uses a random 96-bit nonce.
@@ -1092,8 +1092,8 @@ The case to get right: a leader leads classes A and B, and a student is in both.
 ### 8.19 Signing in without passwords; SYS_ADMIN as a switch (D50–D52, agreed 2026-12-27)
 
 The rules are in the spec (§2, §4.1–§4.3). This section holds the reasons, the stored data and the move from
-passwords on a server that is already in use. **Built so far: D50, D52 and the SYS_ADMIN password rules (slices 47–49).** Until the rest ships, §8.2 describes how
-people sign in.
+passwords on a server that is already in use. **Built so far: D50, D52, the SYS_ADMIN password rules and emailed codes (slices 47–50).** Passwords (§8.2) work
+beside them until slice 53.
 
 **Why.** People should have as little new to remember as possible. Outside China everyone has an email. In
 mainland China many don't, but they talk to their class admin on WeChat; about 20 people at most are expected
@@ -1137,21 +1137,29 @@ users          + is_sys_admin BOOL
                + pending_email NULL         -- a changed email, until its owner confirms it
                + phone_lookup UNIQUE NULL   -- HMAC-SHA-256 of the number with country code, under PHONE_LOOKUP_KEY
                password_hash NULL           -- SYS_ADMINs only, once Phase M is finished
-sign_in_codes  id, kind ENUM(email, issued, device, confirm_email), user_id NULL, code_hash,
-               issued_by NULL, expires_at, used_at NULL, attempts, created_at
+sign_in_codes  id, kind ENUM(email, confirm_email, issued, device), user_id NULL, address_hash, code_hash,
+               attempts, expires_at, used_at NULL, created_at      -- issued_by comes with slice 52
 ```
 
 - `code_hash` is an HMAC that includes the row's ID. An emailed code is bound to the browser that asked: the
   response carries the row's ID, and the code works only with it, so nobody can use up another person's tries.
-  An unknown address gets an ID too (`user_id` NULL) and no email.
+  An unknown address gets an ID too (`user_id` NULL) and no email. `address_hash` is an HMAC of the address, so a code can't
+  confirm an address other than the one it was sent to, and "Send again" can check it is for the same one without a
+  new CAPTCHA.
 - **Limits:** per account, one email code a minute and five an hour, and five wrong codes of any kind in 15
-  minutes block further tries (today's password throttle). Per IP, ten email codes a minute and sixty an hour:
+  minutes block further tries, counted per address whether or not it has an account. Per IP, ten email codes a minute and sixty an hour:
   one a minute per IP would stop a class joining together on one Wi-Fi network, or behind one mobile carrier address.
 - An issued or device code is entered with the person's email or phone. Issuing replaces the last issued code. Locking or
   deleting an account voids its codes and deleting also clears `phone_lookup`.
 - Every sign-in checks `is_sys_admin` again when the code is used, not only when it was issued.
-- Email codes go through `ctx.mailer`, addressed to the person, in the language their app is using. Production
-  then needs `SMTP_URL`; delivery to QQ and 163 mailboxes must be tested. Codes are never logged.
+- Email codes go through `ctx.mailer`, addressed to the person, in the language their app is using, after the answer is
+  decided: neither its time nor a failed send tells anyone whether an account exists. Production then needs `SMTP_URL`;
+  without it the page says so and offers the password. Codes and addresses are never logged.
+- **Sent from Gmail** (2026-12-27): there is no domain, so a dedicated Gmail mailbox sends, with an app password. Delivery to
+  QQ and 163 isn't relied on: members in China use codes issued by hand (slice 52), which is why the rule there is "no
+  *confirmed* email". If Gmail fails, remembered devices and SYS_ADMINs' passwords still work.
+- **Changing a confirmed email** waits in `pending_email` until confirmed; the old address is then told, so a stolen session
+  can't move the account quietly. An email typed by a SYS_ADMIN counts as unconfirmed.
 - **New secret:** `PHONE_LOOKUP_KEY`. A plain hash of a phone number can be reversed by trying every number.
   Losing the key loses nothing: the hashes are rebuilt from the encrypted profiles.
 - An authenticator someone other than a SYS_ADMIN has set up (optional, D12) is still asked for after a code.
@@ -1260,7 +1268,7 @@ profile        + city ''                   -- inside the encrypted JSON
   if asked. To be checked on real phones before release.
 - **City** isn't secret (anyone may see it), but is stored in the encrypted profile with the name. It shows in member
   lists, "Waiting to join" and the user list, not beside every entry. Required when joining; existing people start
-  with none and may fill it in on the account page.
+  with none and are asked for it when they next open the app (slice 50).
 
 ### 8.8 Android fallback (only if D10 says so)
 
@@ -1296,11 +1304,8 @@ follows §9, with a SHA-256 check and signer-match check before installing (§12
   the request that raised the alert, so a slow or failed mailbox can't affect users. Failures are recorded on
   the alert and shown to SYS_ADMINs. Emails carry the username and rule only, written in 繁體中文 then English
   in the same message (the server doesn't know a reader's language), from the server string table (§8.10).
-  - Mailbox: a dedicated QQ or 163 account (whichever the SYS_ADMINs use, for reliable delivery), SMTP enabled,
-    sending with its authorization code: `smtps://<address>:<code>@smtp.qq.com:465` or `…@smtp.163.com:465`,
-    with `MAIL_FROM` set to the same address. Sending from the provider's own domain avoids SPF/DKIM setup.
-  - From Hong Kong (D9) these servers are reachable on port 465. The provider could still flag logins from a
-    non-mainland IP; failed sends make that visible, and the in-app list keeps working.
+  - Mailbox: the dedicated Gmail account that also sends sign-in codes (§8.19), with an app password
+    (docs/DEPLOY-EC2.md §7). Sending from the provider's own domain avoids SPF/DKIM setup.
   - Dev and CI leave `SMTP_URL` unset (alerts stay in-app), and tests fake the mailer. A Mailpit container can
     be added to the dev compose file to see real emails locally.
 - The admin screen shows the mode: "Email alerts: off", or on with the recipient count and last send.
@@ -1664,10 +1669,13 @@ Each slice is a separate deploy, after a backup (§8.19).
     password rules, the CLI and the seed.
     *(Built 2026-12-27, migration `0028_sys_admin_switch`: `SYS_ADMIN_CAPABILITIES` beside the class role's in
     `policy.ts`; `sysAdminPasswordProblem` in `shared/`; `/api/me` `reminders` for a weak password and a missing second
-    SYS_ADMIN; the `role_changed` activity event; one **Manage** tab. Not yet: telling the other SYS_ADMINs when one is
-    given a new password or loses their authenticator, spec §4.3; do it with slice 50's emails.)*
-50. **Email codes**, beside passwords: `sign_in_codes`, confirming an email, a banner asking signed-in people to
-    confirm theirs, the admin list of who hasn't. Check QQ and 163 delivery first.
+    SYS_ADMIN; the `role_changed` activity event; one **Manage** tab.)*
+50. **Email codes**, beside passwords: `sign_in_codes`, confirming an email, asking signed-in people for missing details and
+    to confirm theirs, the admin list of who hasn't.
+    *(Built 2026-12-27, migration `0029_sign_in_codes`: `services/email-codes.ts`; `DetailsGate` and `CodeEntry` in the web app;
+    the `email_confirmed` activity event; the `sys_admin_recovered` alert, raised when someone else, or the command line, gives
+    a SYS_ADMIN a new password or removes their authenticator; `EMAIL_CODE_FIXED` for development; `test-email` on the
+    command line.)*
 51. **Invite links** for people with an email, or already signed in (§8.21); the class admins' Members screen returns.
 52. **People with no email:** phone numbers with a country code, "Waiting to join" with its badge and email, issued
     codes, the notice to the person; Add a device.
@@ -1753,7 +1761,7 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D48 | Less to count | **Agreed** (2026-12-10): homework responses take **no comments** (anyone wanting a conversation writes a new entry), and the student sees only **Sent**, never Reviewed, to keep counting, grading and attachment low. **To do** holds only upcoming prompts, for everyone: due today or later, or posted in the last two weeks if undated; older ones stay answerable in the class stream, so a new student doesn't inherit the class's history. Class admins keep who-has-responded and seen-by counts (never shown to students); comments on shared entries stay as D44. Licences move from Me to an About page. §8.16, §8.17 |
 | D49 | One name, one contact | **Agreed** (2026-12-10): the profile has **one Name** field, written as the person wants their class to see it, in place of family and given names (the app ordered those itself and got Vietnamese names wrong: Nguyễn + Văn An showed as “Văn An Nguyễn”). **One preferred contact**: Email (the default) or Phone (`profile.contact`), only the chosen one shown; on the account page Name and that contact are **required**. The other contact, if given before, is **kept**, so switching back needs no retyping (alerts still go to a SYS_ADMIN's email if there is one; one choosing Phone with no email is told they get none). An admin's user form may leave both empty. **No address.** Without a photo, an avatar shows the name's initials (built in; an avatar library was declined as a runtime dependency). FRONTEND.md §4.6, §4.8 |
 | D50 | SYS_ADMIN is a switch | **Agreed** (2026-12-27, revised the same day after D53; Phase M): SYS_ADMIN is a switch on the account, **independent of class roles**, so each maintainer has one account; usually also a TA. The switch gives no access to diaries, only a class role does. **At least two** SYS_ADMINs must remain (was: the last one can't go). Replaces "one role per account". §8.19 |
-| D51 | Signing in without passwords | **Agreed** (2026-12-27; Phase M): members, TAs and leaders sign in with an email or phone number and a one-time code: emailed, issued by a class admin (only students with no email, in a class they run) or a SYS_ADMIN and passed on by hand, or shown on another signed-in device. **SYS_ADMINs keep a password**, now at least 14 characters and checked for strength, plus the authenticator (D12); no code works for them. No SMS or WeChat login. Remembered devices unchanged: 90 days, renewed by use (30 for class admins and SYS_ADMINs). §8.19 |
+| D51 | Signing in without passwords | **Agreed** (2026-12-27; Phase M): members, TAs and leaders sign in with an email or phone number and a one-time code: emailed, issued by a class admin (only students with no confirmed email, in a class they run) or a SYS_ADMIN and passed on by hand, or shown on another signed-in device. **SYS_ADMINs keep a password**, now at least 14 characters and checked for strength, plus the authenticator (D12); no code works for them. No SMS or WeChat login. Remembered devices unchanged: 90 days, renewed by use (30 for class admins and SYS_ADMINs). §8.19 |
 | D52 | Usernames | **Agreed** (2026-12-27; Phase M): kept internally, random for new accounts, never made from a name or email; Name required. §8.19 |
 | D53 | Several classes and Everyone | **Agreed and built** (2026-12-27): Class is renamed Community, with a tab for each of my classes and one for Everyone (announcements and entries, no homework, run by all leaders and TAs). SYS_ADMINs create classes and assign leaders and TAs; a class's admins add its students. Roles belong to a class. An entry is in one place at a time (`documents.class_id` instead of D46's `document_shares`). §8.20 |
 | D54 | Colour palettes | **Agreed and built** (2026-12-27): four named palettes (Paper, the default; Lotus; Bamboo; Lake), saved per user beside the theme, each with a light and a dark version. No free colour picker: every pair is checked for contrast. Status and leader colours never change. FRONTEND.md §2.1 |

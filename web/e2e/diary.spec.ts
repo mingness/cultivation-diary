@@ -287,7 +287,8 @@ test('someone with no leader isn’t offered “my leaders”, but can still sha
     headers: { 'x-csrf-token': me.csrfToken as string },
     data: {
       username,
-      profile: { name: username },
+      // Complete, so nothing is asked for on signing in (DetailsGate).
+      profile: { name: username, city: 'Sydney', phone: '+61 412 345 678', contact: 'phone' },
       credentials: { password: 'no-leader-pass' },
     },
   });

@@ -136,7 +136,7 @@ reason.
 
 Optional settings go in the same file (see [`.env.example`](../.env.example) for each one):
 `TRANSLATE_API_URL`, `TRANSLATE_API_KEY`, `TRANSLATE_MODEL` for translation, and `SMTP_URL`, `MAIL_FROM` for
-admin alert emails.
+email (section 7).
 
 ## 5. Start it
 
@@ -164,6 +164,30 @@ curated, so nobody registers for it.
 
 To install the app on a phone, open the address in Chrome (Android: menu → Install app) or Safari (iPhone:
 Share → Add to Home Screen). It installs as 修行日記.
+
+## 7. Email
+
+Sign-in codes and admin alerts are sent from cultivationdiaryadmin@gmail.com. Without email people can still sign in
+with their password, but nobody can confirm an email or use a code.
+
+1. In that Google account, turn on **2-Step Verification**, then create an **app password** (Google Account → Security →
+   App passwords). It is 16 letters; leave out the spaces.
+2. Add to `deploy/.env` (`%40` stands for the @ in the address):
+
+   ```
+   SMTP_URL=smtps://cultivationdiaryadmin%40gmail.com:<app password>@smtp.gmail.com:465
+   MAIL_FROM=cultivationdiaryadmin@gmail.com
+   ```
+
+3. Restart the server and send yourself a test:
+
+   ```sh
+   docker compose -f deploy/compose.yaml up -d server
+   docker compose -f deploy/compose.yaml exec server node server/dist/cli.js test-email <your address>
+   ```
+
+Changing the Google account's password cancels its app passwords: make a new one and repeat steps 2 and 3. Failed sends
+of codes are in the server's log as `code_email_failed`.
 
 ## Everyday tasks
 

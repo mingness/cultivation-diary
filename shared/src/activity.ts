@@ -26,6 +26,8 @@ export const ActivityKind = z.enum([
   'totp_changed',
   /** A place in a class, or the SYS_ADMIN switch, given or taken away; detail {role, class?, byUser}. */
   'role_changed',
+  /** They confirmed their email with a code; detail {changed}: it replaced a confirmed one. Never the address. */
+  'email_confirmed',
 ]);
 export type ActivityKind = z.infer<typeof ActivityKind>;
 
@@ -36,6 +38,8 @@ export const AlertRule = z.enum([
   'new_devices',
   /** Always raised, so the other admins hear of it if it wasn't the real owner. */
   'totp_changed',
+  /** Always raised: someone else gave a SYS_ADMIN a new password or removed their authenticator (spec §4.3). */
+  'sys_admin_recovered',
 ]);
 export type AlertRule = z.infer<typeof AlertRule>;
 

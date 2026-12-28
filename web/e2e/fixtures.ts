@@ -181,16 +181,25 @@ async function signedInPage(browser: Browser, setup: PageSetUp, username: string
   return context.newPage();
 }
 
-/** Fills the sign-in form (CAPTCHA included) and submits it. */
+/** With EMAIL_CODE_FIXED=true (e2e/stack.env) every emailed code is this. */
+export const EMAIL_CODE = '123456';
+
+/** The first step of signing in: an email leads to the code, a username to the password. */
+export async function startSignIn(page: Page, t: Fixtures['t'], login: string): Promise<void> {
+  await page.getByLabel(t('auth.emailOrUsername')).fill(login);
+  await page.getByLabel(t('auth.captchaAnswer')).fill(CAPTCHA_ANSWER);
+  await page.getByRole('button', { name: t('auth.continue'), exact: true }).click();
+}
+
+/** Signs in with a username and password, through both steps. */
 export async function signIn(
   page: Page,
   t: Fixtures['t'],
   username: string,
   password = SEED_PASSWORD,
 ): Promise<void> {
-  await page.getByLabel(t('auth.username')).fill(username);
+  await startSignIn(page, t, username);
   await page.getByLabel(t('auth.password'), { exact: true }).fill(password);
-  await page.getByLabel(t('auth.captchaAnswer')).fill(CAPTCHA_ANSWER);
   await page.getByRole('button', { name: t('auth.login'), exact: true }).click();
 }
 

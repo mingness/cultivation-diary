@@ -20,15 +20,16 @@ migrations when it starts (or run `npm run db:migrate` on its own). If http://lo
 
 ## Development shortcuts: CAPTCHA, authenticator, translator
 
-Two settings in `.env` make signing in quick while you work. `npm run dev:setup` turns both on. The server
-refuses to start with either one on when `NODE_ENV=production`, so they can't reach real users.
+Three settings in `.env` make signing in quick while you work. `npm run dev:setup` turns them on (add
+`EMAIL_CODE_FIXED=true` yourself to a `.env` from before slice 50). The server refuses to start with any of them on when `NODE_ENV=production`, so they can't reach real users.
 
 | Setting | When on | Turn it off to |
 | --- | --- | --- |
 | `CAPTCHA_FIXED=true` | Every CAPTCHA asks "1 + 2" (answer **3**), so you can sign in by hand, from the API explorer (http://localhost:3000/docs) and in automated tests | see real CAPTCHA images |
+| `EMAIL_CODE_FIXED=true` | Every emailed code is **123456** and nothing is sent, so no mailbox is needed | send real emails, with `SMTP_URL` and `MAIL_FROM` set |
 | `SKIP_TOTP=true` | SYS_ADMINs sign in with their password alone; no authenticator code is asked for | test the authenticator (next sections) |
 
-Changing either needs only a server restart (`docker compose up -d server`, or restart `npm run dev`), not a
+Changing one needs only a server restart (`docker compose up -d server`, or restart `npm run dev`), not a
 rebuild. The end-to-end and functional tests rely on `CAPTCHA_FIXED=true`. The e2e stack always runs with
 `SKIP_TOTP=false`, so its admin signs in with a real code.
 

@@ -95,6 +95,25 @@ export async function findUserByUsername(
   return row ?? null;
 }
 
+/** Emails are compared as the unique index does. */
+export const sameEmail = (a: string, b: string | null): boolean =>
+  b !== null && a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** A live account by its email, confirmed or not: what it may be used for is the caller's question. */
+export async function findUserByEmail(ctx: AppContext, email: string): Promise<UserRow | null> {
+  const [row] = await ctx.db
+    .select()
+    .from(users)
+    .where(and(sql`lower(${users.email}) = lower(${email.trim()})`, isNull(users.deletedAt)))
+    .limit(1);
+  return row ?? null;
+}
+
+/** The account someone means when they type an email or a username; no username contains an @. */
+export async function findUserByLogin(ctx: AppContext, typed: string): Promise<UserRow | null> {
+  return typed.includes('@') ? findUserByEmail(ctx, typed) : findUserByUsername(ctx, typed);
+}
+
 /** A live account by ID; a deleted one (D47) is never found, so its sessions can't load. */
 export async function findUserById(ctx: AppContext, id: string): Promise<UserRow | null> {
   const [row] = await ctx.db

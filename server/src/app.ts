@@ -21,6 +21,7 @@ import { CSRF_HEADER, ErrorCode, REQUEST_ID_HEADER, type ErrorBody } from '@diar
 import type { Config } from './config.js';
 import { createContext, type AppContext } from './context.js';
 import type { Database } from './db/client.js';
+import { createCodeThrottles } from './services/email-codes.js';
 import { FailureThrottle } from './domain/auth/throttle.js';
 import { HttpError, rateLimited } from './http-errors.js';
 import { loggerOptions } from './logging.js';
@@ -168,9 +169,11 @@ export async function buildApp({
   const throttles = {
     password: new FailureThrottle({ maxFailures: 5, windowMs: 15 * 60 * 1000 }, ctx.clock),
     totp: new FailureThrottle({ maxFailures: 5, windowMs: 15 * 60 * 1000 }, ctx.clock),
+    codes: createCodeThrottles(ctx.clock),
   };
-  authRoutes(app, ctx, { ...DEFAULT_AUTH_LIMITS, ...authLimits }, throttles);
-  meRoutes(app, ctx, throttles);
+  const limits = { ...DEFAULT_AUTH_LIMITS, ...authLimits };
+  authRoutes(app, ctx, limits, throttles);
+  meRoutes(app, ctx, limits, throttles);
   peopleRoutes(app, ctx);
   adminUserRoutes(app, ctx);
   adminActivityRoutes(app, ctx);

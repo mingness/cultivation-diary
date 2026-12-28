@@ -127,6 +127,17 @@ export async function recordRoleChanges(
 }
 
 /**
+ * Someone other than its owner gave a SYS_ADMIN a new password or removed their authenticator (spec §4.3): the other
+ * SYS_ADMINs hear of it in Attention and by email, in case it wasn't meant to happen.
+ */
+export async function alertRecovery(
+  ctx: AppContext,
+  target: ActivitySubject & { readonly isSysAdmin: boolean },
+): Promise<void> {
+  if (target.isSysAdmin) await raiseAlert(ctx, target, 'sys_admin_recovered');
+}
+
+/**
  * For call sites inside requests: activity is important but must never break the request it describes, so a
  * failure is logged (without details of the user) and the request carries on.
  */

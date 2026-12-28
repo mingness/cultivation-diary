@@ -54,9 +54,9 @@ export const users = pgTable(
     /** As the user typed it; uniqueness and login are case-insensitive (see index). Immutable. */
     username: text('username').notNull(),
     email: text('email'),
-    /** When its owner proved the email is theirs (D51); only then can it sign them in. Written from slice 50. */
+    /** When its owner proved the email is theirs (D51); only then can it sign them in. */
     emailVerifiedAt: timestamptz('email_verified_at'),
-    /** A changed email waiting for its owner to confirm it; `email` works until then. Written from slice 50. */
+    /** A changed email waiting for its owner to confirm it; `email` works until then. */
     pendingEmail: text('pending_email'),
     /** Keyed hash of the phone number, to find the account by it (D51). Written from slice 52. */
     phoneLookup: bytea('phone_lookup'),
@@ -157,6 +157,35 @@ export const captchas = pgTable(
   (t) => [index('captchas_expires_idx').on(t.expiresAt)],
 );
 
+/** `issued` and `device` come with slice 52. */
+export const signInCodeKindEnum = pgEnum('sign_in_code_kind', [
+  'email',
+  'confirm_email',
+  'issued',
+  'device',
+]);
+
+/** One-time codes (D51, docs/ARCHITECTURE.md §8.19). Neither the code nor the address is stored readably. */
+export const signInCodes = pgTable(
+  'sign_in_codes',
+  {
+    /** Sent to the browser that asked; the code works only with it. */
+    id: uuid('id').primaryKey(),
+    kind: signInCodeKindEnum('kind').notNull(),
+    /** Null when nobody can sign in with the address: the row looks the same from outside, and no email is sent. */
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    /** HMAC of the address it was for, so a code sent to one address can't confirm another. */
+    addressHash: bytea('address_hash').notNull(),
+    /** HMAC of the ID and the code. */
+    codeHash: bytea('code_hash').notNull(),
+    attempts: smallint('attempts').notNull().default(0),
+    expiresAt: timestamptz('expires_at').notNull(),
+    usedAt: timestamptz('used_at'),
+    createdAt: timestamptz('created_at').notNull(),
+  },
+  (t) => [index('sign_in_codes_expires_idx').on(t.expiresAt)],
+);
+
 // ---------------------------------------------------------------------------------------------------------
 // Activity, Attention list and alerts (docs/ARCHITECTURE.md §8.9, D26, D27). Metadata only: never content,
 // titles or profile fields.
@@ -177,6 +206,7 @@ export const activityKindEnum = pgEnum('activity_kind', [
   'announcement_reply',
   'comment_unpublished',
   'role_changed',
+  'email_confirmed',
 ]);
 
 export const activityEvents = pgTable(
@@ -203,6 +233,7 @@ export const alertRuleEnum = pgEnum('alert_rule', [
   'login_failures',
   'new_devices',
   'totp_changed',
+  'sys_admin_recovered',
 ]);
 
 export const alerts = pgTable(
