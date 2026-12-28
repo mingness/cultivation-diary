@@ -5,7 +5,7 @@
 import { z } from 'zod';
 
 /** The language to translate into: the reader's interface language (D34). The source is detected. */
-export const TranslateTarget = z.enum(['zh-Hant', 'en', 'vi']);
+export const TranslateTarget = z.enum(['zh-Hant', 'zh-Hans', 'en', 'vi']);
 export type TranslateTarget = z.infer<typeof TranslateTarget>;
 
 /**

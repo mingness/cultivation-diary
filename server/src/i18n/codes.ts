@@ -1,6 +1,6 @@
 /**
  * Emails to one person about signing in (D51), in the language their app is using. The code comes first in the
- * subject, so a phone's notification is enough to read it. The Vietnamese is for the reviewer.
+ * subject, so a phone's notification is enough to read it. The Vietnamese and Simplified Chinese are for their reviewers.
  */
 import { EMAIL_CODE_MINUTES, type EmailLang } from '@diary/shared';
 
@@ -19,6 +19,14 @@ const STRINGS: Record<EmailLang, CodeStrings> = {
     changedSubject: '你的修行日記登入電郵已更改',
     changedText:
       '你的帳戶已改用另一個電郵登入，這個電郵不能再用。\n如非你本人更改，請立即聯絡管理員。\n',
+  },
+  'zh-Hans': {
+    codeSubject: (code) => `${code} 是你的修行日记验证码`,
+    codeText: (code) =>
+      `你的验证码：${code}\n\n${EMAIL_CODE_MINUTES} 分钟内有效，只能使用一次。\n请不要把它告诉任何人。如果你没有要求验证码，可以忽略这封邮件。\n`,
+    changedSubject: '你的修行日记登录邮箱已更改',
+    changedText:
+      '你的账户已改用另一个邮箱登录，这个邮箱不能再用。\n如果不是你本人更改的，请立即联系管理员。\n',
   },
   en: {
     codeSubject: (code) => `${code} is your Cultivation Diary code`,

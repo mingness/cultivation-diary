@@ -64,6 +64,7 @@ describe('OpenAI-compatible translator', () => {
       }),
     });
     expect(systemPrompt('zh-Hant')).toContain('into Traditional Chinese');
+    expect(systemPrompt('zh-Hans')).toMatch(/into Simplified Chinese.*Rewrite any Traditional/);
     expect(systemPrompt('en')).toContain('into English');
     expect(systemPrompt('vi')).toMatch(/into Vietnamese.*Hán-Việt/);
   });

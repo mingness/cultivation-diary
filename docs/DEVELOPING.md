@@ -52,8 +52,8 @@ and reviewed like the rest of the interface.
 
 1. Add a key to `RECITATIONS` in `shared/src/count.ts` (lower case with underscores, e.g. `shurangama_mantra`).
    The list's order is the dropdown's order.
-2. Add `recitation.<key>` to `web/src/i18n/en.ts`, `zh-Hant.ts` and `vi.ts`. `npm run typecheck` fails until all
-   three have it. Mark the Vietnamese for the reviewer.
+2. Add `recitation.<key>` to `web/src/i18n/en.ts`, `zh-Hant.ts`, `zh-Hans.ts` and `vi.ts`. `npm run typecheck` fails
+   until all four have it. Mark the Vietnamese and Simplified Chinese for their reviewers.
 3. Deploy. No migration is needed.
 
 Never remove or rename a key once a leader has used it, because old rounds would lose their name. To stop

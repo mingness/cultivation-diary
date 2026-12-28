@@ -16,6 +16,7 @@ import {
   type Vars,
 } from '../src/i18n/messages.js';
 import { vi } from '../src/i18n/vi.js';
+import { zhHans } from '../src/i18n/zh-Hans.js';
 import { zhHant } from '../src/i18n/zh-Hant.js';
 import { stackAddresses } from './stack.js';
 
@@ -124,7 +125,7 @@ export const test = base.extend<E2eOptions & Fixtures>({
   },
 
   t: async ({ lang }, use) => {
-    const tables: Record<Lang, Messages> = { 'zh-Hant': zhHant, en, vi };
+    const tables: Record<Lang, Messages> = { 'zh-Hant': zhHant, 'zh-Hans': zhHans, en, vi };
     const messages = tables[lang];
     await use((key, vars) => format(messages, key, vars));
   },

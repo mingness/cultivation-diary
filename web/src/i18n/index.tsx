@@ -15,6 +15,7 @@ import {
   type Vars,
 } from './messages.js';
 import { vi } from './vi.js';
+import { zhHans } from './zh-Hans.js';
 import { zhHant } from './zh-Hant.js';
 
 export type { Lang, MessageKey } from './messages.js';
@@ -24,7 +25,7 @@ export function previewLang(): Lang | null {
   return parseLang(readPref('langPreview'));
 }
 
-const TABLES: Record<Lang, Messages> = { 'zh-Hant': zhHant, en, vi };
+const TABLES: Record<Lang, Messages> = { 'zh-Hant': zhHant, 'zh-Hans': zhHans, en, vi };
 
 /**
  * `?lang=` in the address (remembered from then on, so a reviewer can preview a language that isn't offered

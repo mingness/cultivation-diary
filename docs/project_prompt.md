@@ -13,7 +13,7 @@
 > the Class (班級) page with the shared diaries (D32).
 > **Revised 2026-12-27:** members sign in with an email or phone number and a one-time code, without a password; only SYS_ADMINs
 > keep one. SYS_ADMIN becomes a permission added to a TA or leader (D50–D52).
-> App title: **修行日記** (English: **Cultivation Diary**) · Languages: English (default since 2026-12-10, D45) / 繁體中文 / Tiếng Việt (added 2026-11-13, offered once its wording is reviewed), switchable everywhere.
+> App title: **修行日記** (English: **Cultivation Diary**) · Languages: English (default since 2026-12-10, D45) / 繁體中文 / 简体中文 (added 2026-12-28, D58) / Tiếng Việt (added 2026-11-13, offered once its wording is reviewed), switchable everywhere.
 
 ---
 

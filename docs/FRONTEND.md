@@ -111,8 +111,8 @@ meaning. Light / dark:
   "Go Diary" from the count page is simply the 日記 tab.
 - The language switch (spec §10.1) sits top right on every screen and shows every offered language, the one in
   use highlighted (changed 2026-10-15: the content is mostly Chinese either way, so users need to see which is
-  on). With three languages it reads 中文 · EN · VI, the full name as each button's tooltip, so it still fits at
-  360 px and 22 px text. Vietnamese (D34) is offered ahead of its wording review (changed 2026-11-14).
+  on). With four languages it reads 繁體 · 简体 · EN · VI, the full name as each button's tooltip, so it still fits at
+  360 px; at 22 px text it moves to its own line when the app's name needs the room. Vietnamese (D34) is offered ahead of its wording review (changed 2026-11-14).
 - Between 768 and 1024 px, the tab bar stays and the leader and admin screens use two panes instead of three.
 - Detail screens (editor, entry, comment) replace the tab bar with a back button. The back button and the
   browser/phone back always return to the list you came from, at the same month and scroll position.
@@ -541,10 +541,12 @@ snapshot at 360 px and 1280 px.
   its tab was 大悲咒 / "Mantra" (2026-10-15); since D40 (2026-11-16) a leader sets what is recited, so the tab is
   持誦 / "Recitation" (prayer-bead icon) and the page heading is the chosen recitation's name; 批注 is
   "comment", 導師 is "course leader" ("Leader …" before a name), and 學員 is "student".
-- Every string lives in `web/src/i18n/{zh-Hant,en,vi}.ts` (alert emails, written by the server, use
+- Every string lives in `web/src/i18n/{zh-Hant,zh-Hans,en,vi}.ts` (alert emails, written by the server, use
   `server/src/i18n/`; ARCHITECTURE §8.10). Dates use `Intl.DateTimeFormat` with the active locale
   (10月14日 週三 / Wed 14 Oct / Thứ 4, 14 thg 10).
 - 社群 is "Community" / *Cộng đồng* (D53) and 班級 is "Class" / *Lớp* (D38), one of its tabs; 所有人 is "Everyone" / *Mọi người*; 公告 is "Announcement" / *Thông báo*; 回覆 is "Reply" / *Trả lời*.
+- Simplified Chinese (D58; draft, for review) uses mainland wording: 退出登录 (never 注销), 邮箱 / 邮件, 照片, 主屏幕,
+  归档, 提交 for 送出, 社区 for 社群, and “ ” quotes.
 - Vietnamese (draft, for review): 修行日記 Nhật ký tu tập; 大悲咒 Chú Đại Bi, a recitation one *biến*; 批注
   *lời phê*; course leader *người hướng dẫn*; student *học viên*; 我的筆記 *Ghi chép của tôi*; 班級 *Lớp*; an entry *bài*; 批閱 *Duyệt bài*.
 
