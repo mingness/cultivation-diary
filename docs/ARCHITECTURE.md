@@ -1137,7 +1137,7 @@ users          + is_sys_admin BOOL
                + pending_email NULL         -- a changed email, until its owner confirms it
                + phone_lookup UNIQUE NULL   -- HMAC-SHA-256 of the number with country code, under PHONE_LOOKUP_KEY
                password_hash NULL           -- SYS_ADMINs only, once Phase M is finished
-sign_in_codes  id, kind ENUM(email, confirm_email, issued, device), user_id NULL, address_hash, code_hash,
+sign_in_codes  id, kind ENUM(email, confirm_email, join, issued, device), user_id NULL, address_hash, code_hash,
                attempts, expires_at, used_at NULL, created_at      -- issued_by comes with slice 52
 ```
 
@@ -1196,8 +1196,7 @@ class I'm in is a tab there, then **Everyone**.
 - **Everyone holds announcements and shared entries**, with the same rules as a class: one entry a day from each
   person, comments, Stop sharing. It has **no homework**. **Every leader and TA, of any class, runs it.**
 - **Who manages what:** a SYS_ADMIN creates and renames classes and assigns leaders and TAs. A class's own leaders
-  and TAs may add and remove its **students**: the API allows it, but the app has no screen for it until onboarding
-  is designed (below), so for now a SYS_ADMIN does it on the class's page. The user list isn't secret.
+  and TAs bring in its **students** with an invite link and may remove them, on its Members screen (§8.21). The user list isn't secret.
 - **A role belongs to a class.** Someone can lead one class and be a student in another, and there they are only a
   student: they can't stop sharing, unpublish comments, delete posts or see who has answered homework.
 - **Who reads:** a Diary entry sent to leaders reaches the leaders of all its author's classes (D46). An entry
@@ -1239,25 +1238,32 @@ Stored data (migration `0024_classes`):
 
 **Onboarding** is §8.21. Still later: class admins setting up a class that is staged before it opens.
 
-### 8.21 Joining a class by invite link; City (D55, D56, agreed 2026-12-27; not built)
+### 8.21 Joining a class by invite link; City (D55, D56, agreed 2026-12-27, revised 2026-12-28; links built, requests with slice 52)
 
 The rules are in the spec (§4.5).
 
 ```
-class_invites  id, class_id FK CASCADE, created_by, created_at, expires_at, cancelled_at NULL
-               UNIQUE (class_id) WHERE cancelled_at IS NULL
-join_requests  id, invite_id FK, class_id FK CASCADE, kind ENUM(email, phone), contact_lookup,
-               profile_ct, profile_nonce, profile_dek_wrapped, created_at, expires_at, answered_by NULL, answered_at NULL
+class_invites  id, class_id FK CASCADE, created_by NULL, places, joined, created_at, expires_at, closed_at NULL
+               UNIQUE (class_id) WHERE closed_at IS NULL
 class_members  + invite_id NULL            -- how they joined, for the member list
-profile        + city ''                   -- inside the encrypted JSON
+sign_in_codes  kind + 'join'
+-- slice 52:
+join_requests  id, invite_id FK, class_id FK CASCADE, contact_lookup, profile_ct, profile_nonce, profile_dek_wrapped,
+               created_at, expires_at, answered_by NULL, answered_at NULL
 ```
 
-- **The link's code** is an HMAC of the invite's ID under `SESSION_SECRET`, with the ID: nothing secret is stored, and
-  a class admin can copy the same link again. The address goes into request logs unless redacted, so it is.
+- **The link** is `/join#<code>`. The code is the invite's ID with an HMAC of it under `SESSION_SECRET`: nothing secret is
+  stored, and a class admin can show the same link again. Browsers never send the part after `#`, so it stays out of
+  every request log; the page sends it in request bodies. The server draws the QR code, for the origin the page says it is on.
 - **A join link is not a sign-in link** (§8.19 rejects those): holding it lets a new person in and signs nobody in.
-- **A new person's details wait in `join_requests`**, encrypted as a profile is, until their code is entered. The
-  account, its membership and the end of the request are one transaction, and the invite's expiry and the class's
-  archiving are checked again there. An email request is deleted with its code, a phone request after 14 days; a daily job does it.
+- **Joining** (`joinClass` in `services/invites.ts`) locks the invite's row, checks that it is open and has a place, adds the
+  member and counts them, in one transaction, so simultaneous joins can't pass the limit. Someone already in the class
+  keeps their role and takes no place. Archiving a class closes its link.
+- **A new person's details are never stored before the account:** the right code is answered with a proof (an HMAC of the used code's
+  ID, good for 30 minutes), and the page sends it back with the email, Name and City. The account, its membership and
+  the end of the proof are one transaction. The account has no password.
+- **Limits:** a class joining together shares one connection, so the join routes' per-IP limits are loose. In their place
+  each link may ask for twice its places in codes an hour (at least 10), beside the usual limits per address.
 - **Same answer for everyone:** the page never says whether an email or phone number has an account. An existing email gets a
   code that signs in to its account. An existing phone number shows only to the class admin, and refuses a code.
 - **A SYS_ADMIN's email** on a join page gets no code (D51). They sign in as usual and open the link again.
@@ -1677,6 +1683,8 @@ Each slice is a separate deploy, after a backup (§8.19).
     a SYS_ADMIN a new password or removes their authenticator; `EMAIL_CODE_FIXED` for development; `test-email` on the
     command line.)*
 51. **Invite links** for people with an email, or already signed in (§8.21); the class admins' Members screen returns.
+    *(Built 2026-12-28, migration `0030_class_invites`: `services/invites.ts`, `routes/join.ts`; `/join` and `/class/:id/members` in the
+    web app. Forgot password no longer locks an account that has no password.)*
 52. **People with no email:** phone numbers with a country code, "Waiting to join" with its badge and email, issued
     codes, the notice to the person; Add a device.
 53. **Passwords retired for members:** a member's password is cleared after their first sign-in with a code, then for
@@ -1765,6 +1773,6 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D52 | Usernames | **Agreed** (2026-12-27; Phase M): kept internally, random for new accounts, never made from a name or email; Name required. §8.19 |
 | D53 | Several classes and Everyone | **Agreed and built** (2026-12-27): Class is renamed Community, with a tab for each of my classes and one for Everyone (announcements and entries, no homework, run by all leaders and TAs). SYS_ADMINs create classes and assign leaders and TAs; a class's admins add its students. Roles belong to a class. An entry is in one place at a time (`documents.class_id` instead of D46's `document_shares`). §8.20 |
 | D54 | Colour palettes | **Agreed and built** (2026-12-27): four named palettes (Paper, the default; Lotus; Bamboo; Lake), saved per user beside the theme, each with a light and a dark version. No free colour picker: every pair is checked for contrast. Status and leader colours never change. FRONTEND.md §2.1 |
-| D55 | Joining by invite link | **Agreed** (2026-12-27; Phase M, slices 51–52): a class admin makes a link to one class, live for 7 days, and anyone with it can join as a student. An emailed code creates the account; someone signed in joins with one tap; someone with no email makes a request, which class admins see as a badge and an email, and answer with a code. Without a link, an unknown email gets nothing. §8.21 |
+| D55 | Joining by invite link | **Agreed** (2026-12-27; Phase M, slices 51–52): a class admin makes a link to one class, live for 7 days or until closed, for as many people as they set (2026-12-28), and anyone with it can join as a student. An emailed code creates the account; someone signed in joins with one tap; someone with no email makes a request, which class admins see as a badge and an email, and answer with a code. Without a link, an unknown email gets nothing. §8.21 |
 | D56 | City | **Agreed** (2026-12-27; slice 48): the profile has a City, so class admins can tell people apart. Anyone may see it, like the name. No address (D49). §8.21 |
 | F1–F6 | Frontend decisions | **Agreed**: see FRONTEND.md §11 |

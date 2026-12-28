@@ -54,6 +54,7 @@ const GENEROUS: AuthLimits = {
   totp: { max: 10_000, timeWindow: '1 minute' },
   forgotPassword: { max: 10_000, timeWindow: '1 minute' },
   emailCode: { max: 10_000, timeWindow: '1 minute' },
+  join: { max: 10_000, timeWindow: '1 minute' },
 };
 
 export interface TestApp {

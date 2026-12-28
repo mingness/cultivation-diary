@@ -13,8 +13,8 @@ export interface PendingCode {
   readonly sentAt: number;
 }
 
-/** `signInCode` while signing in, `confirmCode` while confirming an email. */
-export type CodePurpose = 'signInCode' | 'confirmCode';
+/** `signInCode` while signing in, `confirmCode` while confirming an email, `joinCode` while joining by invite link. */
+export type CodePurpose = 'signInCode' | 'confirmCode' | 'joinCode';
 
 /** The code asked for, unless it has stopped working by `now` or what is stored makes no sense. */
 export function parsePendingCode(stored: string | null, now: number): PendingCode | null {

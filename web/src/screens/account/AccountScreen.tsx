@@ -51,22 +51,27 @@ export function AccountScreen() {
       </div>
       <ProfileSection />
       <AppearanceSection />
-      <section className={styles.section} aria-labelledby="security-heading">
-        <h2 id="security-heading">{t('userForm.security')}</h2>
-        <div className={styles.rowButtons}>
-          <PasswordButton />
-        </div>
-        {me.isSysAdmin && (
-          <div>
-            <h3>{t('account.authenticator')}</h3>
-            <p>{t('account.totpOn')}</p>
-            <div>
-              <TotpChangeButton />
+      {/* Someone who joined by invite link (D55) has neither. */}
+      {(me.hasPassword || me.isSysAdmin) && (
+        <section className={styles.section} aria-labelledby="security-heading">
+          <h2 id="security-heading">{t('userForm.security')}</h2>
+          {me.hasPassword && (
+            <div className={styles.rowButtons}>
+              <PasswordButton />
             </div>
-            <p className={styles.username}>{t('account.totpReset')}</p>
-          </div>
-        )}
-      </section>
+          )}
+          {me.isSysAdmin && (
+            <div>
+              <h3>{t('account.authenticator')}</h3>
+              <p>{t('account.totpOn')}</p>
+              <div>
+                <TotpChangeButton />
+              </div>
+              <p className={styles.username}>{t('account.totpReset')}</p>
+            </div>
+          )}
+        </section>
+      )}
       <DevicesSection />
       <div>
         <Button variant="danger" onClick={logout.run} disabled={logout.isPending}>

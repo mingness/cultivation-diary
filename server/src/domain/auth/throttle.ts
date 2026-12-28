@@ -29,8 +29,9 @@ export class FailureThrottle {
     return kept;
   }
 
-  isBlocked(key: string): boolean {
-    return this.recent(key).length >= this.options.maxFailures;
+  /** `max` replaces the usual limit for a key that has its own. */
+  isBlocked(key: string, max = this.options.maxFailures): boolean {
+    return this.recent(key).length >= max;
   }
 
   recordFailure(key: string): void {

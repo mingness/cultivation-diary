@@ -48,6 +48,6 @@ Chromium starts with a fake microphone (a steady tone, allowed without a prompt;
 
 ## Limits
 
-The server's per-IP limits are real: 60 CAPTCHAs and 20 sign-ins a minute, and 5 forgot-password requests
+The server's per-IP limits are real: 200 CAPTCHAs and 20 sign-ins a minute, and 5 forgot-password requests
 an hour. They reset with each run; behaviour tests run in one project only, which keeps
 within them.

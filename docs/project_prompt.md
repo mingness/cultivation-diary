@@ -137,19 +137,20 @@ This is a private diary platform with a supervision workflow:
 - Logout.
 
 ### 4.5 Joining a class by invite link (D55)
-**The link**
-- A class admin, or a SYS_ADMIN, makes an invite link for one class and passes it on outside the app. Its address carries a long random code, so it can't be guessed.
-- **Anyone with the link can join while it is live: 7 days.** A class has one live link at a time; making a new one, or cancelling, ends the old one. Archived classes and Everyone have none.
-- People who use it join as **students**. Class admins see who joined, and when, in the class's member list, and can remove them.
+**The link** (revised 2026-12-28)
+- A class admin, or a SYS_ADMIN, makes an invite link for one class and shows it as a QR code to scan, or passes it on outside the app. Its address carries a long random code, so nobody finds it by guessing or by accident. Whoever is given it may join.
+- **It works for 7 days**, or until a class admin closes it, which they can do at once when everybody is in. A class has one link at a time; making a new one ends the old one. Archived classes and Everyone have none.
+- **Its maker sets how many people can join with it**, a few more than the class expects, and can change the number while it is open. Only people who join count: scanning again, a mistyped email or an unused code doesn't. The screen shows how many have joined.
+- People who use it join as **students**, straight in, with nobody approving them. Class admins review afterwards: their Members screen lists the newest first, with name, city, when they joined and whether it was by link, and they can remove a student.
 
 **Someone new, with an email**
-1. The page names the class and asks for email (once: the code proves it), Name, City, and optionally a photo.
-2. A 6-digit code is emailed (the limits of §4.1). **No account exists until the code is entered.**
-3. Entering it creates the account, adds them to the class and signs them in. Then the app shows how to add it to the home screen.
+1. The page names the class and asks for their email, with the CAPTCHA of §4.1.
+2. A 6-digit code is emailed (the limits per address of §4.1; the link as a whole may ask for twice its places an hour, however many share a connection).
+3. After the code, they give Name and City. **Only then does the account exist**, in the class and signed in, so there are no nameless accounts and nothing is kept about someone who stops halfway. Then the app shows how to add it to the home screen.
 
 **Someone who has an account**
 - **Signed in in this browser:** the page asks "Join {class} as {name}?", and one tap adds them.
-- **Not signed in** (often because WeChat opened the link in its own browser): they enter their usual email. The code signs them in to their existing account and adds the class; what they typed for Name and City changes nothing.
+- **Not signed in** (often because WeChat opened the link in its own browser): they enter their usual email. The code signs them in to their existing account and adds the class; they aren't asked for Name and City again. Someone who signs in with a password (a SYS_ADMIN, or a member whose email isn't confirmed) follows "I sign in with a password" and comes back to the page.
 
 **Someone with no email**
 1. They choose "I don't use email" and give phone number, Name and City. This makes a **request**, not an account. The page tells them to message their class admin for a code.

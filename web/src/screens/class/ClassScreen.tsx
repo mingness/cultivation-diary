@@ -23,7 +23,7 @@ import { useAnnouncements, useOpenHomework } from '../../api/announcements.js';
 import { useOpenDocuments } from '../../api/diary.js';
 import { useLeaderDocuments, useUnreadCount } from '../../api/leader.js';
 import { useFreshSession } from '../../api/session.js';
-import { Button } from '../../components/Button.js';
+import { Button, buttonClass } from '../../components/Button.js';
 import { Calendar } from '../../components/Calendar.js';
 import { Chip } from '../../components/Chip.js';
 import { SegmentedControl } from '../../components/Field.js';
@@ -41,7 +41,7 @@ import { writePref } from '../../lib/storage.js';
 import { applyFilter, authorsOf, dayCounts, type Author } from '../diary/openFilter.js';
 import { AnnouncementCard } from './AnnouncementCard.js';
 import { ClassTabs } from './ClassTabs.js';
-import { announcementEditPath } from './paths.js';
+import { announcementEditPath, membersPath } from './paths.js';
 import { runs, TAB_PREF, usePlaceNames, useTab } from './places.js';
 import { ToDo } from './ToDo.js';
 import { WriteInClass } from './WriteInClass.js';
@@ -400,9 +400,15 @@ function MonthClass({ tab }: { tab: MyClass }) {
       filters={filters}
     >
       {tab.archived && <Notice kind="info">{t('class.archivedNote', { name: tab.name })}</Notice>}
-      {!tab.archived && (
+      {(!tab.archived || admin) && (
         <div className={styles.top}>
-          <WriteInClass tab={tab} />
+          {admin && !tab.everyone && (
+            <Link to={membersPath(tab.id)} className={buttonClass('secondary', { small: true })}>
+              <Icon name="users" />
+              {t('members.title')}
+            </Link>
+          )}
+          {!tab.archived && <WriteInClass tab={tab} />}
         </div>
       )}
       {content}

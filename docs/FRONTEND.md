@@ -133,9 +133,16 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 > - Code fields ignore spaces and case, and use `autocomplete="one-time-code"`.
 > - Forgot password goes.
 >
-> **Joining by invite link (D55, slices 51–52), `/join`:** the class's name, then one of: "Join {class} as {name}?" with Join and "Not you?";
-> or a form with Email, Name, City and photo, and "I don't use email", which swaps Email for Phone number. Then the code
-> step above, then how to add the app to the home screen. An expired or cancelled link says to ask the class admin for a new one.
+> **Slice 52** adds "I don't use email" to `/join`, which swaps Email for Phone number.
+
+**Joining by invite link (D55), `/join#…`** (`screens/join/JoinScreen.tsx`), in or out of a session:
+
+- **Inside WeChat:** how to open the page in a real browser, first, with "Continue here anyway".
+- **Signed in:** "Join {class}?", as whom, with Join and "I'm someone else" (signs out). Already in the class: just a way in.
+- **Not signed in:** Email and CAPTCHA, the code step, then Name and City for someone new. "I sign in with a password" goes to
+  sign-in and back. The code step survives closing the app, as in sign-in.
+- **Done:** "You're in {class}", how to add the app to the home screen, and Open the class.
+- A closed or expired link, and a full one, say to ask the class admin.
 
 - **Step 1:** "Email or username", CAPTCHA image + 更新 + answer, Continue. A username leads to the password, an email to
   the code.
@@ -309,8 +316,10 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 - **Phase M (D51):** Add a device (shows a code, with its time left); a notice when a sign-in code was issued,
   by whom, and which device used it; a changed email asks for the code sent to it. Change password only for a SYS_ADMIN;
   the username is no longer shown. City (D56) is under Name, from slice 48.
-- **Class admins (D55):** Members in the class's tab: Invite link (make, copy, expiry, cancel), Waiting to join (Name, City,
-  phone, Give code, Decline) with a badge on the tab, and the members with City and when they joined.
+- **Class admins (D55):** Members, a button in the class's tab (`/class/:id/members`): the invite link (`InvitePanel`, also on a
+  SYS_ADMIN's page for the class): how many people can join, a large QR code, "23 of 35 joined" kept fresh, Save as image, Copy link,
+  Close link; then the members, newest first, with City and when they joined, and Remove for students. With slice 52: Waiting
+  to join (Name, City, phone, Give code, Decline) with a badge on the tab.
 - **API:** `GET/PUT me` (including `fontSize`, `theme`, `palette`), `POST me/password`, `GET/DELETE me/sessions`,
   `POST me/totp/*`.
 

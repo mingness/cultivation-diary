@@ -10,10 +10,13 @@ import {
   AdminClassList,
   ArchiveClassRequest,
   ClassIdParams,
+  ClassInviteResponse,
   ClassMemberList,
   ClassMemberParams,
+  InviteQuery,
   OkResponse,
   SaveClassRequest,
+  SaveInviteRequest,
 } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { recordRoleChanges, safely } from '../services/activity.js';
@@ -29,6 +32,7 @@ import {
   removeMember,
   renameClass,
 } from '../services/classes.js';
+import { closeInvite, createInvite, inviteOf, setInvitePlaces } from '../services/invites.js';
 
 const TAG = ['classes'];
 
@@ -185,6 +189,84 @@ export function classRoutes(app: FastifyInstance, ctx: AppContext): void {
         { actorId: actor.id, userId: request.params.userId, classId: request.params.id },
         'class member removed',
       );
+      return { ok: true as const };
+    },
+  );
+
+  routes.get(
+    '/api/classes/:id/invite',
+    {
+      onRequest: signedIn,
+      schema: {
+        tags: TAG,
+        summary:
+          "The class's open invite link (D55), its QR code and how many have joined; null without one. For its leaders and TAs and SYS_ADMINs.",
+        params: ClassIdParams,
+        querystring: InviteQuery,
+        response: { 200: ClassInviteResponse },
+      },
+    },
+    async (request, reply) => {
+      reply.header('cache-control', 'no-store');
+      return inviteOf(ctx, authOf(request).actor, request.params.id, request.query.origin);
+    },
+  );
+
+  routes.post(
+    '/api/classes/:id/invite',
+    {
+      onRequest: signedIn,
+      schema: {
+        tags: TAG,
+        summary: 'Make a new invite link, for this many people; the one before it stops working',
+        params: ClassIdParams,
+        body: SaveInviteRequest,
+        response: { 200: OkResponse },
+      },
+    },
+    async (request) => {
+      const { actor } = authOf(request);
+      const classId = request.params.id;
+      const { id } = await createInvite(ctx, actor, classId, request.body.places);
+      request.log.info({ actorId: actor.id, classId, inviteId: id }, 'invite link made');
+      return { ok: true as const };
+    },
+  );
+
+  routes.put(
+    '/api/classes/:id/invite',
+    {
+      onRequest: signedIn,
+      schema: {
+        tags: TAG,
+        summary:
+          'Change how many people can join with the open link. 410 invite_closed without one.',
+        params: ClassIdParams,
+        body: SaveInviteRequest,
+        response: { 200: OkResponse },
+      },
+    },
+    async (request) => {
+      await setInvitePlaces(ctx, authOf(request).actor, request.params.id, request.body.places);
+      return { ok: true as const };
+    },
+  );
+
+  routes.delete(
+    '/api/classes/:id/invite',
+    {
+      onRequest: signedIn,
+      schema: {
+        tags: TAG,
+        summary: 'Close the invite link at once',
+        params: ClassIdParams,
+        response: { 200: OkResponse },
+      },
+    },
+    async (request) => {
+      const { actor } = authOf(request);
+      await closeInvite(ctx, actor, request.params.id);
+      request.log.info({ actorId: actor.id, classId: request.params.id }, 'invite link closed');
       return { ok: true as const };
     },
   );

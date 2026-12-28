@@ -4,7 +4,7 @@
  * Failed logins say the same thing, and take the same time, whether the username is unknown, the password is
  * wrong or the account is locked pending a reset, so the form can't be used to discover accounts.
  */
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { eq } from 'drizzle-orm';
 import {
@@ -18,10 +18,8 @@ import {
   LoginRequest,
   LoginResponse,
   OkResponse,
-  Palette,
   sysAdminPasswordProblem,
   TotpCode,
-  type SessionUser,
 } from '@diary/shared';
 import type { AppContext } from '../context.js';
 import { users } from '../db/schema.js';
@@ -31,13 +29,11 @@ import {
   verifyAgainstDummy,
   verifyPassword,
 } from '../domain/auth/passwords.js';
-import { accountRole } from '../domain/authz/roles.js';
-import { initialMfaState } from '../domain/auth/sessions.js';
 import type { FailureThrottle } from '../domain/auth/throttle.js';
 import { checkTotp } from '../domain/auth/totp.js';
 import { captchaFailed, HttpError, invalidCredentials, rateLimited } from '../http-errors.js';
-import { authOf, clearSessionCookie, requireAuth, setSessionCookie } from '../plugins/auth.js';
-import { recordActivity, recordLogin, safely } from '../services/activity.js';
+import { authOf, clearSessionCookie, requireAuth } from '../plugins/auth.js';
+import { recordActivity, safely } from '../services/activity.js';
 import { consumeCaptcha, issueCaptcha } from '../services/captchas.js';
 import {
   requestSignInCode,
@@ -47,13 +43,9 @@ import {
 } from '../services/email-codes.js';
 import { openTotpSecret } from '../services/profiles.js';
 import { passwordOwner } from '../services/admin-passwords.js';
-import {
-  createSession,
-  revokeSession,
-  revokeUserSessions,
-  setSessionMfa,
-} from '../services/sessions.js';
-import { findUserByLogin, type UserRow } from '../services/users.js';
+import { revokeSession, revokeUserSessions, setSessionMfa } from '../services/sessions.js';
+import { findUserByLogin } from '../services/users.js';
+import { startSession, toSessionUser } from './start-session.js';
 
 export interface RateLimit {
   readonly max: number;
@@ -67,15 +59,19 @@ export interface AuthLimits {
   readonly forgotPassword: RateLimit;
   /** Asking for an emailed code; `CodeThrottles` adds the hourly limit and the ones per address. */
   readonly emailCode: RateLimit;
+  /** The join page (D55), where a whole class shares one connection; codes are also limited per link and per address. */
+  readonly join: RateLimit;
 }
 
 /** Per-IP limits; the per-account throttles below are the main defence against password guessing. */
 export const DEFAULT_AUTH_LIMITS: AuthLimits = {
-  captcha: { max: 60, timeWindow: '1 minute' },
+  // A class joining together fetches one or two each.
+  captcha: { max: 200, timeWindow: '1 minute' },
   login: { max: 20, timeWindow: '1 minute' },
   totp: { max: 20, timeWindow: '1 minute' },
   forgotPassword: { max: 5, timeWindow: '1 hour' },
   emailCode: { max: 10, timeWindow: '1 minute' },
+  join: { max: 300, timeWindow: '1 minute' },
 };
 
 export interface AuthThrottles {
@@ -87,20 +83,6 @@ export interface AuthThrottles {
   readonly codes: CodeThrottles;
 }
 
-export function toSessionUser(user: UserRow): SessionUser {
-  return {
-    id: user.id,
-    username: user.username,
-    role: accountRole(user),
-    highestRole: user.highestRole,
-    isSysAdmin: user.isSysAdmin,
-    fontSize: user.fontSize as SessionUser['fontSize'],
-    theme: user.theme,
-    // One that no longer exists falls back to the default rather than failing the sign-in.
-    palette: Palette.catch('paper').parse(user.palette),
-  };
-}
-
 const AUTH_TAG = ['auth'];
 
 export function authRoutes(
@@ -110,44 +92,6 @@ export function authRoutes(
   throttles: AuthThrottles,
 ): void {
   const routes = app.withTypeProvider<ZodTypeProvider>();
-
-  /** Signs in someone whose password or code was right; an account with an authenticator still has its code to enter. */
-  async function startSession(
-    request: FastifyRequest,
-    reply: FastifyReply,
-    user: UserRow,
-    remember: boolean,
-    updates: Partial<typeof users.$inferInsert> = {},
-  ): Promise<LoginResponse> {
-    // Signing in replaces any session this browser already had (prevents session fixation).
-    if (request.auth) await revokeSession(ctx, request.auth.session.idHash);
-    await ctx.db
-      .update(users)
-      .set({ ...updates, lastLoginAt: ctx.clock() })
-      .where(eq(users.id, user.id));
-
-    const mfa = initialMfaState(
-      accountRole(user),
-      user.totpEnabledAt !== null,
-      ctx.config.skipTotp,
-    );
-    const kind = remember ? 'device' : 'browser';
-    const { token, session } = await createSession(ctx, user, {
-      kind,
-      mfa,
-      userAgent: request.headers['user-agent'],
-    });
-    setSessionCookie(reply, ctx, token, kind, accountRole(user), mfa);
-    request.log.info({ event: 'login', userId: user.id, mfa }, 'login');
-    await safely(request.log, () => recordLogin(ctx, user, session.deviceLabel));
-
-    const { csrfToken } = session;
-    if (mfa === 'pending') return { status: 'totp_required', csrfToken };
-    if (mfa === 'enrolment_required') {
-      return { status: 'totp_enrolment_required', user: toSessionUser(user), csrfToken };
-    }
-    return { status: 'ok', user: toSessionUser(user), csrfToken };
-  }
 
   routes.get(
     '/api/auth/captcha',
@@ -214,7 +158,7 @@ export function authRoutes(
         updates.passwordOutdated =
           sysAdminPasswordProblem(password, passwordOwner(ctx, user)) !== null;
       }
-      return startSession(request, reply, user, remember, updates);
+      return startSession(ctx, request, reply, user, remember, updates);
     },
   );
 
@@ -271,7 +215,7 @@ export function authRoutes(
       const user = await useSignInCode(ctx, throttles.codes, request.body, (account) =>
         safely(request.log, () => recordActivity(ctx, account, 'login_failed', { reason: 'code' })),
       );
-      return startSession(request, reply, user, request.body.remember);
+      return startSession(ctx, request, reply, user, request.body.remember);
     },
   );
 
@@ -349,7 +293,8 @@ export function authRoutes(
       const user = await findUserByLogin(ctx, username);
       // SYS_ADMIN accounts can't be locked from the public form: anyone could lock every admin out. A locked-out
       // admin is reset by another admin or with the server's command-line tool.
-      if (user && !user.isSysAdmin && !user.resetPending) {
+      // An account with no password (D55) has none to reset, and the lock would stop its emailed codes.
+      if (user && !user.isSysAdmin && !user.resetPending && user.passwordHash !== null) {
         await ctx.db
           .update(users)
           .set({ resetPending: true, updatedAt: ctx.clock() })

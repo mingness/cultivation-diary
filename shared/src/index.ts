@@ -83,6 +83,10 @@ export const ErrorCode = {
   AlreadyMember: 'already_member',
   ClassArchived: 'class_archived',
   ClassNotEmpty: 'class_not_empty',
+  /** An invite link that was closed, replaced, has expired or never existed (D55). */
+  InviteClosed: 'invite_closed',
+  /** As many people as its maker allowed have joined with it. */
+  InviteFull: 'invite_full',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
@@ -124,6 +128,7 @@ export * from './limits.js';
 export * from './warning-levels.js';
 export * from './diary.js';
 export * from './classes.js';
+export * from './invites.js';
 export * from './announcements.js';
 export * from './leader.js';
 export * from './translate.js';

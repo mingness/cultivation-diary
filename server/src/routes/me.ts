@@ -37,7 +37,8 @@ import { setSessionMfa, type SessionRow } from '../services/sessions.js';
 import { storageBytesFor } from '../services/storage.js';
 import { confirmTotpChange, startTotpChange } from '../services/totp-change.js';
 import type { UserRow } from '../services/users.js';
-import { toSessionUser, type AuthLimits, type AuthThrottles } from './auth.js';
+import type { AuthLimits, AuthThrottles } from './auth.js';
+import { toSessionUser } from './start-session.js';
 
 const ME_TAG = ['me'];
 const enrolmentAllowed = requireAuth({ allowMfa: ['enrolment_required'] });
@@ -58,6 +59,7 @@ export function meRoutes(
       user: {
         ...toSessionUser(user),
         email: user.email,
+        hasPassword: user.passwordHash !== null,
         emailConfirmed: user.emailVerifiedAt !== null,
         pendingEmail: user.pendingEmail,
         profile: openProfile(ctx.config.profileKeyring, user.id, user),

@@ -26,6 +26,7 @@ import { shortRef } from './components/Notice.js';
 import { EmptyState, ErrorState, LoadingState } from './components/States.js';
 import { useT } from './i18n/index.js';
 import { applyAppearance } from './lib/appearance.js';
+import { inviteToReturnTo, joinPath } from './lib/joining.js';
 import { landingPath } from './lib/landing.js';
 import { AboutScreen } from './screens/about/AboutScreen.js';
 import { AccountScreen } from './screens/account/AccountScreen.js';
@@ -33,6 +34,7 @@ import { DetailsGate } from './screens/account/DetailsGate.js';
 import { EnrolScreen } from './screens/auth/EnrolScreen.js';
 import { ForgotPasswordScreen } from './screens/auth/ForgotPasswordScreen.js';
 import { LoginScreen } from './screens/auth/LoginScreen.js';
+import { JoinScreen } from './screens/join/JoinScreen.js';
 
 /** Waits for the session; a failed check (not "signed out", which is a valid answer) offers a retry. */
 function SessionGate({ children }: { children: (session: Session) => ReactNode }) {
@@ -43,11 +45,13 @@ function SessionGate({ children }: { children: (session: Session) => ReactNode }
 }
 
 function PublicLayout() {
+  // Someone who came from an invite link to sign in goes back to it.
+  const invite = inviteToReturnTo(useLocation().state);
   return (
     <SessionGate>
       {(session) =>
         session.status === 'ready' || session.status === 'enrol' ? (
-          <Navigate to="/" replace />
+          <Navigate to={invite === null ? '/' : joinPath(invite)} replace />
         ) : (
           <Outlet />
         )
@@ -155,8 +159,15 @@ const diaryRoutes: RouteObject[] = [
   },
 ];
 
-// Class admins' announcement editor (Tiptap, so it loads on first use too).
+// Class admins' screens: a class's members, and the announcement editor (Tiptap). Both load on first use too.
 const classAdminRoutes: RouteObject[] = [
+  {
+    path: '/class/:id/members',
+    ...detail,
+    lazy: async () => ({
+      Component: (await import('./screens/class/MembersScreen.js')).MembersScreen,
+    }),
+  },
   {
     path: '/class/announcements/:id/edit',
     ...detail,
@@ -312,6 +323,8 @@ const router = createBrowserRouter([
     ),
     errorElement: <Crashed />,
     children: [
+      // An invite link (D55), for people with and without a session.
+      { path: '/join', element: <JoinScreen /> },
       {
         element: <PublicLayout />,
         children: [

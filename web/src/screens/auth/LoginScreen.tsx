@@ -6,18 +6,18 @@
  */
 import { useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Email, ErrorCode, type EmailCodeSent, type LoginResponse } from '@diary/shared';
 import { ApiError, api, setCsrfToken } from '../../api/client.js';
-import { afterLogin, ANONYMOUS, SESSION_KEY, useSession } from '../../api/session.js';
+import { ANONYMOUS, SESSION_KEY, useSession } from '../../api/session.js';
 import { AuthLayout } from '../../components/AuthLayout.js';
 import { Button } from '../../components/Button.js';
 import { CodeEntry } from '../../components/CodeEntry.js';
-import { CheckboxRow, PasswordField, TextField } from '../../components/Field.js';
+import { PasswordField, TextField } from '../../components/Field.js';
 import { ApiNotice, Notice } from '../../components/Notice.js';
 import { useI18n } from '../../i18n/index.js';
-import { setConfirmLater } from '../../lib/details.js';
+import { inviteToReturnTo } from '../../lib/joining.js';
 import {
   readPendingCode,
   savePendingCode,
@@ -26,25 +26,13 @@ import {
   type PendingCode,
 } from '../../lib/signIn.js';
 import { CaptchaField, useCaptcha } from './Captcha.js';
+import { RememberRow } from './RememberRow.js';
+import { useSignedIn } from './useSignedIn.js';
 import styles from './auth.module.css';
 
 export function LoginScreen() {
   const { data: session } = useSession();
   return <AuthLayout>{session?.status === 'totp' ? <TotpStep /> : <SignInSteps />}</AuthLayout>;
-}
-
-/** Where a right password or code leads: the authenticator, or into the app. */
-function useSignedIn() {
-  const queryClient = useQueryClient();
-  return async (response: LoginResponse) => {
-    // They are asked again to confirm their email, if they once put it off.
-    setConfirmLater(null);
-    if (afterLogin(response) === 'totp') {
-      queryClient.setQueryData(SESSION_KEY, { status: 'totp' });
-    } else {
-      await queryClient.invalidateQueries({ queryKey: SESSION_KEY });
-    }
-  };
 }
 
 type Captcha = ReturnType<typeof useCaptcha> & {
@@ -120,24 +108,6 @@ function SignInSteps() {
   );
 }
 
-function RememberRow({
-  checked,
-  onChange,
-}: {
-  checked: boolean;
-  onChange: (value: boolean) => void;
-}) {
-  const { t } = useI18n();
-  return (
-    <CheckboxRow
-      label={t('auth.remember')}
-      hint={t('auth.rememberHint')}
-      checked={checked}
-      onChange={(e) => onChange(e.target.checked)}
-    />
-  );
-}
-
 function StartStep({
   login,
   onLogin,
@@ -158,6 +128,8 @@ function StartStep({
   const answerRef = useRef<HTMLInputElement>(null);
   const typed = login.trim();
   const isEmail = typed.includes('@');
+  // They came from the join page (D55) to use their password.
+  const joining = inviteToReturnTo(useLocation().state) !== null;
   const badEmail = isEmail && !Email.safeParse(typed).success;
 
   const ask = useMutation({
@@ -185,7 +157,7 @@ function StartStep({
     event.preventDefault();
     setChecked(true);
     if (!typed || badEmail || !captcha.answer || !captcha.captcha) return;
-    if (!isEmail || usesPassword()) onPassword(false);
+    if (!isEmail || usesPassword() || joining) onPassword(false);
     else if (waiting && waiting.email.toLowerCase() === typed.toLowerCase()) onSent(waiting);
     else ask.mutate({ email: typed });
   }
