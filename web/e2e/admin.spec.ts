@@ -129,8 +129,8 @@ test(
       '/admin/attention',
       '/admin/users',
       '/admin/users/new',
-      '/admin/users/classes',
-      `/admin/users/classes/${classes[0].id}`,
+      '/admin/classes',
+      `/admin/classes/${classes[0].id}`,
       '/admin/documents',
       '/admin/activity',
     ]) {

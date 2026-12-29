@@ -35,7 +35,7 @@ export function ClassEditScreen() {
   const { t } = useI18n();
   const { id = '' } = useParams();
   const query = useClassMembers(id);
-  const back = '/admin/users/classes';
+  const back = '/admin/classes';
 
   if (query.isPending) return <LoadingState />;
   if (query.isError) {
@@ -115,7 +115,7 @@ function ClassState({ id, name, archived }: { id: string; name: string; archived
             remove.mutate(undefined, {
               onSuccess: () => {
                 toast.show(t('classes.deleted'));
-                void navigate('/admin/users/classes', { replace: true });
+                void navigate('/admin/classes', { replace: true });
               },
               onError: toast.showError,
             })

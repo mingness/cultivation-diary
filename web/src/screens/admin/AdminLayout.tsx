@@ -20,6 +20,7 @@ export function AdminLayout() {
   const sections: { to: string; label: MessageKey; waiting: number }[] = [
     { to: '/admin/attention', label: 'nav.attention', waiting: alerts },
     { to: '/admin/users', label: 'nav.users', waiting: resets },
+    { to: '/admin/classes', label: 'classes.title', waiting: 0 },
     { to: '/admin/documents', label: 'nav.documents', waiting: 0 },
   ];
   return (
