@@ -30,7 +30,7 @@ async function classWithLink(admin: Page, places: number) {
   const name = unusedUsername('join');
   const { id } = await post(admin, '/api/admin/classes', { name });
   await post(admin, `/api/classes/${id}/invite`, { places });
-  await admin.goto('/admin/users/classes');
+  await admin.goto('/admin/classes');
   const { origin } = new URL(admin.url());
   const res = await admin.request.get(`/api/classes/${id}/invite?origin=${origin}`);
   return { id: id as string, name, url: (await res.json()).invite.url as string };
@@ -59,7 +59,7 @@ test('someone new joins by link while its maker watches, until it is closed', as
 }) => {
   const name = unusedUsername('join');
   const { id } = await post(adminPage, '/api/admin/classes', { name });
-  await adminPage.goto(`/admin/users/classes/${id}`);
+  await adminPage.goto(`/admin/classes/${id}`);
   await adminPage.getByLabel(t('invite.places')).fill('2');
   await adminPage.getByRole('button', { name: t('invite.make') }).click();
   await expect(adminPage.getByRole('img', { name: t('invite.qr') })).toBeVisible();

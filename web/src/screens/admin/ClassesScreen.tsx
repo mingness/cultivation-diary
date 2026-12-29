@@ -10,7 +10,6 @@ import { ApiError } from '../../api/client.js';
 import { Button } from '../../components/Button.js';
 import { Chip } from '../../components/Chip.js';
 import { DataTable, tableStyles } from '../../components/DataTable.js';
-import { DetailHeader } from '../../components/DetailHeader.js';
 import { TextField } from '../../components/Field.js';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.js';
 import { useToast } from '../../components/Toast.js';
@@ -38,8 +37,7 @@ export function ClassesScreen() {
 
   return (
     <div className={styles.page}>
-      <DetailHeader fallback="/admin/users" />
-      <h1>{t('classes.title')}</h1>
+      <h1 className="visually-hidden">{t('classes.title')}</h1>
       <p className={styles.muted}>{t('classes.about')}</p>
       <form className={memberStyles.form} onSubmit={submit} noValidate>
         <TextField
@@ -86,7 +84,7 @@ export function ClassesScreen() {
             {classes.data.classes.map((c) => (
               <tr key={c.id}>
                 <td>
-                  <Link to={`/admin/users/classes/${c.id}`}>{c.name}</Link>{' '}
+                  <Link to={`/admin/classes/${c.id}`}>{c.name}</Link>{' '}
                   {c.archived && <Chip>{t('classes.archived')}</Chip>}
                 </td>
                 <td className={tableStyles.num}>{c.leaders}</td>

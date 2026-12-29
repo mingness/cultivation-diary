@@ -247,8 +247,7 @@ function UserForm({ user }: { user: AdminUser | null }) {
               {t('users.role')}: <strong>{t(roleKey(form.role))}</strong>
             </p>
             <p className={styles.muted}>
-              {t('userForm.rolePerClass')}{' '}
-              <Link to="/admin/users/classes">{t('classes.title')}</Link>
+              {t('userForm.rolePerClass')} <Link to="/admin/classes">{t('classes.title')}</Link>
             </p>
           </div>
         ) : (

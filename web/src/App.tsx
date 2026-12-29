@@ -213,16 +213,14 @@ function adminScreens(): RouteObject[] {
         Component: (await import('./screens/admin/UsersScreen.js')).UsersScreen,
       }),
     },
-    // Classes sit under Users (D53): the menu has no room for another tab.
     {
-      path: '/admin/users/classes',
-      ...detail,
+      path: '/admin/classes',
       lazy: async () => ({
         Component: (await import('./screens/admin/ClassesScreen.js')).ClassesScreen,
       }),
     },
     {
-      path: '/admin/users/classes/:id',
+      path: '/admin/classes/:id',
       ...detail,
       lazy: async () => ({
         Component: (await import('./screens/admin/ClassEditScreen.js')).ClassEditScreen,
