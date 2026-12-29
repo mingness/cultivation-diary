@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { failedToLoad } from '../../api/client.js';
 import { useEntry } from '../../api/diary.js';
 import { ErrorState, LoadingState } from '../../components/States.js';
 import { useT } from '../../i18n/index.js';
@@ -104,6 +105,7 @@ export function FeedEntry({
 }) {
   const query = useEntry(id);
   if (query.isPending) return <LoadingState />;
-  if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  if (query.data === undefined || failedToLoad(query))
+    return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   return <EntryArticle entry={query.data} context={context} level={level} />;
 }

@@ -25,6 +25,7 @@ export const zhHans: Messages = {
   'state.crashed': '发生了错误',
   'state.crashedDetail': '请重新加载页面。如果问题持续，请把错误代码告诉管理员。',
   'state.reload': '重新加载',
+  'state.offline': '当前没有网络，恢复联网后会自动加载。', // D61, for the reviewer
 
   'auth.password': '密码',
   'auth.showPassword': '显示密码',
@@ -122,6 +123,7 @@ export const zhHans: Messages = {
   'diary.editToday': '编辑今天的日记',
   'diary.today': '今天的笔记',
   'diary.empty': '这个月还没有笔记',
+  'diary.offline': '显示的是保留在此设备上的笔记。恢复联网前，可能看不到批注。', // D61, for the reviewer
   'diary.emptyAll': '这个月还没有写任何东西',
   'diary.show': '显示',
   'diary.showEntries': '日记',
@@ -319,6 +321,7 @@ export const zhHans: Messages = {
   'queue.needsYou':
     '此设备上有一篇笔记无法上传，因为已有较新的版本或超出限制。请打开并选择要保留的内容。', // D60, for the reviewer
   'queue.open': '打开', // D60, for the reviewer
+  'queue.waiting': '等待上传', // D61, for the reviewer
 
   'history.title': '历史版本',
   'history.empty': '还没有历史版本。每次“发布修改”时，之前的版本会保存在这里（最多 3 个）。',
@@ -678,6 +681,9 @@ export const zhHans: Messages = {
   'account.thisDevice': '这部设备',
   'account.remembered': '记住此设备',
   'account.lastUsed': '最近使用 {time}',
+  'account.keepDiary': '在此设备上保留我的日记', // D61, for the reviewer
+  'account.keepDiaryHint':
+    '没有网络时，也能打开应用并阅读自己的笔记。与他人共用的设备请关闭：能解锁设备的人都可能读到。', // D61, for the reviewer
   'account.signOutDevice': '退出登录',
   'account.signOutDeviceLabel': '让 {device} 退出登录',
   'account.signedOutDevice': '该设备已退出登录。',
@@ -738,7 +744,7 @@ export const zhHans: Messages = {
   'countAdmin.status.ok': '成功',
   'countAdmin.status.failed': '失败',
 
-  'pwa.offline': '当前离线。连接恢复前，不能发送或加载内容。',
+  'pwa.offline': '当前离线。你仍可书写，其他功能需要联网。', // D61, for the reviewer
   'pwa.update': '新版本可用。',
   'pwa.reload': '重新加载',
   'install.title': '添加到手机主屏幕',

@@ -33,13 +33,14 @@ import {
 } from '@diary/shared';
 import { useAnnouncement } from '../../api/announcements.js';
 import { existingEntry } from '../../api/uploadQueue.js';
-import { ApiError, NETWORK_ERROR } from '../../api/client.js';
+import { ApiError, NETWORK_ERROR, failedToLoad } from '../../api/client.js';
 import { useClasses, useFreshSession, useSession } from '../../api/session.js';
 import {
   diaryKeys,
   saveEntry,
   storeOwnDocument,
   useEntry,
+  useEntryToEdit,
   useClassesTakenToday,
   type EntryContent,
   type OwnerEntry,
@@ -77,7 +78,7 @@ export function EditorScreen() {
   useFreshSession();
   const { id = 'new' } = useParams();
   const isNew = id === 'new';
-  const query = useEntry(isNew ? null : id);
+  const query = useEntryToEdit(isNew ? null : id);
   const [round, setRound] = useState(0);
   // A new response to a homework prompt (D41) starts from its Respond button: /diary/new/edit?homework=…
   const [params] = useSearchParams();
@@ -104,8 +105,8 @@ export function EditorScreen() {
       </>
     );
   }
-  if (!isNew && query.isPending) return <LoadingState />;
-  if (!isNew && (query.isError || query.data?.view !== 'owner')) {
+  if (!isNew && query.waiting) return <LoadingState />;
+  if (!isNew && (failedToLoad(query) || query.data?.view !== 'owner')) {
     const notFound =
       query.data !== undefined ||
       (query.error instanceof ApiError && query.error.code === ErrorCode.NotFound);

@@ -23,6 +23,7 @@ export const zhHant = {
   'state.crashed': '發生了錯誤',
   'state.crashedDetail': '請重新載入頁面。如果問題持續，請把錯誤代碼告訴管理員。',
   'state.reload': '重新載入',
+  'state.offline': '目前沒有連線，恢復連線後會自動載入。',
 
   'auth.password': '密碼',
   'auth.showPassword': '顯示密碼',
@@ -120,6 +121,7 @@ export const zhHant = {
   'diary.editToday': '編輯今天的日記',
   'diary.today': '今天的筆記',
   'diary.empty': '這個月還沒有筆記',
+  'diary.offline': '顯示的是保留在此裝置上的筆記。恢復連線前，可能看不到批注。',
   'diary.emptyAll': '這個月還沒有寫任何東西',
   'diary.show': '顯示',
   'diary.showEntries': '日記',
@@ -317,6 +319,7 @@ export const zhHant = {
   'queue.needsYou':
     '此裝置上有一篇筆記無法上傳，因為已有較新的版本或超出限制。請打開並選擇要保留的內容。',
   'queue.open': '打開',
+  'queue.waiting': '等待上傳',
 
   'history.title': '歷史版本',
   'history.empty': '還沒有歷史版本。每次「發佈修改」時，之前的版本會保存在這裡（最多 3 個）。',
@@ -675,6 +678,9 @@ export const zhHant = {
   'account.thisDevice': '這部裝置',
   'account.remembered': '記住此裝置',
   'account.lastUsed': '最近使用 {time}',
+  'account.keepDiary': '在此裝置上保留我的日記',
+  'account.keepDiaryHint':
+    '沒有連線時，也能打開程式並閱讀自己的筆記。與他人共用的裝置請關閉：能解鎖裝置的人都可能讀到。',
   'account.signOutDevice': '登出',
   'account.signOutDeviceLabel': '登出 {device}',
   'account.signedOutDevice': '已登出該裝置。',
@@ -735,7 +741,7 @@ export const zhHant = {
   'countAdmin.status.ok': '成功',
   'countAdmin.status.failed': '失敗',
 
-  'pwa.offline': '目前離線。連線恢復前，不能送出或載入內容。',
+  'pwa.offline': '目前離線。你仍可書寫，其他功能需要連線。',
   'pwa.update': '新版本可用。',
   'pwa.reload': '重新載入',
   'install.title': '加到手機主畫面',

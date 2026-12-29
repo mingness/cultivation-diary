@@ -201,6 +201,8 @@ export const MeResponse = z.object({
   }),
   /** Someone else leads a class of mine that isn't archived, so "my leaders" reaches somebody (D53). */
   hasLeaders: z.boolean(),
+  /** Signed in with "Remember this device", so the app may keep my diary on it (D61). */
+  remembered: z.boolean(),
   csrfToken: z.string(),
 });
 export type MeResponse = z.infer<typeof MeResponse>;

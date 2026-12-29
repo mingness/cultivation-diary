@@ -22,6 +22,7 @@ export const en: Messages = {
   'state.crashedDetail':
     'Please reload the page. If it keeps happening, tell an administrator the error ref.',
   'state.reload': 'Reload',
+  'state.offline': 'No connection. This will load once you’re back online.',
 
   'auth.password': 'Password',
   'auth.showPassword': 'Show password',
@@ -122,6 +123,8 @@ export const en: Messages = {
   'diary.editToday': 'Edit today’s diary entry',
   'diary.today': 'Today’s entry',
   'diary.empty': 'No entries this month yet',
+  'diary.offline':
+    'Showing the entries kept on this device. Comments may be missing until you’re online.',
   'diary.emptyAll': 'Nothing written this month yet',
   'diary.show': 'Show',
   'diary.showEntries': 'Diary entries',
@@ -333,6 +336,7 @@ export const en: Messages = {
   'queue.needsYou':
     'A diary entry on this device couldn’t be uploaded, because of a newer version or a limit. Open it to choose what to keep.',
   'queue.open': 'Open',
+  'queue.waiting': 'Waiting to upload',
 
   'history.title': 'History',
   'history.empty':
@@ -708,6 +712,9 @@ export const en: Messages = {
   'account.thisDevice': 'This device',
   'account.remembered': 'Remembered',
   'account.lastUsed': 'Last used {time}',
+  'account.keepDiary': 'Keep my diary on this device',
+  'account.keepDiaryHint':
+    'Lets you open the app and read your own entries without a connection. Turn it off on a device you share: anyone who can unlock it could read them.',
   'account.signOutDevice': 'Sign out',
   'account.signOutDeviceLabel': 'Sign out {device}',
   'account.signedOutDevice': 'That device was signed out.',
@@ -769,7 +776,7 @@ export const en: Messages = {
   'countAdmin.status.ok': 'Done',
   'countAdmin.status.failed': 'Failed',
 
-  'pwa.offline': 'You’re offline. Nothing can be sent or loaded until the connection is back.',
+  'pwa.offline': 'You’re offline. You can still write; the rest needs a connection.',
   'pwa.update': 'A new version is available.',
   'pwa.reload': 'Reload',
   'install.title': 'Add to home screen',

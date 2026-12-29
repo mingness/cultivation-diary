@@ -1367,7 +1367,31 @@ So that a dead battery or lost mobile data doesn't take what was just written, a
   new entry refused because today's exists takes its text along to that entry in the same way. Apps from before leave `base` out and
   overwrite as before.
 - **Dates:** an entry written offline is created, and dated, when it reaches the server. One new Diary entry can wait per device.
-- **Not covered:** opening the app without a connection. It has to be open already, as only the server says who is signed in.
+- **Opening the app without a connection** is §8.25.
+
+### 8.25 Opening without a connection (D61, built 2026-12-29)
+
+So that someone travelling can open the app, read their own diary and write, although the phone has closed it.
+
+- **What is kept** (`web/src/api/kept.ts`, IndexedDB `diary-kept`): the last `/api/me` answer, without the CSRF token and issued
+  codes, and my own month lists and entries as I open them. It follows the query cache, so the server's next answer replaces
+  it and nothing extra is downloaded. Never classmates' entries, the class, admin pages, or others' comments on my entries:
+  those are other people's words, and they may take them back. At most 60 entries, the last fetched.
+- **When:** only on a device signed in with "Remember this device" (`remembered` in `/api/me`), and while "Keep my diary on this
+  device" in Me is on (the default). Turning it off deletes what is kept.
+- **Opening:** the app starts from the kept session at once and asks `/api/me` meanwhile, then again when the connection
+  returns and every 30 s. It only opens the app: the session cookie still decides every request. The first change waits
+  for that answer, as it brings the CSRF token. Kept entries show until the server's arrive; the editor first gives the
+  server 4 s, so writing doesn't start on an old version (`base`, §8.24, catches it if it does).
+- **Deleted** by signing out, by the server saying nobody is signed in (expired, signed out from another device, locked), by
+  someone else signing in, and after 30 days without reaching the server, when the app is next opened. Writing not yet uploaded is
+  apart from it (§8.24) and stays for the same person's next sign-in, except after signing out here.
+- **Signing out without a connection** shows the sign-in page at once and remembers to end the session on the server when it
+  can be reached (`finishSignOut`); until then the app never opens as that person again.
+- **The trade-off (agreed):** nothing kept is encrypted, and a device signed out from elsewhere keeps its copy until it next
+  reaches the server. Encrypting it would need a key on the same device, or a PIN at each opening.
+- **Changes never wait** for a connection by themselves (`networkMode: 'always'` for mutations): they fail at once and say so. Only a
+  diary entry's Save is queued.
 
 ### 8.8 Android fallback (only if D10 says so)
 
@@ -1890,4 +1914,5 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D58 | Simplified Chinese | **Built** (2026-12-28; wording for review): a fourth interface language beside 繁體中文, also for sign-in emails and as a translation target. English stays the default; alert email unchanged. §8.10 |
 | D59 | Practices | **Built** (2026-12-28; the team is to look at it): a Diary entry's writer may choose which of 11 practices it touches on, any number, from one list for everyone. Optional, but suggested in the editor and when first sending. Not for Class entries or homework. §8.23 |
 | D60 | Writing kept on the device | **Built** (2026-12-29): editors autosave to the device only (unencrypted), and buttons send to the server, to spare mobile data. A diary entry saved without a connection uploads by itself later. If another device saved the entry meanwhile, the writer chooses: both, this device's or the saved one. Revises F6. §8.24 |
+| D61 | Opening without a connection | **Built** (2026-12-29): a remembered device keeps who is signed in and my own opened entries (unencrypted), so the app opens, reads and writes offline. Never others' entries or comments. Replaced by the server's next answer; deleted on sign-out, when the session has ended, or after 30 days. A switch in Me turns it off. §8.25 |
 | F1–F6 | Frontend decisions | **Agreed**: see FRONTEND.md §11 |

@@ -6,6 +6,7 @@
  * be missing or full, so nothing here throws.
  */
 import { samePractices, type Practice, type WriteOrigin } from '@diary/shared';
+import { deviceStore, sweep } from './deviceStore.js';
 
 /** What an editor holds. */
 export interface Writing {
@@ -47,8 +48,6 @@ export interface DeviceCopy extends Writing {
   readonly needsWriter?: QueuedSave;
 }
 
-const DB = 'diary-writing';
-const STORE = 'copies';
 /** Forgotten after this long, so writing nobody came back for doesn't stay on the device. */
 const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -77,49 +76,7 @@ export function whatToDoWith(
 /** An empty editor holds an empty paragraph. */
 const bodyOf = (writing: Writing) => (writing.body === '<p></p>' ? '' : writing.body);
 
-function open(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: 'key' });
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error('indexedDB'));
-  });
-}
-
-// One at a time, so a delete asked for after a write also happens after it.
-let last: Promise<unknown> = Promise.resolve();
-
-function inTurn<T>(work: (store: IDBObjectStore) => IDBRequest<T> | null, fallback: T): Promise<T> {
-  const next = last.then(async () => {
-    try {
-      const db = await open();
-      try {
-        return await new Promise<T>((resolve, reject) => {
-          const tx = db.transaction(STORE, 'readwrite');
-          const request = work(tx.objectStore(STORE));
-          tx.oncomplete = () => resolve(request ? request.result : fallback);
-          tx.onerror = tx.onabort = () => reject(tx.error ?? new Error('indexedDB'));
-        });
-      } finally {
-        db.close();
-      }
-    } catch {
-      return fallback;
-    }
-  });
-  last = next;
-  return next;
-}
-
-/** Deletes every copy that matches. */
-function sweep(store: IDBObjectStore, matches: (copy: DeviceCopy) => boolean) {
-  const cursor = store.openCursor();
-  cursor.onsuccess = () => {
-    if (!cursor.result) return;
-    if (matches(cursor.result.value as DeviceCopy)) cursor.result.delete();
-    cursor.result.continue();
-  };
-}
+const inTurn = deviceStore('diary-writing', 'copies');
 
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((listener) => listener());
@@ -173,7 +130,7 @@ export async function keysOf(userId: string): Promise<string[]> {
 /** Signing out leaves none of that person's writing behind. */
 export async function dropCopiesOf(userId: string): Promise<void> {
   await inTurn<undefined>((store) => {
-    sweep(store, (copy) => copy.userId === userId);
+    sweep<DeviceCopy>(store, (copy) => copy.userId === userId);
     return null;
   }, undefined);
 }
@@ -181,7 +138,7 @@ export async function dropCopiesOf(userId: string): Promise<void> {
 /** Deletes what nobody came back for in `KEEP_MS`; not what waits to be uploaded. */
 export async function forgetOld(): Promise<void> {
   await inTurn<undefined>((store) => {
-    sweep(store, (copy) => !copy.queued && copy.at < Date.now() - KEEP_MS);
+    sweep<DeviceCopy>(store, (copy) => !copy.queued && copy.at < Date.now() - KEEP_MS);
     return null;
   }, undefined);
 }

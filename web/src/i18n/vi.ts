@@ -29,6 +29,7 @@ export const vi: Messages = {
   'state.crashedDetail':
     'Vui lòng tải lại trang. Nếu lỗi vẫn lặp lại, hãy báo mã lỗi cho quản trị viên.',
   'state.reload': 'Tải lại',
+  'state.offline': 'Không có kết nối. Nội dung sẽ tải khi có mạng trở lại.', // D61, for the reviewer
 
   'auth.password': 'Mật khẩu',
   'auth.showPassword': 'Hiện mật khẩu',
@@ -134,6 +135,8 @@ export const vi: Messages = {
   'diary.editToday': 'Sửa nhật ký hôm nay', // for the reviewer
   'diary.today': 'Bài hôm nay', // D43, for the reviewer
   'diary.empty': 'Tháng này chưa có bài nào',
+  'diary.offline':
+    'Đang hiển thị các bài được giữ trên thiết bị này. Có thể chưa thấy lời phê cho đến khi có mạng.', // D61, for the reviewer
   'diary.emptyAll': 'Tháng này bạn chưa viết gì', // D42, for the reviewer
   'diary.show': 'Hiển thị', // D42, for the reviewer
   'diary.showEntries': 'Nhật ký', // D42, for the reviewer
@@ -356,6 +359,7 @@ export const vi: Messages = {
   'queue.needsYou':
     'Một bài nhật ký trên thiết bị này không tải lên được, vì đã có phiên bản mới hơn hoặc vượt giới hạn. Hãy mở để chọn nội dung muốn giữ.', // D60, for the reviewer
   'queue.open': 'Mở', // D60, for the reviewer
+  'queue.waiting': 'Đang chờ tải lên', // D61, for the reviewer
 
   'history.title': 'Lịch sử',
   'history.empty':
@@ -737,6 +741,9 @@ export const vi: Messages = {
   'account.thisDevice': 'Thiết bị này',
   'account.remembered': 'Đã ghi nhớ',
   'account.lastUsed': 'Dùng lần cuối {time}',
+  'account.keepDiary': 'Giữ nhật ký của tôi trên thiết bị này', // D61, for the reviewer
+  'account.keepDiaryHint':
+    'Giúp bạn mở ứng dụng và đọc bài của mình khi không có kết nối. Hãy tắt trên thiết bị dùng chung: ai mở khóa được thiết bị đều có thể đọc.', // D61, for the reviewer
   'account.signOutDevice': 'Đăng xuất',
   'account.signOutDeviceLabel': 'Đăng xuất {device}',
   'account.signedOutDevice': 'Đã đăng xuất thiết bị đó.',
@@ -799,7 +806,7 @@ export const vi: Messages = {
   'countAdmin.status.ok': 'Xong',
   'countAdmin.status.failed': 'Thất bại',
 
-  'pwa.offline': 'Bạn đang ngoại tuyến. Không thể gửi hay tải gì cho đến khi có kết nối lại.',
+  'pwa.offline': 'Bạn đang ngoại tuyến. Bạn vẫn có thể viết; những phần khác cần kết nối.', // D61, for the reviewer
   'pwa.update': 'Đã có phiên bản mới.',
   'pwa.reload': 'Tải lại',
   'install.title': 'Thêm vào màn hình chính',

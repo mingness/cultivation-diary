@@ -61,6 +61,7 @@ describe('sessionFromMe', () => {
     classes: [],
     hasLeaders: false,
     reminders: { strongerPassword: false, secondSysAdmin: false },
+    remembered: false,
     csrfToken: 't',
   });
 

@@ -3,6 +3,8 @@ import {
   ApiError,
   NETWORK_ERROR,
   api,
+  awaitCsrfToken,
+  failedToLoad,
   errorFromResponse,
   setCsrfToken,
 } from '../src/api/client.js';
@@ -50,7 +52,38 @@ describe('ApiError.signedOut', () => {
   });
 });
 
+describe('failedToLoad', () => {
+  const failed = (status: number, data?: unknown) =>
+    failedToLoad({ isError: true, error: new ApiError(status, 'x', null), data });
+  it('leaves what is on screen when the server can’t be reached, but not an entry that is gone', () => {
+    expect(failed(0, {})).toBe(false);
+    expect(failed(503, {})).toBe(false);
+    expect(failed(404, {})).toBe(true);
+    expect(failed(0)).toBe(true);
+  });
+});
+
 describe('api', () => {
+  it('finds a token before the first change when opened from the device, and sends nothing without one', async () => {
+    const sent: (string | null)[] = [];
+    vi.stubGlobal('fetch', async (_path: string, init: RequestInit) => {
+      sent.push(new Headers(init.headers).get('x-csrf-token'));
+      return Response.json({ ok: true });
+    });
+    awaitCsrfToken(async () => setCsrfToken('found'));
+    await api('GET', '/api/documents/mine');
+    await api('PUT', '/api/documents/1/draft', {});
+    expect(sent).toEqual([null, 'found']);
+
+    setCsrfToken(null);
+    // The server said nobody is signed in any more.
+    awaitCsrfToken(async () => setCsrfToken(null));
+    await expect(api('PUT', '/api/documents/1/draft', {})).rejects.toMatchObject({
+      signedOut: true,
+    });
+    expect(sent).toHaveLength(2);
+  });
+
   it('sends the CSRF token on changes only, and the device’s time zone on every call', async () => {
     const fetch = vi.fn(async () => Response.json({ ok: true }));
     vi.stubGlobal('fetch', fetch);

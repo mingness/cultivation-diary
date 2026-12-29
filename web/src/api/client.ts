@@ -31,11 +31,34 @@ export class ApiError extends Error {
 /** Code used when the network itself failed, so no response (and no request ID) exists. */
 export const NETWORK_ERROR = 'network_error';
 
+/** The server couldn't be reached or had a fault of its own, so its answer may differ next time. */
+export function isUnreachable(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 0 || error.status >= 500);
+}
+
+/**
+ * Whether a screen has to show an error: a refresh that couldn't reach the server leaves what it already has, but an
+ * entry the server says is gone must not stay on screen.
+ */
+export function failedToLoad(query: { isError: boolean; error: unknown; data: unknown }): boolean {
+  return query.isError && (query.data === undefined || !isUnreachable(query.error));
+}
+
 let csrfToken: string | null = null;
+let findCsrfToken: (() => Promise<unknown>) | null = null;
 
 /** Login, the authenticator step and `GET /api/me` hand out the token; it lives only in memory. */
 export function setCsrfToken(token: string | null): void {
   csrfToken = token;
+  findCsrfToken = null;
+}
+
+/**
+ * While the app is open from what this device kept (D61), the server hasn't handed out a token yet: the first change
+ * asks for one through `find`, which rejects if the server can't be reached.
+ */
+export function awaitCsrfToken(find: () => Promise<unknown>): void {
+  findCsrfToken = find;
 }
 
 /**
@@ -88,6 +111,11 @@ export async function apiBlob(path: string): Promise<Blob> {
 }
 
 async function send(method: Method, path: string, body: unknown, accept: string) {
+  if (method !== 'GET' && !csrfToken && findCsrfToken) {
+    await findCsrfToken();
+    // It found nobody signed in any more.
+    if (!csrfToken) throw new ApiError(401, ErrorCode.Unauthorized, null);
+  }
   // The device's zone on every call: the server dates entries and resets limits in the user's own day (D45).
   const headers: Record<string, string> = { accept, [TIME_ZONE_HEADER]: deviceTimeZone() };
   const raw = body instanceof Blob;

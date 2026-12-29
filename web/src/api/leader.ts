@@ -73,8 +73,6 @@ export function refreshAfterRead(queryClient: QueryClient): void {
 export function useSaveMyComment(documentId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    // Without a connection it fails at once, rather than wait and send it unasked later.
-    networkMode: 'always',
     mutationFn: (body: { body: string; state: 'draft' | 'submitted' }) =>
       api<z.infer<typeof MyComment>>('PUT', `/api/documents/${documentId}/comments/mine`, body),
     onSuccess: (myComment) => {

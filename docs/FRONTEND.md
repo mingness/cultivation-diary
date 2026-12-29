@@ -579,9 +579,10 @@ snapshot at 360 px and 1280 px.
   "加到主畫面" once. The Account page always has the how-to.
 - When a new version is ready, a banner at the top offers "新版本可用 — 重新載入". It's never shown while an editor has
   unsaved changes; it waits until they're saved.
-- With no connection, the app shell shows "目前離線" instead of the browser's error page. If the app was already open,
-  writing carries on, a new entry can be started, and Save queues it (D60, §4.3). Opening the app, opening a saved entry and sending
-  need a connection.
+- With no connection, the app shell shows "目前離線" instead of the browser's error page. On a remembered device it opens as whoever
+  was signed in, with their own entries as last opened (D61); writing carries on, a new entry can be started, and Save queues it
+  (D60, §4.3). My Diary lists what waits to upload, and says that comments may be missing. Everything else says it needs a
+  connection. "Keep my diary on this device" under Signed-in devices in Me turns this off.
 
 ## 10. Frontend libraries (F4, agreed)
 

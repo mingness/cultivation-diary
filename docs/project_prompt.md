@@ -383,6 +383,7 @@ REPORTED_TODAY今日報告: <today> (entries紀錄: <n>)
 ### 9.1 Installable web app (primary)
 - The web app has a **web app manifest** (name 修行日記, icons, standalone display, theme colour) and a service worker, so users can add it to their home screen and open it like an app.
 - The service worker caches **only the app's own files** (pages, scripts, styles, fonts, icons) — never diary content or any API response.
+- Without a connection the app still opens on a remembered device, to read one's own entries as last opened and to write (D61). For this the device keeps, unencrypted and apart from the service worker, who is signed in and their own entries: never anyone else's entries or comments. Signing out, an ended session or 30 days without a connection deletes it, and a switch on the account page turns it off.
 - When a new version is deployed, the installed app shows a toast offering to reload into it; no manual update step is needed.
 - Where the browser offers an install prompt, an "install" button appears; otherwise (e.g. iPhone Safari, many Android phone-maker browsers) a short how-to explains "add to home screen". Inside WeChat's built-in browser, the page explains how to open it in a real browser.
 - The installed app stays logged in via "remember this device" (§4.1).
