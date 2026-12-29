@@ -60,6 +60,12 @@ Never remove or rename a key once a leader has used it, because old rounds would
 offering one, add it to `RETIRED_RECITATIONS` in the same file. If it's the one in use, it stays selectable
 until a leader picks another.
 
+## Adding a practice
+
+The practices a Diary entry can be marked with (spec §5.2, D59) work the same way: add a key to `PRACTICES` in
+`shared/src/practices.ts` (its order is the order shown) and `practice.<key>` to the four string tables. No migration is
+needed. Never remove or rename a key: entries hold it.
+
 ## Sample data
 
 ```sh

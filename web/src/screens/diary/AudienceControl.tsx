@@ -5,6 +5,9 @@
  * at once. A place is greyed out when it already has another of the author's entries for this entry's day (D43). Sending, sharing and going back to 只有我 ask first;
  * going back is refused once someone else has commented, since it is a conversation by then. Someone with no leader
  * now isn't offered 導師 (`offersLeaders`).
+ *
+ * The first send also asks for practices (D59) when none are chosen, in the same confirmation: a suggestion, never a
+ * condition.
  */
 import { useId, useState } from 'react';
 import { EVERYONE_CLASS_ID, type Access } from '@diary/shared';
@@ -16,6 +19,7 @@ import { useToast } from '../../components/Toast.js';
 import { useT, type MessageKey } from '../../i18n/index.js';
 import { usePlaceNames } from '../class/places.js';
 import styles from './AudienceControl.module.css';
+import { PracticeChecklist, type PracticeChoice } from './Practices.js';
 import { offersLeaders } from './rules.js';
 
 /** Who reads it: only me, my leaders, or a class (by ID) and the leaders. */
@@ -46,6 +50,7 @@ export function AudienceControl({
   canSend,
   send,
   homework = false,
+  practices = null,
 }: {
   /** Null for a new entry not saved yet; `send` saves it first. */
   documentId: string | null;
@@ -70,6 +75,8 @@ export function AudienceControl({
   send: (options: { quiet: boolean }) => Promise<string | null>;
   /** A homework response (D41): sending reaches leaders and TAs, and the words say so. */
   homework?: boolean;
+  /** The entry's practices (D59), still in the editor; null for writing that has none. */
+  practices?: PracticeChoice | null;
 }) {
   const t = useT();
   const toast = useToast();
@@ -81,6 +88,8 @@ export function AudienceControl({
   const accessChange = useAccessChangeOf();
   const withdraw = useWithdraw(id);
   const [confirming, setConfirming] = useState<Confirming>(null);
+  // Decided as the confirmation opens, so the list stays while they tick.
+  const [suggesting, setSuggesting] = useState(false);
   // The choice follows the tap at once; the server's answer (or a refusal) settles it.
   const [pending, setPending] = useState<Audience | null>(null);
   const busy = accessChange.isPending || withdraw.isPending || pending !== null;
@@ -105,6 +114,7 @@ export function AudienceControl({
 
   function choose(target: Audience) {
     if (keyOf(target) === keyOf(current) || busy) return;
+    setSuggesting(current.kind === 'me' && practices?.chosen.length === 0);
     if (target.kind === 'me') return setConfirming({ what: 'back' });
     if (target.kind === 'class') {
       if (target.classId === null) return;
@@ -267,6 +277,7 @@ export function AudienceControl({
         }
       >
         {open && <p>{t(open.body, { place })}</p>}
+        {suggesting && practices && <PracticeChecklist {...practices} scrolls />}
       </ConfirmDialog>
     </>
   );

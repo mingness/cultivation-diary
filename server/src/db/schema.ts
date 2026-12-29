@@ -25,6 +25,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type { Practice } from '@diary/shared';
 import type { HighestRole } from '../domain/authz/roles.js';
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
@@ -400,6 +401,13 @@ export const documents = pgTable(
     title: text('title').notNull(),
     /** A pending title change that leaders don't see yet; null when nothing is pending. */
     draftTitle: text('draft_title'),
+    /**
+     * The practices a Diary entry touches on (D59), as submitted; before the first submit, the working choice.
+     * Plaintext like the title, and always empty for Class entries and homework responses.
+     */
+    practices: text('practices').array().$type<Practice[]>().notNull().default([]),
+    /** A pending choice of practices that leaders don't see yet; null when nothing is pending. */
+    draftPractices: text('draft_practices').array().$type<Practice[]>(),
     /** The writer's day at creation, in their device's zone from 04:00 (D45), set by the server (D22). */
     diaryDate: date('diary_date', { mode: 'string' }).notNull(),
     /** What leaders see: the last submitted body. */

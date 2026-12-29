@@ -41,6 +41,7 @@ import { editEntryPath, FROM_PROMPT, homeworkPath } from '../class/paths.js';
 import { useRuns } from '../class/places.js';
 import { CommentList, UnpublishButton } from './CommentList.js';
 import { OwnerComments } from './OwnerComments.js';
+import { PracticeList } from './Practices.js';
 import { RichContent } from './RichContent.js';
 import { TranslateBlock } from './TranslateBlock.js';
 import styles from './EntryArticle.module.css';
@@ -92,11 +93,15 @@ export function EntryArticle({
   const ownView = entry.view === 'owner' && context === 'own' ? entry : null;
   const shown =
     entry.view !== 'owner'
-      ? { title: entry.title, body: entry.body }
+      ? { title: entry.title, body: entry.body, practices: entry.practices }
       : ownView
-        ? (entry.draft ?? entry.submitted ?? { title: '', body: '' })
+        ? (entry.draft ?? entry.submitted ?? { title: '', body: '', practices: [] })
         : // Leaders review, and 開放日記 shows, what was submitted, the reader's own entries included.
-          { title: entry.submitted?.title ?? '', body: entry.submitted?.body ?? '' };
+          {
+            title: entry.submitted?.title ?? '',
+            body: entry.submitted?.body ?? '',
+            practices: entry.submitted?.practices ?? [],
+          };
   // Voice notes follow the text (D35): the owner's diary shows the newest, with 待更新 on notes kept since the
   // last 更新; everywhere else shows what was submitted.
   const notes =
@@ -222,6 +227,7 @@ export function EntryArticle({
           </div>
         </>
       )}
+      <PracticeList practices={shown.practices} />
       {/* A quiet line, not a box: the entry itself should be the most visible thing here. Who can read it is
           in the header; there is no separate note for a draft. */}
       {ownView?.submitted && ownView.draft && (

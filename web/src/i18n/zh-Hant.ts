@@ -995,4 +995,20 @@ export const zhHant = {
   'join.wechatStay': '仍在這裡繼續',
   'error.invite_closed': '這個邀請連結已關閉或過期。',
   'error.invite_full': '這個邀請連結的名額已滿。',
+
+  // Practices (D59). The names below are the wording given with the request; don't reword them.
+  'practice.label': '修持',
+  'practice.ask': '這篇筆記談到哪些修持？',
+  'practice.more': '還有 {n} 項',
+  'practice.worship_buddhas': '禮敬諸佛',
+  'practice.praise_tathagatas': '稱讚如來',
+  'practice.make_offerings': '廣修供養',
+  'practice.repent_obstacles': '懺悔業障',
+  'practice.rejoice_in_merit': '隨喜功德',
+  'practice.request_dharma_wheel': '請轉法輪',
+  'practice.beseech_buddhas_remain': '請佛住世',
+  'practice.follow_buddhas': '常隨佛學',
+  'practice.conform_with_beings': '恆順眾生',
+  'practice.transfer_merit': '普皆迴向',
+  'practice.bodhi_mind': '菩提心',
 } as const satisfies Record<string, string>;

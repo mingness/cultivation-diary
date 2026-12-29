@@ -21,6 +21,7 @@ import {
   EVERYONE_CLASS_ID,
   FALLBACK_TIME_ZONE,
   type Access,
+  type Practice,
   type ClassRole,
   type Profile,
   type HighestRole,
@@ -220,6 +221,8 @@ interface SeedEntry {
   readonly submissions: readonly string[];
   /** A pending draft after the submissions (or the only content, for an entry never submitted). */
   readonly draft?: string;
+  /** What it touches on (D59); Diary entries only. */
+  readonly practices?: readonly Practice[];
   readonly access?: Access;
   /** Shared by its author, then unshared by a leader, so the author's notice shows. */
   readonly unsharedByLeader?: boolean;
@@ -317,6 +320,7 @@ export const SEED_ENTRIES: readonly SeedEntry[] = [
     owner: 'student.full',
     daysAgo: 9,
     title: 'Morning chanting',
+    practices: ['worship_buddhas', 'repent_obstacles'],
     submissions: [
       p('Kept nodding off during morning chanting.'),
       p('Kept nodding off during morning chanting; walking around the hall woke me up.'),
@@ -357,6 +361,14 @@ export const SEED_ENTRIES: readonly SeedEntry[] = [
     owner: 'student.full',
     daysAgo: 13,
     title: 'Releasing life',
+    // More than an entry shows at once, so the rest fold away.
+    practices: [
+      'make_offerings',
+      'rejoice_in_merit',
+      'conform_with_beings',
+      'transfer_merit',
+      'bodhi_mind',
+    ],
     submissions: [
       p(
         'Went to the shore with the others to release fish. Watching them swim off, my mind was very still.',
@@ -400,6 +412,7 @@ export const SEED_ENTRIES: readonly SeedEntry[] = [
     owner: 'student.shared',
     daysAgo: 0,
     title: '照顧母親的一天',
+    practices: ['conform_with_beings', 'bodhi_mind'],
     submissions: [p('母親住院第三天。整天在病房，只能在走廊默念佛號。')],
     access: 'course',
     // Everyone comments (D44): a classmate, one a leader unpublished, and the author's own thanks.
@@ -944,6 +957,7 @@ export async function seed(ctx: AppContext, options: { reset: boolean }): Promis
       title: entry.title,
       body: entry.draft && entry.submissions.length === 0 ? entry.draft : first,
       origin: entry.origin ?? 'diary',
+      practices: entry.practices,
     });
     const submittedNotes: string[] = [];
     for (let i = 0; i < (entry.audio?.submitted ?? 0); i++) {

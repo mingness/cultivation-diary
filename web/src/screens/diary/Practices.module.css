@@ -1,0 +1,109 @@
+.picker {
+  min-width: 0;
+  padding: var(--space-1) var(--space-3) var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch);
+  cursor: pointer;
+  list-style: none;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--primary);
+  transition: transform 0.15s ease;
+}
+
+details[open] > .summary > .chevron {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}
+
+.label {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.question {
+  padding: 0;
+  color: var(--muted);
+}
+
+.group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Two columns where the long names fit, one on a phone. */
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  column-gap: var(--space-4);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch);
+  padding-block: var(--space-1);
+  cursor: pointer;
+}
+
+.option input {
+  width: 1.3rem;
+  height: 1.3rem;
+  margin: 0;
+  flex: none;
+  accent-color: var(--primary);
+}
+
+/* Cut mid-row on most phones, which shows there is more below. */
+.scrolls {
+  max-height: 38dvh;
+  margin-top: var(--space-2);
+  padding-inline: var(--space-3);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.names li {
+  max-width: 100%;
+}

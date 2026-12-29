@@ -10,10 +10,13 @@ import { and, desc, eq, gte, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import {
   ENTRY_LIMITS,
   ErrorCode,
+  inListOrder,
   MAX_VERSIONS,
+  samePractices,
   type ActivityKind,
   type Origin,
   type OwnDocument,
+  type Practice,
   type WriteOrigin,
   type TodayEntries,
 } from '@diary/shared';
@@ -73,6 +76,18 @@ function stateOf(row: DocumentRow, pendingAudio: boolean): OwnDocument['state'] 
   return row.draftCt || pendingAudio ? 'submitted_with_draft' : 'submitted';
 }
 
+/** The owner's newest choice of practices: the pending one, or what was submitted (D59). */
+const workingPractices = (row: DocumentRow): Practice[] => row.draftPractices ?? row.practices;
+
+/**
+ * The practices a write leaves on an entry (D59): only a Diary entry has any, and an app from before them sends
+ * none, which keeps the owner's newest choice.
+ */
+function practicesAfter(row: DocumentRow, sent: readonly Practice[] | undefined): Practice[] {
+  if (row.origin !== 'diary') return [];
+  return sent ? inListOrder(sent) : workingPractices(row);
+}
+
 /**
  * The owner's view of an entry row. `pendingAudio`: whether voice notes were added or removed since the last
  * submission (D35), which counts as a pending change like a text draft.
@@ -92,6 +107,7 @@ export function toOwnDocument(
             { ciphertext: row.contentCt, nonce: row.contentNonce },
             fieldAad.documentContent(row.id),
           ),
+          practices: row.practices,
           at: row.lastSubmittedAt.toISOString(),
         }
       : null;
@@ -104,6 +120,7 @@ export function toOwnDocument(
             { ciphertext: row.draftCt, nonce: row.draftNonce },
             fieldAad.documentDraft(row.id),
           ),
+          practices: workingPractices(row),
           savedAt: row.draftSavedAt.toISOString(),
         }
       : null;
@@ -252,6 +269,7 @@ export async function createDocument(
   input: {
     title: string;
     body: string;
+    practices?: readonly Practice[] | undefined;
     homeworkId?: string | undefined;
     origin?: WriteOrigin;
     classId?: string | undefined;
@@ -279,6 +297,7 @@ export async function createDocument(
     const id = randomUUID();
     const { dek, dekWrapped, keyVersion } = newDocumentKey(ctx, id);
     const draft = seal(dek, body.html, fieldAad.documentDraft(id));
+    const practices = origin === 'diary' ? inListOrder(input.practices ?? []) : [];
     const [inserted] = await tx
       .insert(documents)
       .values({
@@ -286,6 +305,8 @@ export async function createDocument(
         ownerId,
         title: input.title,
         draftTitle: input.title,
+        practices,
+        draftPractices: practices,
         diaryDate: day,
         draftCt: draft.ct,
         draftNonce: draft.nonce,
@@ -394,7 +415,7 @@ export async function saveDraft(
   ctx: AppContext,
   ownerId: string,
   id: string,
-  input: { title: string; body: string },
+  input: { title: string; body: string; practices?: readonly Practice[] | undefined },
 ): Promise<Written> {
   const body = inspectBody(input.body);
   checkSize(body);
@@ -402,10 +423,12 @@ export async function saveDraft(
     const current = await lockOwn(tx, ownerId, id);
     const dek = documentKey(ctx, id, current.dekWrapped);
     const now = ctx.clock();
+    const practices = practicesAfter(current, input.practices);
     const sameAsSubmitted =
       current.contentCt &&
       current.contentNonce &&
       input.title === current.title &&
+      samePractices(practices, current.practices) &&
       openText(
         dek,
         { ciphertext: current.contentCt, nonce: current.contentNonce },
@@ -416,11 +439,12 @@ export async function saveDraft(
       .update(documents)
       .set({
         draftTitle: draft ? input.title : null,
+        draftPractices: draft ? practices : null,
         draftCt: draft?.ct ?? null,
         draftNonce: draft?.nonce ?? null,
         draftSavedAt: draft ? now : null,
-        // Before the first submission the title is the working title.
-        ...(current.firstSubmittedAt ? {} : { title: input.title }),
+        // Before the first submission the title is the working title, and so are the practices.
+        ...(current.firstSubmittedAt ? {} : { title: input.title, practices }),
         updatedAt: now,
       })
       .where(eq(documents.id, id))
@@ -444,7 +468,7 @@ export async function submitDocument(
   ctx: AppContext,
   ownerId: string,
   id: string,
-  input: { title: string; body: string },
+  input: { title: string; body: string; practices?: readonly Practice[] | undefined },
 ): Promise<Written> {
   const body = inspectBody(input.body);
   checkSize(body);
@@ -474,7 +498,14 @@ export async function submitDocument(
       classEntry && current.access !== 'course'
         ? { access: 'course' as const, accessDecidedBy: ownerId, accessDecidedAt: now }
         : {};
-    const clearDraft = { draftTitle: null, draftCt: null, draftNonce: null, draftSavedAt: null };
+    const practices = practicesAfter(current, input.practices);
+    const clearDraft = {
+      draftTitle: null,
+      draftPractices: null,
+      draftCt: null,
+      draftNonce: null,
+      draftSavedAt: null,
+    };
 
     // Voice notes added or removed since the last submission (D35) are a change, like changed text.
     const audioChanged = await hasPendingAudio(tx, id);
@@ -491,7 +522,8 @@ export async function submitDocument(
         fieldAad.documentContent(id),
       );
       const textChanged = previous !== body.html || current.title !== input.title;
-      if (!textChanged && !audioChanged) {
+      const practicesChanged = !samePractices(practices, current.practices);
+      if (!textChanged && !audioChanged && !practicesChanged) {
         const [unchanged] = await tx
           .update(documents)
           .set(clearDraft)
@@ -501,7 +533,7 @@ export async function submitDocument(
       }
       elevated = await consumeDaily(tx, ctx, ownerId, 'update');
       activity = 'entry_updated';
-      // History keeps text only, so an update that changes only voice notes adds no version.
+      // History keeps text only, so an update that changes only voice notes or practices adds no version.
       if (textChanged) await archiveVersion(tx, id, dek, previous, now);
     }
     await applyPendingAudio(tx, id);
@@ -510,11 +542,12 @@ export async function submitDocument(
       .update(documents)
       .set({
         title: input.title,
+        practices,
         contentCt: content.ct,
         contentNonce: content.nonce,
         firstSubmittedAt: current.firstSubmittedAt ?? now,
         lastSubmittedAt: now,
-        // An update with a change (text or voice notes) is what a leader's unshare waits for (an unchanged
+        // An update with a change (text, practices or voice notes) is what a leader's unshare waits for (an unchanged
         // 更新 returned above).
         unsharedByLeaderAt: null,
         // That also frees the place a Diary entry held in the class it was taken out of.
@@ -592,6 +625,8 @@ export async function withdrawDocument(
       .set({
         title,
         draftTitle: title,
+        practices: workingPractices(current),
+        draftPractices: workingPractices(current),
         draftCt: draft.ct,
         draftNonce: draft.nonce,
         draftSavedAt: current.draftSavedAt ?? now,

@@ -168,6 +168,8 @@ Keep this file up to date when commands, conventions or pitfalls change.
   an axe check in both themes in `web/e2e/` and works at 360 px and 22 px text.
 - **Recitations** (what 持誦 counts, D40) are the list `RECITATIONS` in `shared/src/count.ts`, named in every
   language as `recitation.<key>`. Keys are append-only once used; see `docs/DEVELOPING.md` to add one.
+- **Practices** (what a Diary entry touches on, D59) are the list `PRACTICES` in `shared/src/practices.ts`, named as
+  `practice.<key>`; append-only too. Diary entries only. They move with the title: `draft_practices` until published.
 - **Unsaved writing:** an editor that can lose typing calls `useReportUnsaved(dirty)` (`web/src/lib/unsaved.ts`);
   the new-version banner waits while any editor reports unsaved changes.
 - **Service worker:** it caches the built app files only. Never add runtime caching of `/api/` (diary content

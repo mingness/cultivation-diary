@@ -58,7 +58,7 @@ This is a private diary platform with a supervision workflow:
 
 **user profile** — username (immutable; random for new accounts, D52), a password for SYS_ADMINs only (D51), one preferred contact (email or phone; D49), also used to sign in, photo (auto-resized to 300×300 on selection; initials without one), one name as the person wants it shown (D49), **city** (D56: helps tell people apart; anyone may see it, like the name), preferred font size; whether the account is deleted (D47: a deleted account is kept, can't sign in, and everything it wrote stays, marked Former).
 
-**document (diary)** — title (stored in plaintext), content (**encrypted**), date (the writer's own day on which the entry was **created**: their device's local date, with each day starting at 04:00, set by the server; a user starts **one Diary entry per day, and has one entry per class per day** (D43), and can never choose or change the date), submitted flag (never submitted / submitted), current unsubmitted draft (**encrypted**), sharing (private, or shared with one class or the Everyone group; D53), whether a leader stopped sharing it since its last update, and up to **3 submitted history versions** (**encrypted**).
+**document (diary)** — title (stored in plaintext), practices (plaintext; Diary entries only, D59), content (**encrypted**), date (the writer's own day on which the entry was **created**: their device's local date, with each day starting at 04:00, set by the server; a user starts **one Diary entry per day, and has one entry per class per day** (D43), and can never choose or change the date), submitted flag (never submitted / submitted), current unsubmitted draft (**encrypted**), sharing (private, or shared with one class or the Everyone group; D53), whether a leader stopped sharing it since its last update, and up to **3 submitted history versions** (**encrypted**).
 
 **comment** — belongs to one document and one reader of it (anyone who may read it, D44); text (**encrypted**); state (draft / submitted); whether a class admin unpublished it. Each reader has at most one comment per document, which they may edit and resubmit; the document's author may write any number. Comments have no replies.
 
@@ -182,6 +182,7 @@ a reader (leader, TA or, if shared, classmate) → writes comment draft (invisib
 ### 5.2 Editor (used for diary content and for a course leader's comment)
 - Title input on top; rich-text body: font family, font size, underline, bold, headings (Title, H1–H3), insert local image.
 - Images are processed before insertion so phone photos need no manual preparation: any image over 500 KB or over 1600 px on its long edge is **automatically downscaled** (to fit 1600 px) and lossy-compressed, and the user is told what was done (original and new size). Photo metadata (including location) is removed. Images are embedded inline with the text. The server rejects images and documents over its size limits with a clear message.
+- **Practices (added 2026-12-28, D59):** the writer of a Diary entry may choose which practices it touches on, any number, from one list for everyone (Samantabhadra's ten vows and the Bodhi mind). It is optional, but the editor invites it and the first send suggests it when none are chosen. Readers see them on the entry in their own language; a change to them reaches readers when published. Class entries and homework responses have none.
 - **Who can read it (revised 2026-11-16, D37):** one choice, 誰可以閱讀: **只有我** (only me), **導師** (my
   leaders; 其他導師 for a leader's own entry) or **導師和同班學員** (leaders and class). A new entry starts
   as 只有我 and may stay so for good: the practice matters most. Choosing 導師 sends the entry (the old 提交)
@@ -194,7 +195,7 @@ a reader (leader, TA or, if shared, classmate) → writes comment draft (invisib
   - Once sent: **先儲存 | 發佈修改 | 历史版本**. 先儲存 keeps changes for later; readers keep seeing the last
     published version. 發佈修改 publishes them and archives the previous published content into history (max
     3 versions).
-  - 儲存 starts disabled and becomes active as soon as the text or title changes; it deactivates after saving.
+  - 儲存 starts disabled and becomes active as soon as the text, title or practices change; it deactivates after saving.
     發佈修改 is active while there is anything readers haven't seen. Auto-save every 5 minutes while dirty.
     Re-entering an entry does not re-activate the buttons until something changes.
   - 历史版本 lists the stored versions (version number + time + content) and can collapse.

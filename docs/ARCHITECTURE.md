@@ -145,6 +145,7 @@ documents
   class_id NULL                           -- D53; the class it is written for, shared with or answers homework of
   title (plaintext, §3)                   -- the submitted title (before the first submit, the working title)
   draft_title NULL                        -- a pending title change leaders don't see until 更新
+  practices TEXT[], draft_practices NULL  -- D59 (§8.23); plaintext keys, submitted and pending like the title
   diary_date DATE                         -- set by the server at creation: the writer's day (D45), from the device's time zone
   origin ENUM(diary, class, homework)     -- D43; where it was written, fixed at creation; a posted Class entry is always shared
   UNIQUE indexes per D43 (§8.18): one Diary entry and one entry for the class per owner per diary_date
@@ -1328,6 +1329,22 @@ sign-in emails ────────┴→ jobs function (ordinary Lambda)   
 - **Open:** the region (the team decides). Neon has Frankfurt and London; Web Functions launched in Ireland, and whether Frankfurt has
   them is to be checked. Apart, each query crosses between the two.
 
+### 8.23 Practices (D59, built 2026-12-28; for the team to look at)
+
+A Diary entry's writer can say which practices it touches on: Samantabhadra's ten vows and the Bodhi mind.
+
+- **One list for everyone**, `PRACTICES` in `shared/src/practices.ts`, named per language in the string tables like
+  recitations. Keys are append-only. Any number may be chosen.
+- **Diary entries only**, also when shared with a class. Class entries and homework responses store none, whatever is sent.
+- **Optional but suggested:** the editor asks "Which practices does this entry touch on?" with the whole list open in the
+  page (it folds; a line that opened a sheet was too easy to ignore, 2026-12-29), and the first send
+  of an entry with none shows the list in the confirmation it already has. Send works either way.
+- **Stored** (migration `0033_practices`, which only adds columns) as plaintext keys, like the title, so someone with the
+  database can see them, on private entries too. Like the title they wait in the draft until published. Changing
+  only them counts as an update, but adds no history version, which holds text only.
+- **Older installed apps** leave `practices` out of a save, which keeps the writer's newest choice.
+- **No counts** or totals anywhere (D48). Filtering by practice isn't built.
+
 ### 8.8 Android fallback (only if D10 says so)
 
 A minimal Kotlin WebView that loads the **remote** HTTPS site, not bundled assets. The site updates itself as
@@ -1847,4 +1864,5 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D56 | City | **Agreed** (2026-12-27; slice 48): the profile has a City, so class admins can tell people apart. Anyone may see it, like the name. No address (D49). §8.21 |
 | D57 | Serverless hosting | **Agreed** (2026-12-28; Phase O): a new deployment on AWS Lambda Web Functions in the EU, with dev and prod databases at Neon, starting empty. The EC2 server stays and its data isn't moved. Sign-in limits move to the database, sign-in emails go through a jobs function, alert emails go out every 15 minutes there, and the AWS SDK becomes a runtime dependency. §8.22 |
 | D58 | Simplified Chinese | **Built** (2026-12-28; wording for review): a fourth interface language beside 繁體中文, also for sign-in emails and as a translation target. English stays the default; alert email unchanged. §8.10 |
+| D59 | Practices | **Built** (2026-12-28; the team is to look at it): a Diary entry's writer may choose which of 11 practices it touches on, any number, from one list for everyone. Optional, but suggested in the editor and when first sending. Not for Class entries or homework. §8.23 |
 | F1–F6 | Frontend decisions | **Agreed**: see FRONTEND.md §11 |
