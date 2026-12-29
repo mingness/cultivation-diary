@@ -182,6 +182,11 @@ export interface EntryContent {
   practices?: readonly Practice[];
 }
 
+/** A save of an entry the server has; `base` is the saved version it was written on (D60). */
+export interface EntrySave extends EntryContent {
+  base: string | null;
+}
+
 export const saveEntry = {
   /**
    * `homeworkId` makes the new entry a response to that prompt, for good (D41); otherwise `origin` says
@@ -200,9 +205,9 @@ export const saveEntry = {
         ? { ...content, homeworkId }
         : { ...content, origin, ...(classId ? { classId } : {}) },
     ),
-  draft: (id: string, content: EntryContent) =>
+  draft: (id: string, content: EntrySave) =>
     api<OwnDocument>('PUT', `/api/documents/${id}/draft`, content),
-  submit: (id: string, content: EntryContent) =>
+  submit: (id: string, content: EntrySave) =>
     api<OwnDocument>('POST', `/api/documents/${id}/submit`, content),
 };
 
@@ -271,6 +276,8 @@ export function useOwnComments(documentId: string) {
     void queryClient.invalidateQueries({ queryKey: ['documents', 'mine'] });
   };
   const save = useMutation({
+    // Without a connection it fails at once, rather than wait and send it unasked later.
+    networkMode: 'always',
     mutationFn: ({ commentId, ...body }: OwnCommentWrite) =>
       commentId
         ? api<OwnComment>('PUT', `/api/documents/${documentId}/comments/${commentId}`, body)

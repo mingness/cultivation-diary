@@ -72,6 +72,8 @@ export const ErrorCode = {
    * (D43); `details.documentId` names it.
    */
   DayHasSharedEntry: 'day_has_shared_entry',
+  /** The entry was saved from another device since the version this was written on (D60): the writer chooses. */
+  EntryChanged: 'entry_changed',
   /**
    * A class admin unpublished this comment (D44); it can be sent again only once it has changed, so the
    * same words don't simply go back up.

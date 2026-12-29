@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pageList } from '../src/components/Pagination.js';
 import { monthGrid, weekdayNames } from '../src/lib/dates.js';
-import { commentButtons, mayAutosave } from '../src/screens/review/rules.js';
+import { commentButtons } from '../src/screens/review/rules.js';
 
 const base = { dirty: false, busy: false, state: 'none' as const, hasContent: false, chars: 0 };
 
@@ -49,15 +49,6 @@ describe('commentButtons (spec §5.4)', () => {
       submitBlockedBy: 'unchanged',
     });
     expect(commentButtons({ ...unpublished, dirty: true }).submit).toBe(true);
-  });
-});
-
-describe('mayAutosave', () => {
-  it('never saves a submitted comment as a draft, which would hide it from the student', () => {
-    expect(mayAutosave('submitted', true)).toBe(false);
-    expect(mayAutosave('draft', true)).toBe(true);
-    expect(mayAutosave('none', true)).toBe(true);
-    expect(mayAutosave('draft', false)).toBe(false);
   });
 });
 

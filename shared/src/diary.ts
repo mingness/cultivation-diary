@@ -45,6 +45,12 @@ export const SaveDocumentRequest = z.object({
   title: DocumentTitle,
   body: DocumentBody,
   practices: ChosenPractices,
+  /**
+   * The saved version this was written on (D60): the draft's `savedAt`, else the submitted `at`; null for writing
+   * that started as a new entry. If the entry was saved from elsewhere since, with other content, the save is refused
+   * with 409 `entry_changed`. Apps from before it leave it out, and overwrite as they always did.
+   */
+  base: z.iso.datetime().nullable().optional(),
 });
 
 export const DocumentIdParams = z.object({ id: z.uuid() });

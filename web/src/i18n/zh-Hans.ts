@@ -280,7 +280,8 @@ export const zhHans: Messages = {
   'status.saving': '保存中…',
   'status.dirty': '未保存的修改',
   'status.offline': '离线，稍后再试',
-  'status.onDevice': '离线，已保留在此设备', // D60, for the reviewer
+  'status.onDevice': '尚未保存，已保留在此设备', // D60, for the reviewer
+  'status.queued': '已存在此设备，等待上传', // D60, for the reviewer
   'status.failed': '未能保存',
 
   'limit.submit': '今天提交的笔记已达 {max} 篇的上限。',
@@ -301,14 +302,23 @@ export const zhHans: Messages = {
   'leave.stay': '继续编辑',
 
   // Writing kept on the device while the server doesn't have it (D60).
-  'copy.offline':
-    '当前没有网络。你的文字保留在此设备上，恢复联网后会自动保存。如果在那之前关闭了应用，请在联网后回到这里。', // D60, for the reviewer
-  'copy.restored': '已找回 {time} 只保留在此设备上的文字。', // D60, for the reviewer
+  'copy.offline': '当前没有网络，尚未保存。你的文字保留在此设备上，恢复联网后请再按一次“保存”。', // D60, for the reviewer
+  'copy.restored': '已找回 {time} 的文字，目前只保留在此设备上。请按“保存”。', // D60, for the reviewer
   'copy.title': '这篇文字有两个版本', // D60, for the reviewer
   'copy.body': '此设备上有 {time} 尚未保存的文字，与已保存的内容不同。开头是：', // D60, for the reviewer
   'copy.both': '两者都保留', // D60, for the reviewer
   'copy.device': '使用此设备的', // D60, for the reviewer
   'copy.saved': '使用已保存的', // D60, for the reviewer
+  'copy.logoutTitle': '要退出登录并删除尚未保存的文字吗？', // D60, for the reviewer
+  'copy.logoutBody':
+    '此设备上有尚未保存到你账户的文字，退出登录后会删除。如要保留，请先重新打开并按“保存”。', // D60, for the reviewer
+  'copy.logout': '退出并删除', // D60, for the reviewer
+  'copy.queued': '当前没有网络。你的笔记已存在此设备上，恢复联网后会自动上传。你可以离开此页。', // D60, for the reviewer
+  'copy.leftKept': '已保留在此设备上。在这里重新打开即可继续。', // D60, for the reviewer
+  'queue.saved': '你的笔记已上传。', // D60, for the reviewer
+  'queue.needsYou':
+    '此设备上有一篇笔记无法上传，因为已有较新的版本或超出限制。请打开并选择要保留的内容。', // D60, for the reviewer
+  'queue.open': '打开', // D60, for the reviewer
 
   'history.title': '历史版本',
   'history.empty': '还没有历史版本。每次“发布修改”时，之前的版本会保存在这里（最多 3 个）。',
@@ -802,6 +812,7 @@ export const zhHans: Messages = {
   'error.homework_answered': '你已经回应过这份作业，已为你打开。',
   'error.day_has_entry': '你今天已经有这篇笔记，已为你打开。',
   'error.day_has_shared_entry': '那一天你已经有一篇笔记在那里。',
+  'error.entry_changed': '你打开这篇笔记之后，它已在另一台设备上保存过。', // D60, for the reviewer
   'error.comment_unpublished': '班级管理者已撤下这条批注。修改后才能再次提交。',
   'error.invalid_credentials': '用户名、密码或登录码不正确，或账户已锁定。',
   'error.captcha_failed': '验证码答案不正确或已过期，已换一个新的验证码。',

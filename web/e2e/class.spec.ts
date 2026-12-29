@@ -85,6 +85,33 @@ test('a leader drafts an announcement, then publishes it to the class', async ({
   await expect(drafts.getByRole('link', { name: title })).toHaveCount(0);
 });
 
+test('an unsaved announcement is kept on the device, choices and all, until it is discarded', async ({
+  leaderPage: page,
+  t,
+}) => {
+  const address = `/class/announcements/new/edit?class=${await classIdOf(page)}`;
+  await page.goto(address);
+  await page.getByLabel(t('editor.title')).fill('Half an announcement');
+  await page.getByRole('checkbox', { name: t('announcementEditor.pin') }).check();
+  await editorBody(page).click();
+  await page.keyboard.type('More to come');
+  await expect(page.getByText(t('status.onDevice'))).toBeVisible();
+
+  const next = await page.context().newPage();
+  await next.goto(address);
+  await expect(next.getByLabel(t('editor.title'))).toHaveValue('Half an announcement');
+  await expect(editorBody(next)).toHaveText('More to come');
+  await expect(next.getByRole('checkbox', { name: t('announcementEditor.pin') })).toBeChecked();
+  await next.getByRole('button', { name: t('common.back') }).click();
+  await next
+    .getByRole('dialog', { name: t('leave.title') })
+    .getByRole('button', { name: t('leave.discard') })
+    .click();
+  await next.goto(address);
+  await expect(next.getByLabel(t('editor.title'))).toHaveValue('');
+  await next.close();
+});
+
 test('+ Write offers a class admin homework, ready ticked and pinned, and passes axe', async ({
   taPage: page,
   t,

@@ -172,9 +172,10 @@ Keep this file up to date when commands, conventions or pitfalls change.
   `practice.<key>`; append-only too. Diary entries only. They move with the title: `draft_practices` until published.
 - **Unsaved writing:** an editor that can lose typing calls `useReportUnsaved(dirty)` (`web/src/lib/unsaved.ts`);
   the new-version banner waits while any editor reports unsaved changes.
-- **Writing kept on the device** (D60, `web/src/lib/deviceCopy.ts`): the only diary content the app may store there, and only while
-  the server doesn't have it. Every way of saving, discarding or signing out must delete it. In the editor, saves go through `persist`, which
-  waits its turn; use the `saved` ref, not state, for the entry's ID after an `await`.
+- **Writing kept on the device** (D60, `web/src/lib/deviceCopy.ts`): the only user content the app may store there, and only while
+  unsaved. Every way of saving, discarding or signing out must delete it. An editor uses `useDeviceCopy`, which is its only autosave:
+  never send writing to the server without the writer pressing a button (mobile data). Entry saves carry `base`; keep the
+  409 `entry_changed` path working, as it stops one device overwriting another.
 - **Service worker:** it caches the built app files only. Never add runtime caching of `/api/` (diary content
   must not sit in the device's cache); `web/e2e/pwa.spec.ts` checks the cache.
 - **E2E tests** read strings from the app's own tables via the `t` fixture. Behaviour runs once, in the

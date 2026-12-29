@@ -22,4 +22,13 @@ describe('whatToDoWith (writing found on the device, D60)', () => {
     const copy = { ...saved, base: '2026-12-29T01:00:00.000Z', body: '<p>One two</p>' };
     expect(whatToDoWith(copy, saved)).toBe('ask');
   });
+
+  it('compares an announcement’s other choices too, and an empty editor with nothing', () => {
+    const notice = { pinned: false, homework: false, dueOn: '' };
+    const was = { ...saved, body: '', announcement: notice };
+    expect(whatToDoWith({ ...was, body: '<p></p>' }, was)).toBe('drop');
+    expect(whatToDoWith({ ...was, announcement: { ...notice, pinned: true } }, was)).toBe(
+      'restore',
+    );
+  });
 });

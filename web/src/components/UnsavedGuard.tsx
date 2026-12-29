@@ -15,6 +15,8 @@ export interface GuardedEditor {
   /** Whether "save and leave" may save it as a draft (not for a submitted comment: that would retract it). */
   canSaveDraft: boolean;
   saveDraft: () => Promise<boolean>;
+  /** Forgets what was written, on this device too (D60). */
+  discard: () => void;
 }
 
 type Registry = Map<string, GuardedEditor>;
@@ -76,7 +78,13 @@ export function UnsavedGuard({
             <Button variant="quiet" onClick={() => blocker.reset?.()}>
               {t('leave.stay')}
             </Button>
-            <Button variant="danger" onClick={() => blocker.proceed?.()}>
+            <Button
+              variant="danger"
+              onClick={() => {
+                dirty.forEach((e) => e.discard());
+                blocker.proceed?.();
+              }}
+            >
               {t('leave.discard')}
             </Button>
             {canSave && (

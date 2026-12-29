@@ -11,7 +11,7 @@ import { ErrorState, LoadingState } from '../../components/States.js';
 import { useToast } from '../../components/Toast.js';
 import { useI18n } from '../../i18n/index.js';
 import { formatDateTime } from '../../lib/dates.js';
-import { useLogout } from './useLogout.js';
+import { useCarefulLogout } from './useCarefulLogout.js';
 import styles from './AccountScreen.module.css';
 
 export function DevicesSection() {
@@ -19,7 +19,7 @@ export function DevicesSection() {
   const toast = useToast();
   const devices = useDevices();
   const signOut = useSignOutDevice();
-  const logout = useLogout();
+  const logout = useCarefulLogout();
   return (
     <section className={styles.section} aria-labelledby="devices-heading">
       <h2 id="devices-heading">{t('account.devices')}</h2>
@@ -59,6 +59,7 @@ export function DevicesSection() {
           ))}
         </ul>
       )}
+      {logout.dialog}
       <div>
         <InstallButton />
       </div>

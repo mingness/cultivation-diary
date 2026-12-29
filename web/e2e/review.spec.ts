@@ -197,6 +197,21 @@ test('changing the filter with an unsaved comment asks first', async ({
   await expect(item.getByRole('textbox', { name: t('comment.body') })).toContainText(
     'Half a thought',
   );
+
+  // Kept on this device (D60): after a crash the editor opens by itself with it.
+  await expect(item.getByText(t('status.onDevice'))).toBeVisible();
+  const next = await page.context().newPage();
+  await next.goto(toLeaders());
+  const again = await inFeed(next, entry.title);
+  await expect(again.getByRole('textbox', { name: t('comment.body') })).toHaveText(
+    'Half a thought',
+  );
+  // Cancelling forgets it.
+  await again.getByRole('button', { name: t('common.cancel') }).click();
+  await next.reload();
+  const after = await inFeed(next, entry.title);
+  await expect(after.getByRole('button', { name: t('comment.write') })).toBeVisible();
+  await next.close();
 });
 
 test('everyone comments on a shared entry: a classmate once, the author their own, and a leader unpublishes', async ({

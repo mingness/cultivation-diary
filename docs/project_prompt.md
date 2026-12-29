@@ -168,7 +168,7 @@ This is a private diary platform with a supervision workflow:
 
 ### 5.1 Lifecycle
 ```
-create → edit → 暂存 (draft, any number of times, auto-saved every few seconds)   ← visible to the owner only
+create → edit → 暂存 (draft, any number of times, auto-saved on the device only)   ← visible to the owner only
        → 提交 (first submit)                                                  ← now visible to course leaders
        → 更新 (update; keeps the previous content as a history version, max 3)
 → optional: the author shares it with their class → Class
@@ -196,8 +196,9 @@ a reader (leader, TA or, if shared, classmate) → writes comment draft (invisib
     published version. 發佈修改 publishes them and archives the previous published content into history (max
     3 versions).
   - 儲存 starts disabled and becomes active as soon as the text, title or practices change; it deactivates after saving.
-    發佈修改 is active while there is anything readers haven't seen. Automatic saves a few seconds after
-    a pause in writing, at least every 30 seconds (less often with photos), and a copy on the device until the server has it (D60).
+    發佈修改 is active while there is anything readers haven't seen. Autosave keeps unsaved writing
+    on the device only, about a second after each change; just the buttons send it to the server, to spare mobile data (D60). Saving a Diary
+    entry without a connection queues it on the device to upload later; if another device saved the entry meanwhile, the writer chooses which to keep, or both.
     Re-entering an entry does not re-activate the buttons until something changes.
   - 历史版本 lists the stored versions (version number + time + content) and can collapse.
 - **No cursor-jump-to-start bug** is acceptable in the comment editor — the initial text must load without moving the caret.

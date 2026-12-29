@@ -309,7 +309,8 @@ export const vi: Messages = {
   'status.saving': 'Đang lưu…',
   'status.dirty': 'Có thay đổi chưa lưu',
   'status.offline': 'Đang ngoại tuyến, vui lòng thử lại sau',
-  'status.onDevice': 'Ngoại tuyến, đã giữ trên thiết bị này', // D60, for the reviewer
+  'status.onDevice': 'Chưa lưu, đã giữ trên thiết bị này', // D60, for the reviewer
+  'status.queued': 'Đã lưu trên thiết bị này, đang chờ tải lên', // D60, for the reviewer
   'status.failed': 'Chưa lưu',
 
   'limit.submit': 'Hôm nay bạn đã gửi {max} bài mới, đạt giới hạn mỗi ngày.',
@@ -335,14 +336,26 @@ export const vi: Messages = {
 
   // Writing kept on the device while the server doesn't have it (D60).
   'copy.offline':
-    'Không có kết nối. Bài viết được giữ trên thiết bị này và sẽ tự lưu khi có mạng trở lại. Nếu bạn đóng ứng dụng trước đó, hãy quay lại đây khi có mạng.', // D60, for the reviewer
-  'copy.restored': 'Đã khôi phục phần bạn viết lúc {time}, vốn chỉ có trên thiết bị này.', // D60, for the reviewer
+    'Không có kết nối nên chưa lưu được. Bài viết được giữ trên thiết bị này. Hãy nhấn Lưu lại khi có mạng.', // D60, for the reviewer
+  'copy.restored':
+    'Đã khôi phục phần bạn viết lúc {time}, hiện chỉ có trên thiết bị này. Hãy nhấn Lưu để lưu lại.', // D60, for the reviewer
   'copy.title': 'Bài viết này có hai phiên bản', // D60, for the reviewer
   'copy.body':
     'Thiết bị này có phần viết lúc {time} chưa được lưu và khác với bài đã lưu. Mở đầu là:', // D60, for the reviewer
   'copy.both': 'Giữ cả hai', // D60, for the reviewer
   'copy.device': 'Dùng bản trên thiết bị này', // D60, for the reviewer
   'copy.saved': 'Dùng bản đã lưu', // D60, for the reviewer
+  'copy.logoutTitle': 'Đăng xuất và xóa phần chưa lưu?', // D60, for the reviewer
+  'copy.logoutBody':
+    'Thiết bị này có bài viết bạn chưa lưu vào tài khoản, và đăng xuất sẽ xóa nó. Để giữ lại, hãy mở lại và nhấn Lưu trước.', // D60, for the reviewer
+  'copy.logout': 'Đăng xuất và xóa', // D60, for the reviewer
+  'copy.queued':
+    'Không có kết nối. Bài của bạn đã lưu trên thiết bị này và sẽ tự tải lên khi có mạng trở lại. Bạn có thể rời trang này.', // D60, for the reviewer
+  'copy.leftKept': 'Đã giữ trên thiết bị này. Mở lại tại đây để viết tiếp.', // D60, for the reviewer
+  'queue.saved': 'Bài nhật ký của bạn đã được tải lên.', // D60, for the reviewer
+  'queue.needsYou':
+    'Một bài nhật ký trên thiết bị này không tải lên được, vì đã có phiên bản mới hơn hoặc vượt giới hạn. Hãy mở để chọn nội dung muốn giữ.', // D60, for the reviewer
+  'queue.open': 'Mở', // D60, for the reviewer
 
   'history.title': 'Lịch sử',
   'history.empty':
@@ -872,6 +885,7 @@ export const vi: Messages = {
   'error.homework_answered': 'Bạn đã trả lời bài tập này rồi, nên bài đã được mở.',
   'error.day_has_entry': 'Bạn đã có bài hôm nay, nên bài đã được mở.', // D43, for the reviewer
   'error.day_has_shared_entry': 'Bạn đã có một bài ở đó cho ngày đó.', // D53, for the reviewer
+  'error.entry_changed': 'Bài này đã được lưu từ thiết bị khác kể từ khi bạn mở nó.', // D60, for the reviewer
   'error.comment_unpublished': 'Người quản lý lớp đã gỡ lời phê này. Hãy sửa trước khi gửi lại.', // D44, for the reviewer
   'error.invalid_credentials': 'Sai tên đăng nhập, mật khẩu hoặc mã, hoặc tài khoản đang bị khóa.', // D51, for the reviewer
   'error.captcha_failed': 'Câu trả lời xác minh sai hoặc đã hết hạn. Đây là hình mới.',

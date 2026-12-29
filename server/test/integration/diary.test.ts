@@ -622,3 +622,41 @@ describe('one entry a day (D43)', () => {
     expect(doc(await read(w, started.id)).diaryDate).toBe(carried.diaryDate);
   });
 });
+
+describe('saving on top of a version that has changed since (D60)', () => {
+  const put = (who: Who, id: string, payload: Record<string, unknown>) =>
+    t.app.inject({
+      method: 'PUT',
+      url: `/api/documents/${id}/draft`,
+      headers: as(who),
+      payload: { title: 'T', ...payload },
+    });
+
+  it('refuses a late save or send from another device, and lets a repeat of the same one through', async () => {
+    const w = await writer();
+    const made = OwnDocument.parse((await create(w, { title: 'T', body: '<p>one</p>' })).json());
+    const base = made.draft!.savedAt;
+    t.clock.advance(1000);
+    // The laptop saves; the phone still has the first version.
+    const laptop = await put(w, made.id, { body: '<p>laptop</p>', base });
+    expect(laptop.statusCode).toBe(200);
+    t.clock.advance(1000);
+    const late = await put(w, made.id, { body: '<p>phone</p>', base });
+    expect(late.statusCode).toBe(409);
+    expect(code(late).code).toBe('entry_changed');
+    const sent = await t.app.inject({
+      method: 'POST',
+      url: `/api/documents/${made.id}/submit`,
+      headers: as(w),
+      payload: { title: 'T', body: '<p>phone</p>', base },
+    });
+    expect(sent.statusCode).toBe(409);
+    expect(OwnDocument.parse(laptop.json()).draft!.body).toBe('<p>laptop</p>');
+    expect(OwnerEntryView.parse((await read(w, made.id)).json()).draft!.body).toBe('<p>laptop</p>');
+
+    // The laptop's answer got lost, so it sends the same again.
+    expect((await put(w, made.id, { body: '<p>laptop</p>', base })).statusCode).toBe(200);
+    // An app from before this check still saves.
+    expect((await put(w, made.id, { body: '<p>old app</p>' })).statusCode).toBe(200);
+  });
+});

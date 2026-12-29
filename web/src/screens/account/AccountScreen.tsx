@@ -28,13 +28,13 @@ import {
   type Palette,
   type Theme,
 } from '../../lib/appearance.js';
-import { useLogout } from './useLogout.js';
+import { useCarefulLogout } from './useCarefulLogout.js';
 import styles from './AccountScreen.module.css';
 
 export function AccountScreen() {
   const { t } = useI18n();
   const me = useMe();
-  const logout = useLogout();
+  const logout = useCarefulLogout();
 
   return (
     <div className={styles.page}>
@@ -80,6 +80,7 @@ export function AccountScreen() {
           <Icon name="logout" />
           {t('account.logout')}
         </Button>
+        {logout.dialog}
       </div>
       {/* The licences (the voice-note encoder's LGPL asks to be findable) live on their own page. */}
       <p className={styles.credits}>

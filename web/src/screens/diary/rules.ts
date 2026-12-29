@@ -6,8 +6,6 @@ import { ENTRY_LIMITS } from '@diary/shared';
 export interface ButtonInput {
   /** The editor differs from what was last saved. */
   dirty: boolean;
-  /** The last save was an automatic one. */
-  autosaved: boolean;
   /** A save or send is in flight. */
   busy: boolean;
   /** Leaders have the entry (it was submitted at least once), so changes wait for 發佈修改. */
@@ -36,14 +34,13 @@ export interface Buttons {
  * Saving is on while there are unsaved changes. Before an entry is sent, saving is all there is: whatever is
  * saved is only the author's. Once sent, saving keeps changes for later and 發佈修改 shows them to readers; it is
  * on while there is anything they haven't seen and the entry is within the length limit. A draft over the
- * limit still saves, so writing is never lost. After an automatic save, saving stays on: the writer hasn't pressed
- * it yet, and a button that greys out by itself on the way to it looks broken.
+ * limit still saves, so writing is never lost.
  */
 export function editorButtons(input: ButtonInput): Buttons {
   const hasNews = input.dirty || input.pendingDraft;
   const tooLong = input.chars > ENTRY_LIMITS.chars;
   return {
-    save: (input.dirty || input.autosaved) && !input.busy,
+    save: input.dirty && !input.busy,
     saveLabel: input.submittedOnce ? 'saveForLater' : 'save',
     publish: input.submittedOnce ? hasNews && !tooLong && !input.busy : null,
     publishBlockedBy: input.submittedOnce && hasNews && tooLong ? 'tooLong' : null,
@@ -66,22 +63,6 @@ export function offersLeaders(entry: {
 }): boolean {
   if (entry.hasLeaders || entry.homework || entry.shown === 'leaders') return true;
   return entry.shown === 'class' && entry.hasComments;
-}
-
-/** How long after a change this device's copy is written; photos make each write heavy. */
-export const KEEP_AFTER_MS = { light: 1000, heavy: 5000 } as const;
-
-/** A pause this long saves to the server; writing without one still saves this often. */
-const AUTOSAVE_MS = {
-  light: { pause: 5000, atMost: 30_000 },
-  // Each save sends the photos again, which costs mobile data.
-  heavy: { pause: 20_000, atMost: 120_000 },
-} as const;
-
-/** How long from this change to the automatic save, given how long ago the first unsaved change was (ms). */
-export function autosaveIn(sinceFirst: number, heavy: boolean): number {
-  const { pause, atMost } = AUTOSAVE_MS[heavy ? 'heavy' : 'light'];
-  return Math.max(0, Math.min(pause, atMost - sinceFirst));
 }
 
 export type CounterTone = 'hidden' | 'quiet' | 'near' | 'over';

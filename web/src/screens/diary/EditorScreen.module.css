@@ -117,14 +117,6 @@
   }
 }
 
-.excerpt {
-  margin: var(--space-3) 0 0;
-  padding-inline-start: var(--space-3);
-  color: var(--muted);
-  border-inline-start: 2px solid var(--border);
-  overflow-wrap: anywhere;
-}
-
 .versions {
   display: flex;
   flex-direction: column;

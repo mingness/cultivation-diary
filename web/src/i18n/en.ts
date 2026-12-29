@@ -290,7 +290,8 @@ export const en: Messages = {
   'status.saving': 'Saving…',
   'status.dirty': 'Unsaved changes',
   'status.offline': 'Offline, try again later',
-  'status.onDevice': 'Offline, kept on this device',
+  'status.onDevice': 'Not saved yet, kept on this device',
+  'status.queued': 'Saved on this device, waiting to upload',
   'status.failed': 'Not saved',
 
   'limit.submit': 'You’ve sent {max} new entries today, the daily limit.',
@@ -312,14 +313,26 @@ export const en: Messages = {
 
   // Writing kept on the device while the server doesn't have it (D60).
   'copy.offline':
-    'No connection. Your writing is kept on this device and will be saved when you’re back online. If you close the app before then, come back here once you’re online.',
-  'copy.restored': 'Brought back your writing from {time}, which was only on this device.',
+    'No connection, so this isn’t saved yet. Your writing is kept on this device. Press Save again once you’re online.',
+  'copy.restored':
+    'Brought back your writing from {time}, which is only on this device. Press Save to save it.',
   'copy.title': 'Two versions of this writing',
   'copy.body':
     'This device has writing from {time} that wasn’t saved, and it differs from the saved entry. It begins:',
   'copy.both': 'Keep both',
   'copy.device': 'Use this device’s',
   'copy.saved': 'Use the saved one',
+  'copy.logoutTitle': 'Sign out and delete unsaved writing?',
+  'copy.logoutBody':
+    'This device has writing you haven’t saved to your account, and signing out deletes it. To keep it, open it again and press Save first.',
+  'copy.logout': 'Sign out and delete',
+  'copy.queued':
+    'No connection. Your entry is saved on this device and will upload by itself when you’re back online. You can leave this page.',
+  'copy.leftKept': 'Kept on this device. Open it here again to carry on.',
+  'queue.saved': 'Your diary entry has been uploaded.',
+  'queue.needsYou':
+    'A diary entry on this device couldn’t be uploaded, because of a newer version or a limit. Open it to choose what to keep.',
+  'queue.open': 'Open',
 
   'history.title': 'History',
   'history.empty':
@@ -834,6 +847,7 @@ export const en: Messages = {
   'error.homework_answered': 'You already have a response to this homework, so it has been opened.',
   'error.day_has_entry': 'You already have today’s entry, so it has been opened.',
   'error.day_has_shared_entry': 'You already have an entry there for that day.',
+  'error.entry_changed': 'This entry was saved from another device since you opened it.',
   'error.comment_unpublished':
     'A class admin unpublished this comment. Change it before sending it again.',
   'error.invalid_credentials': 'Wrong username, password or code, or the account is locked.',

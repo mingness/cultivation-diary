@@ -406,6 +406,43 @@ export async function classesTaken(ctx: AppContext, row: DocumentRow): Promise<s
   return rows.flatMap((r) => (r.classId ? [r.classId] : []));
 }
 
+interface SaveInput {
+  title: string;
+  body: string;
+  practices?: readonly Practice[] | undefined;
+  base?: string | null | undefined;
+}
+
+/**
+ * Refuses writing based on a version that is no longer the saved one (D60), so a phone's late upload can't quietly
+ * replace what was since written on a laptop. The same content is let through: that is a save whose answer got lost.
+ */
+function checkBase(dek: Buffer, row: DocumentRow, input: SaveInput, html: string): void {
+  if (input.base === undefined) return;
+  const saved = (row.draftSavedAt ?? row.lastSubmittedAt)?.toISOString() ?? null;
+  if (saved === input.base) return;
+  const body =
+    row.draftCt && row.draftNonce
+      ? openText(
+          dek,
+          { ciphertext: row.draftCt, nonce: row.draftNonce },
+          fieldAad.documentDraft(row.id),
+        )
+      : row.contentCt && row.contentNonce
+        ? openText(
+            dek,
+            { ciphertext: row.contentCt, nonce: row.contentNonce },
+            fieldAad.documentContent(row.id),
+          )
+        : '';
+  const same =
+    body === html &&
+    (row.draftTitle ?? row.title) === input.title &&
+    samePractices(workingPractices(row), practicesAfter(row, input.practices));
+  if (same) return;
+  throw new HttpError(409, ErrorCode.EntryChanged, 'The entry was saved from elsewhere since');
+}
+
 /**
  * Saves the owner's working copy (暫存). Leaders keep seeing the last submission. A draft identical to what was
  * submitted clears the pending draft instead, so the entry doesn't look changed. Drafts may exceed the
@@ -415,13 +452,14 @@ export async function saveDraft(
   ctx: AppContext,
   ownerId: string,
   id: string,
-  input: { title: string; body: string; practices?: readonly Practice[] | undefined },
+  input: SaveInput,
 ): Promise<Written> {
   const body = inspectBody(input.body);
   checkSize(body);
   const row = await ctx.db.transaction(async (tx) => {
     const current = await lockOwn(tx, ownerId, id);
     const dek = documentKey(ctx, id, current.dekWrapped);
+    checkBase(dek, current, input, body.html);
     const now = ctx.clock();
     const practices = practicesAfter(current, input.practices);
     const sameAsSubmitted =
@@ -468,7 +506,7 @@ export async function submitDocument(
   ctx: AppContext,
   ownerId: string,
   id: string,
-  input: { title: string; body: string; practices?: readonly Practice[] | undefined },
+  input: SaveInput,
 ): Promise<Written> {
   const body = inspectBody(input.body);
   checkSize(body);
@@ -480,6 +518,7 @@ export async function submitDocument(
     await lockWriter(tx, ownerId);
     const current = await lockOwn(tx, ownerId, id);
     const dek = documentKey(ctx, id, current.dekWrapped);
+    checkBase(dek, current, input, body.html);
     const now = ctx.clock();
     const content = seal(dek, body.html, fieldAad.documentContent(id));
     // A Class entry (D43) is posted to the class: the first 提交 shares it, and so does the next change after a

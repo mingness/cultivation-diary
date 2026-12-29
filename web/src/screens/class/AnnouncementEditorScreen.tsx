@@ -1,8 +1,8 @@
 /**
  * The leader's announcement editor (FRONTEND.md §4.9): the diary editor's toolbar, limits and counter, a
  * title (needed to publish), 置頂, and 暫存 / 發布 (更新 once published). Like the diary editor it never loses
- * writing: drafts autosave and save when the app goes to the background, and leaving with unsaved changes
- * asks first. A published announcement doesn't autosave, because every save of it is seen by the class.
+ * writing: it autosaves to this device (`useDeviceCopy`, D60), and leaving with unsaved changes asks first. Only the
+ * buttons send anything to the server.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -32,6 +32,7 @@ import { CheckboxRow, TextField } from '../../components/Field.js';
 import { Notice } from '../../components/Notice.js';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.js';
 import { useToast } from '../../components/Toast.js';
+import { useDeviceCopy } from '../../components/useDeviceCopy.js';
 import { useI18n } from '../../i18n/index.js';
 import { formatTime } from '../../lib/dates.js';
 import { useReportUnsaved } from '../../lib/unsaved.js';
@@ -48,8 +49,6 @@ import styles from '../diary/EditorScreen.module.css';
 import { announcementEditPath, classPath } from './paths.js';
 import { runs, usePlaceNames, useTab } from './places.js';
 import { announcementButtons } from './rules.js';
-
-const AUTOSAVE_MS = 5 * 60 * 1000;
 
 export function AnnouncementEditorScreen() {
   const { t } = useI18n();
@@ -96,6 +95,15 @@ type SaveStatus =
   | { kind: 'offline' }
   | { kind: 'failed' };
 
+/** Tells one saved version from another, for the copy on this device: its content in a few characters. */
+function versionOf(a: AnnouncementView): string {
+  let hash = 0;
+  for (const c of JSON.stringify([a.title, a.body, a.pinned, a.kind, a.dueOn])) {
+    hash = (hash * 31 + (c.codePointAt(0) ?? 0)) | 0;
+  }
+  return String(hash);
+}
+
 function Editor({
   tab,
   initial,
@@ -132,6 +140,8 @@ function Editor({
   });
   const [status, setStatus] = useState<SaveStatus>({ kind: 'idle' });
   const [message, setMessage] = useState<EditorMessage | null>(null);
+  /** The ID and saved version as of the last answer. */
+  const current = useRef({ id: initial?.id ?? null, base: initial && versionOf(initial) });
   const savedDoc = useRef<PmNode | null>(null);
   const busy = useRef(false);
   /** Addresses the editor moves to itself, which the leave guard must let through. */
@@ -188,6 +198,39 @@ function Editor({
     chars,
   });
 
+  const newName = `announcement:new:${tab.id}`;
+  const device = useDeviceCopy({
+    editor,
+    name: () => (current.current.id ? `announcement:${current.current.id}` : newName),
+    base: () => current.current.base,
+    dirty,
+    fields: {
+      title,
+      practices: [],
+      announcement: { pinned, homework, dueOn: homework ? dueOn : '' },
+    },
+    opened: {
+      title: initial?.title ?? '',
+      body: initial?.body ?? '',
+      practices: [],
+      announcement: {
+        pinned: initial?.pinned ?? startAsHomework,
+        homework: initial ? initial.kind === 'homework' : startAsHomework,
+        dueOn: initial?.dueOn ?? '',
+      },
+    },
+    putBack: (writing) => {
+      setTitle(writing.title);
+      if (writing.announcement) {
+        setPinned(writing.announcement.pinned);
+        if (!server.published) setHomework(writing.announcement.homework);
+        setDueOn(writing.announcement.dueOn);
+      }
+      editor?.commands.setContent(writing.body, { emitUpdate: true });
+    },
+    onRestored: (_copy, time) => setMessage({ kind: 'info', text: t('copy.restored', { time }) }),
+  });
+
   async function persist(
     state: 'draft' | 'published',
     options: { leaving?: boolean } = {},
@@ -212,6 +255,8 @@ function Editor({
         ? await saveAnnouncement.update(server.id, content)
         : await saveAnnouncement.create(tab.id, content);
       storeAnnouncement(queryClient, result);
+      current.current = { id: result.id, base: versionOf(result) };
+      device.drop(newName);
       savedDoc.current = doc;
       setSaved(sent);
       setServer({ id: result.id, published: result.state === 'published' });
@@ -232,7 +277,15 @@ function Editor({
       return true;
     } catch (error) {
       const apiError = error instanceof ApiError ? error : null;
-      setStatus({ kind: apiError?.code === NETWORK_ERROR ? 'offline' : 'failed' });
+      const offline = apiError?.code === NETWORK_ERROR;
+      const kept = await device.keep();
+      setStatus({ kind: offline ? 'offline' : 'failed' });
+      if (offline && kept) {
+        setMessage({ kind: 'info', text: t('copy.offline') });
+        // It comes back when this is opened again, so a lost connection needn't hold its writer here.
+        if (options.leaving) toast.show(t('copy.leftKept'));
+        return options.leaving === true;
+      }
       setMessage(messageFor(apiError));
       return false;
     } finally {
@@ -266,30 +319,13 @@ function Editor({
     };
   }
 
-  // Drafts autosave, and save when the app goes to the background; refs keep the timers steady.
-  const latest = useRef({ dirty, published: server.published, persist });
   useEffect(() => {
-    latest.current = { dirty, published: server.published, persist };
-  });
-  useEffect(() => {
-    const autosave = () => {
-      if (latest.current.dirty && !latest.current.published) void latest.current.persist('draft');
-    };
-    const timer = window.setInterval(autosave, AUTOSAVE_MS);
-    const onHide = () => {
-      if (document.visibilityState === 'hidden') autosave();
-    };
     const onUnload = (event: BeforeUnloadEvent) => {
-      if (latest.current.dirty) event.preventDefault();
+      if (dirty) event.preventDefault();
     };
-    document.addEventListener('visibilitychange', onHide);
     window.addEventListener('beforeunload', onUnload);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onHide);
-      window.removeEventListener('beforeunload', onUnload);
-    };
-  }, []);
+    return () => window.removeEventListener('beforeunload', onUnload);
+  }, [dirty]);
 
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
@@ -304,7 +340,10 @@ function Editor({
 
   return (
     <div className={styles.page}>
-      <DetailHeader fallback={back} aside={<StatusText status={status} dirty={dirty} />} />
+      <DetailHeader
+        fallback={back}
+        aside={<StatusText status={status} dirty={dirty} kept={device.kept} />}
+      />
       <h1 className="visually-hidden">
         {t(server.id ? 'announcementEditor.editTitle' : 'announcementEditor.newTitle')}
       </h1>
@@ -419,7 +458,14 @@ function Editor({
             <Button variant="quiet" onClick={() => blocker.reset?.()}>
               {t('leave.stay')}
             </Button>
-            <Button variant="danger" onClick={() => blocker.proceed?.()}>
+            <Button
+              variant="danger"
+              onClick={() => {
+                device.stop();
+                device.drop();
+                blocker.proceed?.();
+              }}
+            >
               {t('leave.discard')}
             </Button>
             {/* Saving a published announcement shows the change to the class: not a quiet "save and leave". */}
@@ -441,20 +487,32 @@ function Editor({
       >
         <p>{t(server.published ? 'announcementEditor.leaveBody' : 'leave.body')}</p>
       </ConfirmDialog>
+      {device.dialog}
     </div>
   );
 }
 
-function StatusText({ status, dirty }: { status: SaveStatus; dirty: boolean }) {
+function StatusText({
+  status,
+  dirty,
+  kept,
+}: {
+  status: SaveStatus;
+  dirty: boolean;
+  kept: boolean;
+}) {
   const { t, lang } = useI18n();
   let text = '';
   if (status.kind === 'saving') text = t('status.saving');
+  else if (dirty && kept) text = t('status.onDevice');
   else if (status.kind === 'offline') text = t('status.offline');
   else if (status.kind === 'failed') text = t('status.failed');
   else if (dirty) text = t('status.dirty');
   else if (status.kind === 'saved') text = t('status.saved', { time: formatTime(status.at, lang) });
+  // Read out for a save or its failure, not each time writing is kept on the device.
+  const quiet = dirty && status.kind !== 'saving';
   return (
-    <span className={styles.status} role="status">
+    <span className={styles.status} role="status" aria-live={quiet ? 'off' : 'polite'}>
       {text}
     </span>
   );

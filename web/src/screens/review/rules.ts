@@ -46,11 +46,3 @@ export function commentButtons(input: CommentButtonInput): CommentButtons {
     submitBlockedBy: blockedBy,
   };
 }
-
-/**
- * Autosave may only keep a draft a draft: saving a submitted comment as a draft would take it away from the
- * student, so it only runs while the comment isn't submitted.
- */
-export function mayAutosave(state: CommentState, dirty: boolean): boolean {
-  return dirty && state !== 'submitted';
-}

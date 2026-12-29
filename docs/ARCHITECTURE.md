@@ -1347,18 +1347,27 @@ A Diary entry's writer can say which practices it touches on: Samantabhadra's te
 
 ### 8.24 Writing kept on the device (D60, built 2026-12-29)
 
-So that a dead battery or lost mobile data doesn't take what was just written, for people who travel.
+So that a dead battery or lost mobile data doesn't take what was just written, and an entry can be written while travelling.
 
-- **What:** the diary editor's title, body and practices, in the browser's IndexedDB (`web/src/lib/deviceCopy.ts`), only
-  while the server doesn't have them. Saving, "Leave without saving" and signing out delete the copy; one nobody came back
-  for goes after 30 days, the next time an editor opens.
+- **Autosave is to the device only**, in the diary, announcement and comment editors: about a second after a change (5 with
+  photos) and when the app goes to the background, to the browser's IndexedDB (`web/src/lib/deviceCopy.ts`, through
+  `useDeviceCopy`). Only the buttons send anything to the server: automatic saves would use up mobile data. So unsaved writing
+  isn't on the writer's other devices.
+- **A copy is deleted** by saving, "Leave without saving", Cancel on a comment, and signing out (Me asks first). One nobody came back
+  for goes after 30 days.
 - **The trade-off (agreed):** the copy isn't encrypted, so someone with the unlocked device and developer tools could read it.
   It is kept under its writer's ID, so another person signing in is never shown it. The service worker still caches no API replies.
-- **Two versions:** each copy records which saved version it was written on. If that is still the saved one it is put
-  back; if the server already has the same text it is dropped; otherwise the writer chooses. A new entry refused because
-  today's exists takes its text along to that entry in the same way. (That also covers an entry created by a save whose answer never arrived.)
-- **One save at a time:** a save or send the writer asks for waits for an automatic one under way instead of being dropped.
-- **Not covered:** opening the app without a connection, announcements and comments.
+- **Save without a connection** on a diary entry queues it (`queued` on the copy). The open editor, or `UploadQueue` from any other
+  screen, uploads it as a draft when the connection returns; the app has to be open. Sending, posting and publishing are never
+  queued: they reach other people, so their writer presses them online. Announcements and comments aren't queued either;
+  they are kept, and need Save again.
+- **Two devices:** a save carries `base`, the saved version it was written on. If the entry was saved from elsewhere since with other
+  content, the server refuses with 409 `entry_changed`, and the app shows the choice: keep both (one below the other), this
+  device's, or the saved one. No automatic merging. The same content passes, as that is a save whose answer got lost. A
+  new entry refused because today's exists takes its text along to that entry in the same way. Apps from before leave `base` out and
+  overwrite as before.
+- **Dates:** an entry written offline is created, and dated, when it reaches the server. One new Diary entry can wait per device.
+- **Not covered:** opening the app without a connection. It has to be open already, as only the server says who is signed in.
 
 ### 8.8 Android fallback (only if D10 says so)
 
@@ -1880,5 +1889,5 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D57 | Serverless hosting | **Agreed** (2026-12-28; Phase O): a new deployment on AWS Lambda Web Functions in the EU, with dev and prod databases at Neon, starting empty. The EC2 server stays and its data isn't moved. Sign-in limits move to the database, sign-in emails go through a jobs function, alert emails go out every 15 minutes there, and the AWS SDK becomes a runtime dependency. §8.22 |
 | D58 | Simplified Chinese | **Built** (2026-12-28; wording for review): a fourth interface language beside 繁體中文, also for sign-in emails and as a translation target. English stays the default; alert email unchanged. §8.10 |
 | D59 | Practices | **Built** (2026-12-28; the team is to look at it): a Diary entry's writer may choose which of 11 practices it touches on, any number, from one list for everyone. Optional, but suggested in the editor and when first sending. Not for Class entries or homework. §8.23 |
-| D60 | Unsaved writing on the device | **Built** (2026-12-29): the diary editor saves a few seconds after a pause, and keeps an unencrypted copy on the device until the server has it, so a dead phone or lost mobile data loses at most about a second (5 with photos). Revises F6. §8.24 |
+| D60 | Writing kept on the device | **Built** (2026-12-29): editors autosave to the device only (unencrypted), and buttons send to the server, to spare mobile data. A diary entry saved without a connection uploads by itself later. If another device saved the entry meanwhile, the writer chooses: both, this device's or the saved one. Revises F6. §8.24 |
 | F1–F6 | Frontend decisions | **Agreed**: see FRONTEND.md §11 |
