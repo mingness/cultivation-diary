@@ -97,7 +97,9 @@ test('an unsaved announcement is kept on the device, choices and all, until it i
   await page.keyboard.type('More to come');
   await expect(page.getByText(t('status.onDevice'))).toBeVisible();
 
+  // The app is closed and opened again; left open, this page would go on keeping its writing.
   const next = await page.context().newPage();
+  await page.close({ runBeforeUnload: false });
   await next.goto(address);
   await expect(next.getByLabel(t('editor.title'))).toHaveValue('Half an announcement');
   await expect(editorBody(next)).toHaveText('More to come');

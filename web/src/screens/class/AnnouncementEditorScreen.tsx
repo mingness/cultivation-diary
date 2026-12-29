@@ -256,7 +256,7 @@ function Editor({
         : await saveAnnouncement.create(tab.id, content);
       storeAnnouncement(queryClient, result);
       current.current = { id: result.id, base: versionOf(result) };
-      device.drop(newName);
+      void device.drop(newName);
       savedDoc.current = doc;
       setSaved(sent);
       setServer({ id: result.id, published: result.state === 'published' });
@@ -462,8 +462,7 @@ function Editor({
               variant="danger"
               onClick={() => {
                 device.stop();
-                device.drop();
-                blocker.proceed?.();
+                void device.drop().then(() => blocker.proceed?.());
               }}
             >
               {t('leave.discard')}

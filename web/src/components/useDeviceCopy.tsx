@@ -53,8 +53,8 @@ export interface DeviceCopyControl {
   kept: boolean;
   /** Writes the copy now; false if this device couldn't. */
   keep: (as?: { name: string; base: string | null; queued?: QueuedSave }) => Promise<boolean>;
-  /** Deletes the copy, and one under `alsoName`. */
-  drop: (alsoName?: string) => void;
+  /** Deletes the copy, and one under `alsoName`. A discard waits for it before leaving, so the writing can't come back. */
+  drop: (alsoName?: string) => Promise<void>;
   /** Keeps nothing more from this editor: its writing has gone to another one. */
   stop: () => void;
   dialog: ReactNode;
@@ -92,10 +92,10 @@ export function useDeviceCopy(options: DeviceCopyOptions): DeviceCopyControl {
   );
 
   const drop = useCallback(
-    (alsoName?: string) => {
+    async (alsoName?: string) => {
       setKept(false);
-      void dropCopy(copyKey(userId, latest.current.name()));
-      if (alsoName) void dropCopy(copyKey(userId, alsoName));
+      const names = [latest.current.name(), ...(alsoName ? [alsoName] : [])];
+      await Promise.all(names.map((name) => dropCopy(copyKey(userId, name))));
     },
     [userId],
   );
@@ -112,7 +112,7 @@ export function useDeviceCopy(options: DeviceCopyOptions): DeviceCopyControl {
         timer.current = undefined;
         if (stopped.current) return;
         if (latest.current.dirty) void keep();
-        else drop();
+        else void drop();
       },
       heavy ? KEEP_AFTER_MS.heavy : KEEP_AFTER_MS.light,
     );

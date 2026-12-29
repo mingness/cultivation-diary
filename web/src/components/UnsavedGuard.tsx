@@ -16,7 +16,7 @@ export interface GuardedEditor {
   canSaveDraft: boolean;
   saveDraft: () => Promise<boolean>;
   /** Forgets what was written, on this device too (D60). */
-  discard: () => void;
+  discard: () => Promise<void>;
 }
 
 type Registry = Map<string, GuardedEditor>;
@@ -81,8 +81,7 @@ export function UnsavedGuard({
             <Button
               variant="danger"
               onClick={() => {
-                dirty.forEach((e) => e.discard());
-                blocker.proceed?.();
+                void Promise.all(dirty.map((e) => e.discard())).then(() => blocker.proceed?.());
               }}
             >
               {t('leave.discard')}

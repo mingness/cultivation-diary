@@ -504,7 +504,7 @@ function EntryEditor({
         );
         id = answer.id;
         saved.current = { id, base: baseOf(answer), content: answer.draft ?? sentContent(content) };
-        device.drop(newName());
+        void device.drop(newName());
         storeOwnDocument(queryClient, answer);
         if (!options.leaving) {
           ownAddress.current = addressOf(id);
@@ -696,10 +696,10 @@ function EntryEditor({
   }, [unsaved]);
 
   /** Leaves without what was written since the last save, waiting ones included. */
-  function discard() {
+  async function discard(): Promise<void> {
     device.stop();
     if (!queued) return device.drop();
-    void keepCopy({
+    await keepCopy({
       key: copyKey(userId, saved.current.id ?? newName()),
       userId,
       base: saved.current.base,
@@ -874,8 +874,7 @@ function EntryEditor({
             <Button
               variant="danger"
               onClick={() => {
-                discard();
-                blocker.proceed?.();
+                void discard().then(() => blocker.proceed?.());
               }}
             >
               {t('leave.discard')}

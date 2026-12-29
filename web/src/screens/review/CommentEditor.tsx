@@ -234,7 +234,7 @@ function CommentForm({
     try {
       await save({ body: editor.getHTML(), state: next });
       savedDoc.current = doc;
-      device.drop();
+      void device.drop();
       toast.show(t(next === 'submitted' ? 'comment.sent' : 'comment.saved'));
       if (next === 'submitted') onSubmitted();
       return true;
@@ -281,7 +281,7 @@ function CommentForm({
     try {
       await onDelete();
       device.stop();
-      device.drop();
+      void device.drop();
       toast.show(t('comment.deleted'));
     } catch (error) {
       toast.showError(error);
@@ -298,9 +298,9 @@ function CommentForm({
     return () => window.removeEventListener('beforeunload', onUnload);
   }, [dirty]);
 
-  function discard() {
+  function discard(): Promise<void> {
     device.stop();
-    device.drop();
+    return device.drop();
   }
 
   // The page's guard asks before a navigation would lose unsaved changes.
@@ -374,7 +374,7 @@ function CommentForm({
             small
             variant="quiet"
             onClick={() => {
-              discard();
+              void discard();
               onCancel();
             }}
           >
