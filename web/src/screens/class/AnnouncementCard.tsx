@@ -1,6 +1,6 @@
 /**
- * One announcement in the 課堂 feed, folding to its title (FRONTEND.md §4.9): title with its kind (Announcement or Homework)
- * beside it, the leader and the time, the description in the interface face (instructions, not a diary
+ * One announcement in the 課堂 feed, folding to its title and who posted it when (FRONTEND.md §4.9): its kind (Announcement or
+ * Homework) and title, the due date, the leader and the time, the description in the interface face (instructions, not a diary
  * entry), translate, then the questions or replies, folded away. The author edits it; any leader may delete it. Fetching it records the
  * read, so it is only fetched when it comes near the screen (see `WhenNear`).
  */
@@ -37,14 +37,15 @@ export function AnnouncementCard({ id, level }: { id: string; level: 2 | 3 }) {
   return (
     <article className={articleStyles.article}>
       <AnnouncementHeader announcement={query.data} level={level} />
-      <AnnouncementDetails announcement={query.data} unread={false} level={level} onPromptPage />
+      <AnnouncementDetails announcement={query.data} level={level} onPromptPage />
     </article>
   );
 }
 
 /**
- * An announcement in the feed: its title folds everything else away, and this device remembers it. A folded
- * one isn't fetched, so new replies in it stay unread (New shows beside its title) until it is opened.
+ * An announcement in the feed: its title folds away all but who posted it, when and the due date, and this
+ * device remembers it. A folded one isn't fetched, so new replies in it stay unread (New shows beside its
+ * title) until it is opened.
  */
 export function FoldableAnnouncement({
   announcement: a,
@@ -69,26 +70,28 @@ export function FoldableAnnouncement({
 
   return (
     <article className={articleStyles.article}>
-      <AnnouncementHeader
-        announcement={a}
-        level={level}
-        fold={{ folded, detailsId, isNew: a.unread && !opened, onToggle: toggle }}
-      />
+      <div className={styles.foldHeader}>
+        <AnnouncementHeader
+          announcement={a}
+          level={level}
+          // Stays while it is first read, so opening it moves nothing; gone once folded again.
+          fold={{ folded, detailsId, isNew: a.unread && !(opened && folded), onToggle: toggle }}
+        />
+      </div>
       {/* Hidden rather than removed once opened: folding must not lose a reply being typed. */}
       <div id={detailsId} hidden={folded}>
-        {opened && <FetchedDetails id={a.id} unread={a.unread} level={level} folded={folded} />}
+        {opened && <FetchedDetails id={a.id} level={level} folded={folded} />}
       </div>
     </article>
   );
 }
+
 function FetchedDetails({
   id,
-  unread,
   level,
   folded,
 }: {
   id: string;
-  unread: boolean;
   level: 2 | 3;
   /** Not fetched again while folded: that would mark replies read that nobody saw. */
   folded: boolean;
@@ -98,12 +101,7 @@ function FetchedDetails({
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   return (
     <div className={articleStyles.article}>
-      <AnnouncementDetails
-        announcement={query.data}
-        unread={unread}
-        level={level}
-        onPromptPage={false}
-      />
+      <AnnouncementDetails announcement={query.data} level={level} onPromptPage={false} />
     </div>
   );
 }
@@ -111,12 +109,15 @@ function FetchedDetails({
 interface Fold {
   folded: boolean;
   detailsId: string;
-  /** Folded with something unread in it. */
+  /** Something in it is unread, or was when it was opened. */
   isNew: boolean;
   onToggle: () => void;
 }
 
-/** The kind and the title, which stay when it is folded, and a class admin's Edit and Delete, which don't. */
+/**
+ * The kind, the title and the line of facts, which stay when it is folded, and a class admin's Edit and Delete,
+ * which don't: they come last, so opening it moves nothing above them.
+ */
 function AnnouncementHeader({
   announcement: a,
   level,
@@ -133,63 +134,67 @@ function AnnouncementHeader({
   const remove = useDeleteAnnouncement();
   const Title = `h${level}` as const;
   const title = a.title || t('entry.untitled');
+  const kind = (
+    <Chip tone="primary" strong>
+      {t(a.kind === 'homework' ? 'homework.chip' : 'announcement.chip')}
+    </Chip>
+  );
   const deleteError = remove.error instanceof ApiError ? remove.error : null;
 
   return (
     <>
-      <div className={articleStyles.titleRow}>
+      {fold ? (
+        <Title className={styles.announcementTitle}>
+          <button
+            type="button"
+            className={styles.foldButton}
+            aria-expanded={!fold.folded}
+            aria-controls={fold.detailsId}
+            onClick={fold.onToggle}
+          >
+            <span className={styles.chevron}>
+              <Icon name="forward" size="1em" />
+            </span>
+            <span className={styles.kindTitle}>
+              {kind}
+              {fold.isNew && (
+                <Chip tone="blue" strong>
+                  {t('entry.newComment')}
+                </Chip>
+              )}
+              <span>{title}</span>
+            </span>
+          </button>
+        </Title>
+      ) : (
         <div className={styles.kindTitle}>
-          <Chip tone="primary" strong>
-            {t(a.kind === 'homework' ? 'homework.chip' : 'announcement.chip')}
-          </Chip>
-          {fold?.isNew && (
-            <Chip tone="blue" strong>
-              {t('entry.newComment')}
-            </Chip>
-          )}
-          <Title className={styles.announcementTitle}>
-            {fold ? (
-              <button
-                type="button"
-                className={styles.foldButton}
-                aria-expanded={!fold.folded}
-                aria-controls={fold.detailsId}
-                onClick={fold.onToggle}
-              >
-                <span className={styles.chevron}>
-                  <Icon name="forward" size="1em" />
-                </span>
-                <span>{title}</span>
-              </button>
-            ) : (
-              title
-            )}
-          </Title>
+          {kind}
+          <Title className={styles.announcementTitle}>{title}</Title>
         </div>
-        {admin && !fold?.folded && (
-          <div className={articleStyles.meta}>
-            {a.mine && (
-              <Link
-                to={announcementEditPath(a.id)}
-                className={buttonClass('quiet', { small: true })}
-              >
-                <Icon name="pen" />
-                {t('entry.edit')}
-              </Link>
-            )}
-            <ConfirmButton
-              small
-              label={t('announcement.delete')}
-              title={t('announcement.deleteTitle')}
-              body={t('announcement.deleteBody')}
-              disabled={remove.isPending}
-              onConfirm={() =>
-                remove.mutate(a.id, { onSuccess: () => toast.show(t('announcement.deleted')) })
-              }
-            />
-          </div>
-        )}
+      )}
+      <div className={fold && styles.foldMeta}>
+        <AnnouncementMeta announcement={a} folded={fold?.folded ?? false} />
       </div>
+      {admin && !fold?.folded && (
+        <div className={`${articleStyles.meta} ${fold ? styles.foldMeta : ''}`}>
+          {a.mine && (
+            <Link to={announcementEditPath(a.id)} className={buttonClass('quiet', { small: true })}>
+              <Icon name="pen" />
+              {t('entry.edit')}
+            </Link>
+          )}
+          <ConfirmButton
+            small
+            label={t('announcement.delete')}
+            title={t('announcement.deleteTitle')}
+            body={t('announcement.deleteBody')}
+            disabled={remove.isPending}
+            onConfirm={() =>
+              remove.mutate(a.id, { onSuccess: () => toast.show(t('announcement.deleted')) })
+            }
+          />
+        </div>
+      )}
       {deleteError && (
         <Notice kind="error" requestId={deleteError.requestId}>
           {tError(deleteError.code)}
@@ -199,43 +204,48 @@ function AnnouncementHeader({
   );
 }
 
-/** Everything under the title. */
+/** When it is due, who posted it and when; also when it was edited and how many have seen it, unless folded. */
+function AnnouncementMeta({
+  announcement: a,
+  folded = false,
+}: {
+  announcement: AnnouncementSummary;
+  folded?: boolean;
+}) {
+  const { t, lang } = useI18n();
+  return (
+    <div className={articleStyles.meta}>
+      {a.dueOn && <span>{t('homework.due', { date: formatDiaryDate(a.dueOn, lang) })}</span>}
+      {a.pinned && <Chip>{t('class.pinned')}</Chip>}
+      <PersonName former={a.authorFormer}>
+        {a.authorName && !a.authorFormer
+          ? t(a.authorTa ? 'entry.ta' : 'entry.leader', { name: a.authorName })
+          : (a.authorName ?? '')}
+      </PersonName>
+      {a.publishedAt && <span>{formatDateTime(a.publishedAt, lang)}</span>}
+      {!folded && a.editedAt && (
+        <span>{t('announcement.edited', { time: formatTime(a.editedAt, lang) })}</span>
+      )}
+      {!folded && a.seenBy && (
+        <span>{t('announcement.seen', { read: a.seenBy.read, of: a.seenBy.of })}</span>
+      )}
+    </div>
+  );
+}
+
+/** Everything under the title and its line of facts. */
 function AnnouncementDetails({
   announcement: a,
-  unread,
   level,
   onPromptPage,
 }: {
   announcement: AnnouncementView;
-  unread: boolean;
   level: 2 | 3;
   /** On the homework's own page, which shows my response and the others' below it instead of links. */
   onPromptPage: boolean;
 }) {
-  const { t, lang } = useI18n();
   return (
     <>
-      <div className={articleStyles.meta}>
-        {a.dueOn && <span>{t('homework.due', { date: formatDiaryDate(a.dueOn, lang) })}</span>}
-        {a.pinned && <Chip>{t('class.pinned')}</Chip>}
-        {unread && (
-          <Chip tone="blue" strong>
-            {t('entry.newComment')}
-          </Chip>
-        )}
-        <PersonName former={a.authorFormer}>
-          {a.authorName && !a.authorFormer
-            ? t(a.authorTa ? 'entry.ta' : 'entry.leader', { name: a.authorName })
-            : (a.authorName ?? '')}
-        </PersonName>
-        {a.publishedAt && <span>{formatDateTime(a.publishedAt, lang)}</span>}
-        {a.editedAt && (
-          <span>{t('announcement.edited', { time: formatTime(a.editedAt, lang) })}</span>
-        )}
-        {a.seenBy && (
-          <span>{t('announcement.seen', { read: a.seenBy.read, of: a.seenBy.of })}</span>
-        )}
-      </div>
       {a.body && (
         <>
           <div className={styles.description}>

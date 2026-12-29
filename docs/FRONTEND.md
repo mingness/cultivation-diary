@@ -481,8 +481,9 @@ have shared, in one month feed.
   time and, once edited, "已編輯 10:42"; the body in the serif face; a play button when recorded (🔊 on the
   card's chip row, as an icon with text); translate; the reply count; then the replies. Leaders also see
   "已讀 14/20" (how many of the class have opened it, never who).
-- **Folding an announcement (2026-12-28):** in the feed, the title is a button with an arrow that folds everything
-  but the kind and the title away. Open at first; the device remembers what its reader folded
+- **Folding an announcement (2026-12-28):** in the feed, an arrow at the far left, the kind and the title are one button
+  that folds the card down to them and a line with the due date, pinned, the author and the time (2026-12-29; no
+  preview of the description, since opening a card is what marks it read). Open at first; the device remembers what its reader folded
   (`web/src/lib/foldedAnnouncements.ts`), and an edit by the author opens it again. A folded card isn't fetched, so
   new replies in it stay unread, with 新 beside the title, until it is opened. A homework's own page doesn't fold.
 - **Replies:** each shows the author's name, time (and 已編輯), the text and a small translate button. Replies
