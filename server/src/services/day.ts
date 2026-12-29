@@ -4,7 +4,14 @@
  * a service called inside a transaction or by a test sees the same day the routes do.
  */
 import { eq } from 'drizzle-orm';
-import { dayOf, FALLBACK_TIME_ZONE, localDateStart } from '@diary/shared';
+import {
+  canonicalTimeZone,
+  dayOf,
+  FALLBACK_TIME_ZONE,
+  localDateStart,
+  WRITTEN_BACK_DAYS,
+  type WrittenOffline,
+} from '@diary/shared';
 import type { AppContext } from '../context.js';
 import type { Db } from '../db/client.js';
 import { users } from '../db/schema.js';
@@ -31,6 +38,28 @@ export async function todayOf(
 ): Promise<{ day: string; timeZone: string }> {
   const timeZone = await timeZoneOf(db, userId);
   return { day: dayOf(ctx.clock(), timeZone), timeZone };
+}
+
+/**
+ * When a new entry was written, and the writer's day then: now, unless it waited on their device for a connection
+ * (D62). The time is the device's word, so one in the future or more than `WRITTEN_BACK_DAYS` ago counts as now.
+ */
+export async function writtenDay(
+  ctx: AppContext,
+  db: Reader,
+  userId: string,
+  written: WrittenOffline | undefined,
+): Promise<{ at: Date; day: string }> {
+  const now = ctx.clock();
+  if (written) {
+    const at = new Date(written.at);
+    const age = now.getTime() - at.getTime();
+    if (age >= 0 && age <= WRITTEN_BACK_DAYS * 86_400_000) {
+      const timeZone = canonicalTimeZone(written.timeZone) ?? (await timeZoneOf(db, userId));
+      return { at, day: dayOf(at, timeZone) };
+    }
+  }
+  return { at: now, day: (await todayOf(ctx, db, userId)).day };
 }
 
 /**

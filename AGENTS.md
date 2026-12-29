@@ -176,6 +176,8 @@ Keep this file up to date when commands, conventions or pitfalls change.
   unsaved. Every way of saving, discarding or signing out must delete it. An editor uses `useDeviceCopy`, which is its only autosave:
   never send writing to the server without the writer pressing a button (mobile data). Entry saves carry `base`; keep the
   409 `entry_changed` path working, as it stops one device overwriting another.
+- **Entries written offline keep their day** (D62): `written` on create is the only way to date an entry other than now. On the device
+  a waiting new entry is kept under `dayName(…)`, one a day; unsaved writing under the plain `new:…` name.
 - **Opening without a connection** (D61, `web/src/api/kept.ts`): a remembered device keeps the session and my own entries, by following
   the query cache. Never keep anyone else's words, and strip them from what is kept (`partToKeep`). A read shown from it has
   `dataUpdatedAt` 0 (`FROM_DEVICE`). Screens check `failedToLoad(query)`, not `isError`, where kept data may show. Signing out goes through

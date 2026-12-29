@@ -4,6 +4,9 @@
  * only the buttons send anything to the server, and a save without a connection waits on the device for one), a warning before leaving with unsaved changes, and limits that refuse a
  * submit without touching the text.
  *
+ * A new entry saved without a connection takes the day it was written (D62), and waits on the device under that day:
+ * + Write on a later day starts another, and `?day=` opens a waiting one.
+ *
  * A new entry exists only in the editor until its first save; that save creates it on the server and the
  * address changes from …/new… to the entry's own, without remounting the editor.
  *
@@ -30,11 +33,14 @@ import {
   type EntryHomework,
   type Practice,
   type WriteOrigin,
+  type WrittenOffline,
+  dayOf,
+  deviceTimeZone,
 } from '@diary/shared';
 import { useAnnouncement } from '../../api/announcements.js';
 import { existingEntry } from '../../api/uploadQueue.js';
 import { ApiError, NETWORK_ERROR, failedToLoad } from '../../api/client.js';
-import { useClasses, useFreshSession, useSession } from '../../api/session.js';
+import { useClasses, useFreshSession, useMe, useSession } from '../../api/session.js';
 import {
   diaryKeys,
   saveEntry,
@@ -57,7 +63,16 @@ import { useToast } from '../../components/Toast.js';
 import { useI18n, type MessageKey } from '../../i18n/index.js';
 import { useAnyUnsaved, useReportUnsaved } from '../../lib/unsaved.js';
 import { formatDateTime, formatTime } from '../../lib/dates.js';
-import { copyKey, dropCopy, holdCopy, keepCopy, type QueuedSave } from '../../lib/deviceCopy.js';
+import {
+  copyKey,
+  dayName,
+  dropCopy,
+  holdCopy,
+  keepCopy,
+  readCopy,
+  writtenDay,
+  type QueuedSave,
+} from '../../lib/deviceCopy.js';
 import { readToolbarState, Toolbar, usePhotoInsert, type EditorMessage } from './editorParts.js';
 import { HistorySheet } from './HistorySheet.js';
 import { PracticePicker } from './Practices.js';
@@ -71,6 +86,31 @@ import { AudienceControl } from './AudienceControl.js';
 import { ClassPostControl } from './ClassPostControl.js';
 import contentStyles from './content.module.css';
 import styles from './EditorScreen.module.css';
+
+/** Whether a new entry of this name already waits on the device: the one for `day`, or else today's. */
+function useWaitingNew(name: string | null, day: string | null) {
+  const userId = useMe().id;
+  const asked = name && `${name} ${day ?? ''}`;
+  const [found, setFound] = useState<{ asked: string; written: WrittenOffline | null } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!name || !asked) return;
+    let gone = false;
+    // A homework response has no day of its own (D41).
+    const waits = name.startsWith('new:homework:')
+      ? name
+      : dayName(name, day ?? dayOf(new Date(), deviceTimeZone()));
+    void readCopy(copyKey(userId, waits)).then((copy) => {
+      if (!gone) setFound({ asked, written: (copy?.queued ?? copy?.needsWriter)?.written ?? null });
+    });
+    return () => {
+      gone = true;
+    };
+  }, [userId, name, asked, day]);
+  const settled = found !== null && found.asked === asked;
+  return { pending: asked !== null && !settled, written: settled ? found.written : null };
+}
 
 export function EditorScreen() {
   const { t } = useI18n();
@@ -96,6 +136,15 @@ export function EditorScreen() {
         : undefined) ?? tab.id;
   const home = inClass ? classPath(place) : '/diary';
 
+  const newName = !isNew
+    ? null
+    : homeworkId
+      ? `new:homework:${homeworkId}`
+      : inClass
+        ? `new:class:${place}`
+        : 'new:diary';
+  const waiting = useWaitingNew(newName, params.get('day'));
+
   if (homeworkId && prompt.isPending) return <LoadingState />;
   if (homeworkId && (prompt.isError || prompt.data?.kind !== 'homework')) {
     return (
@@ -105,7 +154,7 @@ export function EditorScreen() {
       </>
     );
   }
-  if (!isNew && query.waiting) return <LoadingState />;
+  if (waiting.pending || (!isNew && query.waiting)) return <LoadingState />;
   if (!isNew && (failedToLoad(query) || query.data?.view !== 'owner')) {
     const notFound =
       query.data !== undefined ||
@@ -136,6 +185,8 @@ export function EditorScreen() {
       onChangedElsewhere={() => setRound((n) => n + 1)}
       initial={initial}
       homework={homework}
+      newName={newName}
+      waitingSince={waiting.written}
       origin={classEntry ? 'class' : 'diary'}
       classId={place}
       back={back}
@@ -166,10 +217,10 @@ type SaveStatus =
 
 type Message = EditorMessage;
 
-function serverStateOf(entry: OwnerEntry | null): ServerState {
+function serverStateOf(entry: OwnerEntry | null, written: WrittenOffline | null): ServerState {
   return {
     id: entry?.id ?? null,
-    datedAt: entry?.postedAt ?? entry?.createdAt ?? new Date().toISOString(),
+    datedAt: entry?.postedAt ?? entry?.createdAt ?? written?.at ?? new Date().toISOString(),
     access: entry?.access ?? 'private',
     submittedOnce: entry ? entry.submitted !== null : false,
     pendingDraft: entry ? entry.draft !== null : false,
@@ -194,6 +245,8 @@ const sentContent = (sent: EntryContent): SavedContent => ({
 function EntryEditor({
   initial,
   homework,
+  newName: newNameAtStart,
+  waitingSince,
   origin,
   classId,
   back: backAtStart,
@@ -204,6 +257,10 @@ function EntryEditor({
   initial: OwnerEntry | null;
   /** The homework prompt this entry answers (D41), fixed when it's created. */
   homework: EntryHomework;
+  /** What a new entry is kept under on this device; null for one the server has. */
+  newName: string | null;
+  /** When this new entry was saved here without a connection, if it waits to upload. */
+  waitingSince: WrittenOffline | null;
   /** Written in the Diary or in Class (D43); a homework response passes `diary` and is its own kind. */
   origin: WriteOrigin;
   /** The class it's written for, or its prompt's (D53); means nothing for a Diary entry. */
@@ -231,7 +288,7 @@ function EntryEditor({
       body: '',
       practices: [],
     };
-  const [server, setServer] = useState<ServerState>(() => serverStateOf(initial));
+  const [server, setServer] = useState<ServerState>(() => serverStateOf(initial, waitingSince));
   const [title, setTitle] = useState(start.title);
   // Only Diary entries have practices (D59); a response whose prompt was deleted is still a response.
   const takesPractices = origin === 'diary' && !homework && initial?.origin !== 'homework';
@@ -351,24 +408,29 @@ function EntryEditor({
   });
 
   const userId = session?.status === 'ready' ? session.me.id : '';
-  const newName = homework
-    ? `new:homework:${homework.id}`
-    : origin === 'class'
-      ? `new:class:${classId}`
-      : 'new:diary';
+  // Kept from the start, as the first save on the server turns this into an existing entry.
+  const [undatedName] = useState(newNameAtStart ?? 'new:diary');
+  /** Set by the first Save without a connection: from then on the entry has its day. */
+  const written = useRef(waitingSince);
+  const nameWith = (when: WrittenOffline | null) =>
+    when && !undatedName.startsWith('new:homework:')
+      ? dayName(undatedName, writtenDay(when))
+      : undatedName;
+  const newName = () => nameWith(written.current);
   const queuedSave = (): QueuedSave => ({
     id: saved.current.id,
     origin,
     ...(origin === 'class' ? { classId } : {}),
     ...(homework ? { homeworkId: homework.id } : {}),
     takesPractices,
+    ...(!saved.current.id && written.current ? { written: written.current } : {}),
     inClass: location.pathname.startsWith('/class'),
   });
   // Counts up when a waiting save was found on opening, to try it again once it is in the editor.
   const [resume, setResume] = useState(0);
   const device = useDeviceCopy({
     editor,
-    name: () => saved.current.id ?? newName,
+    name: () => saved.current.id ?? newName(),
     base: () => saved.current.base,
     dirty,
     fields: { title, practices },
@@ -383,11 +445,12 @@ function EntryEditor({
       else setMessage({ kind: 'info', text: t('copy.restored', { time }) });
     },
     // Still queued with what was written since: its writer has asked for this entry to be saved.
-    queued: () => (queued ? queuedSave() : undefined),
+    queued: () => (queued || (written.current && !saved.current.id) ? queuedSave() : undefined),
   });
+  const [heldName, setHeldName] = useState(() => nameWith(waitingSince));
   useEffect(
-    () => (userId ? holdCopy(copyKey(userId, server.id ?? newName)) : undefined),
-    [userId, server.id, newName],
+    () => (userId ? holdCopy(copyKey(userId, server.id ?? heldName)) : undefined),
+    [userId, server.id, heldName],
   );
 
   // Taking the entry back changes when it was saved, not what: carry on from there (the cached entry has it).
@@ -437,10 +500,11 @@ function EntryEditor({
           homework?.id,
           origin,
           origin === 'class' ? classId : undefined,
+          written.current ?? undefined,
         );
         id = answer.id;
         saved.current = { id, base: baseOf(answer), content: answer.draft ?? sentContent(content) };
-        device.drop(newName);
+        device.drop(newName());
         storeOwnDocument(queryClient, answer);
         if (!options.leaving) {
           ownAddress.current = addressOf(id);
@@ -496,7 +560,7 @@ function EntryEditor({
         // copy goes, so that editor starts afresh from the server's.
         device.stop();
         await device.keep({ name: existing, base: null });
-        await dropCopy(copyKey(userId, newName));
+        await dropCopy(copyKey(userId, newName()));
         queryClient.removeQueries({ queryKey: diaryKeys.entry(existing) });
         ownAddress.current = addressOf(existing);
         void navigate(ownAddress.current, { replace: true });
@@ -512,11 +576,22 @@ function EntryEditor({
       }
       const offline = apiError?.code === NETWORK_ERROR;
       const waits = offline && kind === 'draft';
+      // The first Save of a new entry gives it its day, and with it a place of its own on the device.
+      const before = newName();
+      const dated = waits && !saved.current.id && !written.current;
+      if (dated) {
+        written.current = { at: new Date().toISOString(), timeZone: deviceTimeZone() };
+        // At once, so the upload queue leaves it to this editor.
+        holdCopy(copyKey(userId, newName()));
+        setHeldName(newName());
+      }
       const kept = await device.keep({
-        name: saved.current.id ?? newName,
+        name: saved.current.id ?? newName(),
         base: saved.current.base,
         ...(waits || queued ? { queued: queuedSave() } : {}),
       });
+      if (dated && !kept) written.current = null;
+      if (dated && kept && before !== newName()) await dropCopy(copyKey(userId, before));
       if (waits && kept) {
         // A retry leaves alone what its writer last saved: they may have written on since.
         if (!options.again) {
@@ -625,7 +700,7 @@ function EntryEditor({
     device.stop();
     if (!queued) return device.drop();
     void keepCopy({
-      key: copyKey(userId, saved.current.id ?? newName),
+      key: copyKey(userId, saved.current.id ?? newName()),
       userId,
       base: saved.current.base,
       title: queued.title,

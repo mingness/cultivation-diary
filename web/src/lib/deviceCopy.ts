@@ -5,7 +5,13 @@
  * too big for localStorage), under its writer's ID so someone else signing in here is never shown it. Storage can
  * be missing or full, so nothing here throws.
  */
-import { samePractices, type Practice, type WriteOrigin } from '@diary/shared';
+import {
+  dayOf,
+  samePractices,
+  type Practice,
+  type WriteOrigin,
+  type WrittenOffline,
+} from '@diary/shared';
 import { deviceStore, sweep } from './deviceStore.js';
 
 /** What an editor holds. */
@@ -30,6 +36,8 @@ export interface QueuedSave {
   readonly classId?: string;
   readonly homeworkId?: string;
   readonly takesPractices: boolean;
+  /** When Save was first pressed on a new entry, which dates it (D62). */
+  readonly written?: WrittenOffline;
   /** Written inside Community, so it opens there again. */
   readonly inClass: boolean;
 }
@@ -51,8 +59,18 @@ export interface DeviceCopy extends Writing {
 /** Forgotten after this long, so writing nobody came back for doesn't stay on the device. */
 const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 
-/** `name` says what is being written: an entry's ID, `new:diary`, `announcement:…`, `comment:…`. */
+/** `name` says what is being written: an entry's ID, `new:diary` (`dayName` once it waits to upload), `announcement:…`, `comment:…`. */
 export const copyKey = (userId: string, name: string) => `${userId}|${name}`;
+
+/** The writer's day a waiting new entry belongs to. */
+export const writtenDay = ({ at, timeZone }: WrittenOffline): string =>
+  dayOf(new Date(at), timeZone);
+
+/**
+ * Where a new entry waits once saved without a connection: one a day (D43, D62). Until Save is pressed it has no day
+ * and stays under `name`, so unfinished writing carries on the next day.
+ */
+export const dayName = (name: string, day: string) => `${name}:${day}`;
 
 /**
  * What to do with a copy found on opening an entry: nothing if the server has the same, bring it back if the

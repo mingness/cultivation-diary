@@ -508,6 +508,38 @@ describe('one entry a day (D43)', () => {
     },
   );
 
+  it('an entry that waited for a connection keeps its day, by the zone it was written in (D62)', async () => {
+    const w = await writer();
+    const now = t.clock.now();
+    const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
+    const today = doc(await create(w, { title: 'today' }));
+
+    // 20:30 UTC the evening before: 04:30 today in Shanghai, still yesterday in Los Angeles.
+    const at = ago(5.5 * 3_600_000);
+    const here = await create(w, { written: { at, timeZone: 'Asia/Shanghai' } });
+    expect(code(here)).toMatchObject({ details: { documentId: today.id } });
+    const away = doc(await create(w, { written: { at, timeZone: 'America/Los_Angeles' } }));
+    expect(away.createdAt).toBe(at);
+    expect(away.diaryDate < today.diaryDate).toBe(true);
+
+    // One a day holds for the day it was written, too.
+    const second = await create(w, { written: { at, timeZone: 'America/Los_Angeles' } });
+    expect(code(second)).toMatchObject({
+      code: 'day_has_entry',
+      details: { documentId: away.id },
+    });
+
+    // At most 30 days back and never ahead: otherwise it counts as written now.
+    const zone = { timeZone: 'Asia/Shanghai' };
+    const oldest = doc(await create(w, { written: { at: ago(30 * DAY), ...zone } }));
+    expect(oldest.createdAt).toBe(ago(30 * DAY));
+    for (const refused of [ago(30 * DAY + 1000), ago(-60_000)]) {
+      expect(code(await create(w, { written: { at: refused, ...zone } }))).toMatchObject({
+        details: { documentId: today.id },
+      });
+    }
+  });
+
   it('homework responses never count', async () => {
     const leader = await writer('COURSE_LEADER');
     const w = await writer();

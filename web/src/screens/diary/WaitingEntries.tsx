@@ -11,7 +11,8 @@ import styles from './lists.module.css';
 interface Row {
   key: string;
   title: string;
-  at: number;
+  /** When it was written: for a new entry, what will date it. */
+  at: string;
   path: string;
 }
 
@@ -25,10 +26,13 @@ export function WaitingEntries() {
       void copiesOf(userId).then((copies) => {
         if (gone) return;
         setRows(
-          copies.flatMap((copy) => {
-            const path = copy.queued && writingPath(copy);
-            return path ? [{ key: copy.key, title: copy.title.trim(), at: copy.at, path }] : [];
-          }),
+          copies
+            .flatMap((copy) => {
+              const path = copy.queued && writingPath(copy);
+              const at = copy.queued?.written?.at ?? new Date(copy.at).toISOString();
+              return path ? [{ key: copy.key, title: copy.title.trim(), at, path }] : [];
+            })
+            .sort((a, b) => b.at.localeCompare(a.at)),
         );
       });
     look();
@@ -46,7 +50,7 @@ export function WaitingEntries() {
         {rows.map(({ key, title, at, path }) => (
           <li key={key}>
             <Link to={path}>
-              {title || t('entry.untitled')} · {formatDateTime(new Date(at).toISOString(), lang)}
+              {title || t('entry.untitled')} · {formatDateTime(at, lang)}
             </Link>
           </li>
         ))}

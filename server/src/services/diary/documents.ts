@@ -19,6 +19,7 @@ import {
   type Practice,
   type WriteOrigin,
   type TodayEntries,
+  type WrittenOffline,
 } from '@diary/shared';
 import type { AppContext } from '../../context.js';
 import {
@@ -32,7 +33,7 @@ import {
 import { openText, sealText } from '../../domain/crypto/aead.js';
 import { fieldAad } from '../../domain/crypto/contexts.js';
 import { classFor, classToPostIn } from '../classes.js';
-import { monthSpan, todayOf } from '../day.js';
+import { monthSpan, todayOf, writtenDay } from '../day.js';
 import { inspectBody, type InspectedBody } from '../../domain/diary/sanitize.js';
 import { HttpError } from '../../http-errors.js';
 import { applyPendingAudio, hasPendingAudio, pendingAudioExists } from './audio-pending.js';
@@ -258,7 +259,8 @@ async function checkCanAnswer(tx: Tx, ownerId: string, homeworkId: string): Prom
 }
 
 /**
- * Creates an entry dated the owner's day (D45), holding the first draft. One Diary entry and one Class entry a
+ * Creates an entry dated the owner's day (D45), or the day it was written if it waited for a connection (D62),
+ * holding the first draft. One Diary entry and one Class entry a
  * day (D43): a second is refused with 409 day_has_entry naming the first, and a Class entry with
  * day_has_shared_entry when a Diary entry already shared that day holds the class's place. Homework
  * responses are outside both rules.
@@ -273,6 +275,7 @@ export async function createDocument(
     homeworkId?: string | undefined;
     origin?: WriteOrigin;
     classId?: string | undefined;
+    written?: WrittenOffline | undefined;
   },
 ): Promise<Written> {
   const body = inspectBody(input.body);
@@ -287,7 +290,7 @@ export async function createDocument(
         ? await classToPostIn(tx, ownerId, input.classId)
         : null;
     const now = ctx.clock();
-    const { day } = await todayOf(ctx, tx, ownerId);
+    const { at, day } = await writtenDay(ctx, tx, ownerId, input.written);
     if (origin !== 'homework') {
       const existing = await writtenOn(tx, ownerId, day, classId);
       if (existing) throw dayHasEntry(existing);
@@ -316,7 +319,7 @@ export async function createDocument(
         classId,
         dekWrapped,
         keyVersion,
-        createdAt: now,
+        createdAt: at,
         updatedAt: now,
       })
       .returning();

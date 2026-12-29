@@ -119,7 +119,8 @@ export function documentRoutes(app: FastifyInstance, ctx: AppContext): void {
           '`origin` says where it was written (D43): one Diary entry and one Class entry a day, so a second is ' +
           '409 day_has_entry, and a Class entry is 409 day_has_shared_entry when a Diary entry shared that day ' +
           'holds the class’s place; both name the other entry in details.documentId. Homework responses ' +
-          '(homeworkId) are always Diary entries and never count.',
+          '(homeworkId) are always Diary entries and never count. `written` dates an entry that waited for a ' +
+          'connection by when it was saved on the device, up to 30 days back (D62).',
         body: CreateDocumentRequest,
         response: { 201: OwnDocument },
       },

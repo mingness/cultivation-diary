@@ -1,7 +1,7 @@
 /** Uploading one diary entry that was saved on this device without a connection (D60). */
 import type { QueryClient } from '@tanstack/react-query';
 import { ErrorCode } from '@diary/shared';
-import { copyKey, dropCopy, keepCopy, type DeviceCopy } from '../lib/deviceCopy.js';
+import { copyKey, dropCopy, keepCopy, writtenDay, type DeviceCopy } from '../lib/deviceCopy.js';
 import { classWritePath, newClassEntryPath, respondPath } from '../screens/class/paths.js';
 import { ApiError, NETWORK_ERROR } from './client.js';
 import { diaryKeys, saveEntry, storeOwnDocument, type EntryContent } from './diary.js';
@@ -21,9 +21,10 @@ export function writingPath(copy: DeviceCopy): string | null {
   if (!from) return null;
   if (from.id) return from.inClass ? classWritePath(from.id) : `/diary/${from.id}/edit`;
   if (from.homeworkId) return respondPath(from.homeworkId);
+  const day = from.written && writtenDay(from.written);
   return from.origin === 'class' && from.classId
-    ? newClassEntryPath(from.classId)
-    : '/diary/new/edit';
+    ? `${newClassEntryPath(from.classId)}${day ? `&day=${day}` : ''}`
+    : `/diary/new/edit${day ? `?day=${day}` : ''}`;
 }
 
 /**
@@ -52,6 +53,7 @@ export async function uploadQueued(
           queued.homeworkId,
           queued.origin,
           queued.origin === 'class' ? queued.classId : undefined,
+          queued.written,
         );
       } catch (error) {
         // There is one already, perhaps made by an earlier try whose answer got lost: the server compares them.

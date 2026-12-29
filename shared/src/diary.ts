@@ -25,6 +25,19 @@ export type WriteOrigin = z.infer<typeof WriteOrigin>;
  */
 const ChosenPractices = z.array(Practice).max(PRACTICES.length).optional();
 
+/** How far back an entry written without a connection can be dated (D62). */
+export const WRITTEN_BACK_DAYS = 30;
+
+/**
+ * When and where the writer pressed Save on an entry that had to wait for a connection (D62): it is dated then,
+ * not when it arrives. The zone is the one they were in, as they may have travelled since.
+ */
+export const WrittenOffline = z.object({
+  at: z.iso.datetime(),
+  timeZone: z.string().max(64),
+});
+export type WrittenOffline = z.infer<typeof WrittenOffline>;
+
 export const CreateDocumentRequest = z.object({
   title: DocumentTitle.default(''),
   body: DocumentBody.default(''),
@@ -35,6 +48,8 @@ export const CreateDocumentRequest = z.object({
   classId: z.uuid().optional(),
   /** Answer this homework prompt (D41). Set only here: an entry never becomes a response later. */
   homeworkId: z.uuid().optional(),
+  /** Only for an entry that waited for a connection; left out, it is dated now. */
+  written: WrittenOffline.optional(),
 });
 
 /** The homework prompt an entry answers (D41), so it can be labelled and linked; null for other entries. */

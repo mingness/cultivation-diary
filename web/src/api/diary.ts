@@ -26,6 +26,7 @@ import type {
   TranslateTarget,
   TranslateResponse,
   WriteOrigin,
+  WrittenOffline,
 } from '@diary/shared';
 import { api } from './client.js';
 import { FROM_DEVICE, useKept } from './kept.js';
@@ -222,20 +223,22 @@ export interface EntrySave extends EntryContent {
 export const saveEntry = {
   /**
    * `homeworkId` makes the new entry a response to that prompt, for good (D41); otherwise `origin` says
-   * whether it's written in the Diary or for a class (D43), and `classId` for which one (D53).
+   * whether it's written in the Diary or for a class (D43), and `classId` for which one (D53). `written` is for one
+   * that waited for a connection (D62).
    */
   create: (
     content: EntryContent,
     homeworkId?: string,
     origin: WriteOrigin = 'diary',
     classId?: string,
+    written?: WrittenOffline,
   ) =>
     api<OwnDocument>(
       'POST',
       '/api/documents',
       homeworkId
-        ? { ...content, homeworkId }
-        : { ...content, origin, ...(classId ? { classId } : {}) },
+        ? { ...content, homeworkId, written }
+        : { ...content, origin, ...(classId ? { classId } : {}), written },
     ),
   draft: (id: string, content: EntrySave) =>
     api<OwnDocument>('PUT', `/api/documents/${id}/draft`, content),

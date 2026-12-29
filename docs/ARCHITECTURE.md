@@ -1366,7 +1366,13 @@ So that a dead battery or lost mobile data doesn't take what was just written, a
   device's, or the saved one. No automatic merging. The same content passes, as that is a save whose answer got lost. A
   new entry refused because today's exists takes its text along to that entry in the same way. Apps from before leave `base` out and
   overwrite as before.
-- **Dates:** an entry written offline is created, and dated, when it reaches the server. One new Diary entry can wait per device.
+- **Dates (D62):** a new entry saved without a connection is dated by when Save was first pressed, not by when it arrives. The device
+  sends that time and the zone it was in (`written` on create; the writer may have travelled since), and the server works out
+  the day (`writtenDay` in `services/day.ts`) for `diary_date`, and uses the time as `created_at`. The time is the device's word, so one in the future or more than 30
+  days back counts as now. This is the only way to date an entry other than now; sending it still dates it by then, as always.
+- **One waiting entry a day (D62):** the first such Save moves the copy from `new:diary` to `new:diary:<day>` (Class entries likewise), so
+  + Write on a later day starts another. Writing whose Save was never pressed has no day and carries on. If the day has an entry by
+  the time it arrives, the choice above is offered there.
 - **Opening the app without a connection** is §8.25.
 
 ### 8.25 Opening without a connection (D61, built 2026-12-29)
@@ -1915,4 +1921,5 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D59 | Practices | **Built** (2026-12-28; the team is to look at it): a Diary entry's writer may choose which of 11 practices it touches on, any number, from one list for everyone. Optional, but suggested in the editor and when first sending. Not for Class entries or homework. §8.23 |
 | D60 | Writing kept on the device | **Built** (2026-12-29): editors autosave to the device only (unencrypted), and buttons send to the server, to spare mobile data. A diary entry saved without a connection uploads by itself later. If another device saved the entry meanwhile, the writer chooses: both, this device's or the saved one. Revises F6. §8.24 |
 | D61 | Opening without a connection | **Built** (2026-12-29): a remembered device keeps who is signed in and my own opened entries (unencrypted), so the app opens, reads and writes offline. Never others' entries or comments. Replaced by the server's next answer; deleted on sign-out, when the session has ended, or after 30 days. A switch in Me turns it off. §8.25 |
+| D62 | Dates of entries written offline | **Built** (2026-12-29): an entry saved without a connection keeps the day it was saved on the device, up to 30 days back, and one per day can wait. The one exception to no backdating; it trusts the device's clock. §8.24 |
 | F1–F6 | Frontend decisions | **Agreed**: see FRONTEND.md §11 |

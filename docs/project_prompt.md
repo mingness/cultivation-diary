@@ -177,7 +177,7 @@ a reader (leader, TA or, if shared, classmate) → writes comment draft (invisib
                                                 └ a class admin unpublishes it → back to its writer as a draft
 ```
 - After a diary has been submitted, the owner may keep editing and drafting; course leaders continue to see the **last submitted** version until the owner updates it.
-- **No backdating.** An entry records a thought of the moment, so its date is the day it was created (the writer's own day, §5.5). An entry started on Monday and submitted on Saturday keeps Monday's date; an entry first written on Saturday is dated Saturday. The help text says so.
+- **No backdating.** An entry records a thought of the moment, so its date is the day it was created (the writer's own day, §5.5). An entry started on Monday and submitted on Saturday keeps Monday's date; an entry first written on Saturday is dated Saturday. The help text says so. The one exception (D62): an entry saved without a connection keeps the day it was saved on the device, up to 30 days back, though it is uploaded later.
 
 ### 5.2 Editor (used for diary content and for a course leader's comment)
 - Title input on top; rich-text body: font family, font size, underline, bold, headings (Title, H1–H3), insert local image.

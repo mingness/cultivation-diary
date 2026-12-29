@@ -1,4 +1,5 @@
 /** Opening the app without a connection from what this device keeps (D61), and when it stops keeping it. */
+import { addDays, dayOf, dayStart, deviceTimeZone } from '@diary/shared';
 import type { Page } from '@playwright/test';
 import { clearToday, expect, expectNoAxeViolations, signIn, test } from './fixtures.js';
 
@@ -83,6 +84,67 @@ test('closed and reopened without a connection, the diary can be read and writte
   await next.goto('/diary');
   await expect(next.getByText('Before the trip. On the way.')).toBeVisible();
   await expect(waiting).toBeHidden();
+});
+
+test('entries written offline on two days wait side by side and each keep their day', async ({
+  userPage: page,
+  user,
+  t,
+}) => {
+  await clearToday(user);
+  const zone = deviceTimeZone();
+  const today = dayOf(new Date(), zone);
+  /** The user's Diary entries by day, over the months an offline entry can belong to. */
+  const byDay = async () => {
+    const months = new Set([today.slice(0, 7), addDays(today, -28).slice(0, 7)]);
+    const days = new Map<string, string>();
+    for (const month of months) {
+      const list = await (await page.request.get(`/api/documents/mine?month=${month}`)).json();
+      for (const row of list.documents as { origin: string; diaryDate: string; title: string }[]) {
+        if (row.origin === 'diary') days.set(row.diaryDate, row.title);
+      }
+    }
+    return days;
+  };
+  const used = await byDay();
+  const earlier = Array.from({ length: 27 }, (_, i) => addDays(today, -1 - i)).find(
+    (day) => !used.has(day),
+  )!;
+  const write = async (title: string) => {
+    await page.getByRole('link', { name: t('diary.write') }).click();
+    const field = page.getByLabel(t('editor.title'), { exact: true });
+    await expect(field).toHaveValue('');
+    await field.fill(title);
+    await page.getByRole('button', { name: t('editor.save'), exact: true }).click();
+    await expect(page.getByText(t('copy.queued'))).toBeVisible();
+    await page.getByRole('button', { name: t('common.back') }).click();
+  };
+  await page.goto('/diary');
+  await controlled(page);
+  await page.context().setOffline(true);
+
+  await page.clock.setFixedTime(new Date(dayStart(earlier, zone).getTime() + 8 * 3_600_000));
+  await page.goto('/diary');
+  await write('An earlier day');
+  await page.clock.setFixedTime(new Date());
+  await page.goto('/diary');
+  await write('Today');
+
+  const waiting = page.getByRole('region', { name: t('queue.waiting') }).getByRole('link');
+  await expect(waiting).toHaveText([/^Today/, /^An earlier day/]);
+  // A waiting one opens again, from the list or, for today's, from + Write.
+  await waiting.last().click();
+  await expect(page.getByLabel(t('editor.title'), { exact: true })).toHaveValue('An earlier day');
+  await page.getByRole('button', { name: t('common.back') }).click();
+  await page.getByRole('link', { name: t('diary.write') }).click();
+  await expect(page.getByLabel(t('editor.title'), { exact: true })).toHaveValue('Today');
+  await page.getByRole('button', { name: t('common.back') }).click();
+
+  await page.context().setOffline(false);
+  await expect(waiting).toHaveCount(0);
+  const saved = await byDay();
+  expect(saved.get(earlier)).toBe('An earlier day');
+  expect(saved.get(today)).toBe('Today');
 });
 
 test('signing out without a connection empties the device, and ends the session once there is one', async ({
