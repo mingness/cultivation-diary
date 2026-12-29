@@ -131,6 +131,7 @@ export async function readEntry(ctx: AppContext, reader: Reader, id: string): Pr
     diaryDate: row.diaryDate,
     author,
     title: row.title,
+    practices: row.practices,
     body: openText(
       dek,
       { ciphertext: row.contentCt, nonce: row.contentNonce },

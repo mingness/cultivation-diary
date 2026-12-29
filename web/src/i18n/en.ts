@@ -1043,4 +1043,20 @@ export const en: Messages = {
   'join.wechatStay': 'Continue here anyway',
   'error.invite_closed': 'This invite link was closed or has expired.',
   'error.invite_full': 'This invite link is full.',
+
+  // Practices (D59). The names below are the wording given with the request; don't reword them.
+  'practice.label': 'Practices',
+  'practice.ask': 'Which practices does this entry touch on?',
+  'practice.more': '+ {n} more',
+  'practice.worship_buddhas': 'To Worship the Buddhas',
+  'practice.praise_tathagatas': 'To Praise the Tathagatas',
+  'practice.make_offerings': 'To Extensively Cultivate Making Offerings',
+  'practice.repent_obstacles': 'To Repent of Karmic Obstacles and Reform',
+  'practice.rejoice_in_merit': 'To Follow and Rejoice in Merit and Virtue',
+  'practice.request_dharma_wheel': 'To Request the Turning of the Wheel of Dharma',
+  'practice.beseech_buddhas_remain': 'To Beseech the Buddhas to Remain in the World',
+  'practice.follow_buddhas': 'To Always Follow and Learn from the Buddhas',
+  'practice.conform_with_beings': 'To Constantly Conform with Living Beings',
+  'practice.transfer_merit': 'To Transfer All Merit and Virtue',
+  'practice.bodhi_mind': 'The Bodhi Mind',
 };

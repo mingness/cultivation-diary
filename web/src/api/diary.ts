@@ -19,6 +19,7 @@ import type {
   OpenDocumentList,
   OwnComment,
   OwnDocument,
+  Practice,
   TodayClassEntry,
   TodayEntries,
   TranslateTarget,
@@ -177,6 +178,8 @@ export function storeOwnDocument(queryClient: QueryClient, document: OwnDocument
 export interface EntryContent {
   title: string;
   body: string;
+  /** What a Diary entry touches on (D59); left out for writing that has none. */
+  practices?: readonly Practice[];
 }
 
 export const saveEntry = {

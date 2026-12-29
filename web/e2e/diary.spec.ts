@@ -5,15 +5,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { deviceTimeZone, localDate } from '@diary/shared';
-import {
-  clearToday,
-  expect,
-  sendToLeaders,
-  signIn,
-  test,
-  thisMonth,
-  unusedUsername,
-} from './fixtures.js';
+import { clearToday, expect, signIn, test, thisMonth, unusedUsername } from './fixtures.js';
 
 /** The editor's address once its entry exists on the server (a new one starts at /diary/new/edit). */
 const SAVED = /\/diary\/[0-9a-f-]{36}\/edit$/;
@@ -61,7 +53,7 @@ test.beforeEach(async ({ user }, testInfo) => {
   if (!testInfo.tags.includes('@every')) await clearToday(user);
 });
 
-test('write and save, send to the leaders, then publish changes with the earlier version kept', async ({
+test('write and save, send to the leaders with practices, then publish changes with the earlier version kept', async ({
   userPage: page,
   t,
 }) => {
@@ -84,10 +76,30 @@ test('write and save, send to the leaders, then publish changes with the earlier
   // The first save creates the entry and gives the editor its own address, without losing anything.
   await expect(page).toHaveURL(SAVED);
   await expect(save).toBeDisabled();
-  await sendToLeaders(page, t);
+  // The list of practices (D59) is open in the page from the start. None chosen: the confirmation suggests them, with Send still in view below the list. Checked here,
+  // not in a test of its own, because the student's first sends are capped at 10 a day.
+  const picker = page.getByRole('region', { name: t('practice.label') });
+  await expect(picker.getByLabel(t('practice.worship_buddhas'))).toBeVisible();
+  await page.getByRole('radio', { name: t('audience.leaders'), exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: t('audience.sendTitle') });
+  await confirm.getByLabel(t('practice.worship_buddhas')).check();
+  await confirm.getByLabel(t('practice.bodhi_mind')).check();
+  await expect(confirm.getByRole('button', { name: t('audience.send') })).toBeInViewport();
+  await confirm.getByRole('button', { name: t('audience.send') }).click();
   await expect(page.getByText(t('editor.submitted'))).toBeVisible();
   await expect(page.getByRole('button', { name: t('editor.saveForLater') })).toBeDisabled();
   await expect(update).toBeDisabled();
+  // Folded, the editor's own list shows just the choices.
+  await picker.getByText(t('practice.label'), { exact: true }).click();
+  await expect(picker.getByRole('listitem')).toHaveText([
+    t('practice.worship_buddhas'),
+    t('practice.bodhi_mind'),
+  ]);
+  await picker.getByText(t('practice.label'), { exact: true }).click();
+  await picker.getByLabel(t('practice.make_offerings')).check();
+  await picker.getByLabel(t('practice.transfer_merit')).check();
+  // Changing them is an unpublished change like any other.
+  await expect(update).toBeEnabled();
   await editorBody(page).click();
   await page.keyboard.press('End');
   await page.keyboard.type(' More.');
@@ -104,6 +116,10 @@ test('write and save, send to the leaders, then publish changes with the earlier
   const item = page.getByRole('listitem').filter({ hasText: title });
   await item.scrollIntoViewIfNeeded();
   await expect(item).toContainText(t('chip.visibleLeaders'));
+  const practices = item.getByRole('list', { name: t('practice.label') }).getByRole('listitem');
+  await expect(practices).toHaveCount(3);
+  await item.getByRole('button', { name: t('practice.more', { n: 1 }) }).click();
+  await expect(practices).toHaveCount(4);
   // One Diary entry a day (D43): the write button now opens this one.
   await page.getByRole('link', { name: t('diary.editToday') }).click();
   await expect(page).toHaveURL(SAVED);

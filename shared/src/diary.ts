@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { Access, ShareScope } from './roles.js';
 import { ENTRY_LIMITS } from './limits.js';
+import { Practice, PRACTICES } from './practices.js';
 
 export const DocumentTitle = z.string().trim().max(ENTRY_LIMITS.titleChars);
 /** Rich text from the editor. The server sanitises it; anything outside the editor's allowlist is dropped. */
@@ -18,9 +19,16 @@ export type Origin = z.infer<typeof Origin>;
 export const WriteOrigin = z.enum(['diary', 'class']);
 export type WriteOrigin = z.infer<typeof WriteOrigin>;
 
+/**
+ * The practices a Diary entry touches on (D59), any number. Ignored for Class entries and homework responses. Apps
+ * installed before it leave it out, which keeps what is saved.
+ */
+const ChosenPractices = z.array(Practice).max(PRACTICES.length).optional();
+
 export const CreateDocumentRequest = z.object({
   title: DocumentTitle.default(''),
   body: DocumentBody.default(''),
+  practices: ChosenPractices,
   /** Written in the Diary or in Class (D43); ignored for a homework response, whose origin is `homework`. */
   origin: WriteOrigin.default('diary'),
   /** The class a Class entry is written in (D53); the writer's only class if left out. Ignored otherwise. */
@@ -33,7 +41,11 @@ export const CreateDocumentRequest = z.object({
 export const EntryHomework = z.object({ id: z.uuid(), title: z.string() }).nullable();
 export type EntryHomework = z.infer<typeof EntryHomework>;
 
-export const SaveDocumentRequest = z.object({ title: DocumentTitle, body: DocumentBody });
+export const SaveDocumentRequest = z.object({
+  title: DocumentTitle,
+  body: DocumentBody,
+  practices: ChosenPractices,
+});
 
 export const DocumentIdParams = z.object({ id: z.uuid() });
 
@@ -93,11 +105,25 @@ export const OwnDocument = z.object({
   /** The homework prompt it answers (D41); null for an ordinary entry. */
   homeworkId: z.uuid().nullable(),
   /** What leaders currently see; null until the first 提交. */
-  submitted: z.object({ title: z.string(), body: z.string(), at: z.iso.datetime() }).nullable(),
+  submitted: z
+    .object({
+      title: z.string(),
+      body: z.string(),
+      practices: z.array(Practice),
+      at: z.iso.datetime(),
+    })
+    .nullable(),
   /** When it was first submitted, for its date in Class; null until then. */
   postedAt: z.iso.datetime().nullable(),
   /** The owner's working copy, if it differs from what was submitted; null when there's nothing pending. */
-  draft: z.object({ title: z.string(), body: z.string(), savedAt: z.iso.datetime() }).nullable(),
+  draft: z
+    .object({
+      title: z.string(),
+      body: z.string(),
+      practices: z.array(Practice),
+      savedAt: z.iso.datetime(),
+    })
+    .nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -215,6 +241,8 @@ export const LeaderEntryView = z.object({
   author: EntryAuthor,
   title: z.string(),
   body: z.string(),
+  /** The practices it touches on (D59), as last submitted. */
+  practices: z.array(Practice),
   /** When it was first submitted; the app dates the entry by it, in the reader's own zone. */
   postedAt: z.iso.datetime(),
   submittedAt: z.iso.datetime(),
@@ -236,6 +264,8 @@ export const ReaderEntryView = z.object({
   author: EntryAuthor,
   title: z.string(),
   body: z.string(),
+  /** The practices it touches on (D59), as last submitted. */
+  practices: z.array(Practice),
   /** When it was first submitted; the app dates the entry by it, in the reader's own zone. */
   postedAt: z.iso.datetime(),
   submittedAt: z.iso.datetime(),

@@ -126,6 +126,7 @@ export * from './admin.js';
 export * from './activity.js';
 export * from './limits.js';
 export * from './warning-levels.js';
+export * from './practices.js';
 export * from './diary.js';
 export * from './classes.js';
 export * from './invites.js';

@@ -161,6 +161,67 @@ describe('lifecycle (spec §5.1, §5.2)', () => {
   });
 });
 
+describe('practices (D59)', () => {
+  const put = (who: Who, id: string, action: 'draft' | 'submit', payload: object) =>
+    t.app.inject({
+      method: action === 'draft' ? 'PUT' : 'POST',
+      url: `/api/documents/${id}/${action}`,
+      headers: as(who),
+      payload: { title: 'p', body: '<p>x</p>', ...payload },
+    });
+
+  it('wait in the draft until published, like the title, and tapping order is no change', async () => {
+    const w = await writer();
+    const leader = await writer('COURSE_LEADER');
+    const seenByLeader = async () => (await read(leader, id)).json().practices as string[];
+    const { id } = doc(await create(w, { title: 'p', body: '<p>x</p>' }));
+    const sent = doc(
+      await put(w, id, 'submit', { practices: ['bodhi_mind', 'worship_buddhas', 'bodhi_mind'] }),
+    );
+    expect(sent.submitted?.practices).toEqual(['worship_buddhas', 'bodhi_mind']);
+    const reordered = await put(w, id, 'draft', { practices: ['bodhi_mind', 'worship_buddhas'] });
+    expect(doc(reordered).state).toBe('submitted');
+
+    const pending = doc(await put(w, id, 'draft', { practices: ['transfer_merit'] }));
+    expect(pending.state).toBe('submitted_with_draft');
+    expect(pending.draft?.practices).toEqual(['transfer_merit']);
+    expect(await seenByLeader()).toEqual(['worship_buddhas', 'bodhi_mind']);
+
+    // Publishing them alone is a change, but history keeps text only.
+    await put(w, id, 'submit', { practices: ['transfer_merit'] });
+    expect(await seenByLeader()).toEqual(['transfer_merit']);
+    const versions = await t.app.inject({
+      method: 'GET',
+      url: `/api/documents/${id}/versions`,
+      headers: as(w),
+    });
+    expect(versions.json().versions).toEqual([]);
+
+    // Removing them all is a choice too, unlike leaving them out.
+    expect(doc(await put(w, id, 'submit', { practices: [] })).submitted?.practices).toEqual([]);
+  });
+
+  it('survive an app from before them, which sends none, and taking the entry back', async () => {
+    const w = await writer();
+    const { id } = doc(await create(w, { title: 'p', practices: ['make_offerings'] }));
+    expect(doc(await submit(w, id, 'p', '<p>old</p>')).submitted?.practices).toEqual([
+      'make_offerings',
+    ]);
+    await put(w, id, 'draft', { practices: ['follow_buddhas'] });
+    expect(doc(await draft(w, id, 'p', '<p>older</p>')).draft?.practices).toEqual([
+      'follow_buddhas',
+    ]);
+    expect(doc(await withdraw(w, id)).draft?.practices).toEqual(['follow_buddhas']);
+  });
+
+  it('are for Diary entries only: a Class entry keeps none', async () => {
+    const w = await writer();
+    const { id } = doc(await create(w, { title: 'c', origin: 'class', practices: ['bodhi_mind'] }));
+    const posted = doc(await put(w, id, 'submit', { practices: ['bodhi_mind'] }));
+    expect(posted.submitted?.practices).toEqual([]);
+  });
+});
+
 describe('history versions (spec §5.2)', () => {
   it('keeps the newest 3 earlier versions, newest first', async () => {
     const w = await writer();

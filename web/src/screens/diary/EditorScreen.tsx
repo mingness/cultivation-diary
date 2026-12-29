@@ -22,9 +22,11 @@ import {
   ENTRY_LIMITS,
   ErrorCode,
   isClassAdmin,
+  samePractices,
   visibleCharCount,
   type Access,
   type EntryHomework,
+  type Practice,
   type WriteOrigin,
 } from '@diary/shared';
 import { useAnnouncement } from '../../api/announcements.js';
@@ -51,6 +53,7 @@ import { useAnyUnsaved, useReportUnsaved } from '../../lib/unsaved.js';
 import { formatDateTime, formatTime } from '../../lib/dates.js';
 import { readToolbarState, Toolbar, usePhotoInsert, type EditorMessage } from './editorParts.js';
 import { HistorySheet } from './HistorySheet.js';
+import { PracticePicker } from './Practices.js';
 import { counterTone, editorButtons } from './rules.js';
 import { contentExtensions, countImages } from './schema.js';
 import { EditorVoiceNotes } from './VoiceNotes.js';
@@ -193,9 +196,18 @@ function EntryEditor({
   const location = useLocation();
   const queryClient = useQueryClient();
 
-  const start = initial?.draft ?? initial?.submitted ?? { title: homework?.title ?? '', body: '' };
+  const start = initial?.draft ??
+    initial?.submitted ?? {
+      title: homework?.title ?? '',
+      body: '',
+      practices: [],
+    };
   const [server, setServer] = useState<ServerState>(() => serverStateOf(initial));
   const [title, setTitle] = useState(start.title);
+  // Only Diary entries have practices (D59); a response whose prompt was deleted is still a response.
+  const takesPractices = origin === 'diary' && !homework && initial?.origin !== 'homework';
+  const [practices, setPractices] = useState<readonly Practice[]>(start.practices);
+  const [savedPractices, setSavedPractices] = useState<readonly Practice[]>(start.practices);
   const [status, setStatus] = useState<SaveStatus>(() => ({
     kind: 'idle',
     at: initial?.draft?.savedAt ?? initial?.submitted?.at ?? null,
@@ -272,7 +284,10 @@ function EntryEditor({
   // A TA's own entries go to the leaders, like a student's (D41); only a leader's go to "the other leaders".
   const isLeader = session?.status === 'ready' && session.me.highestRole === 'COURSE_LEADER';
 
-  const dirty = (view?.bodyChanged ?? false) || title !== savedTitle;
+  const dirty =
+    (view?.bodyChanged ?? false) ||
+    title !== savedTitle ||
+    !samePractices(practices, savedPractices);
   useReportUnsaved(dirty);
   // A recording not yet kept or discarded (the recorder reports it) also holds the user here.
   const anyUnsaved = useAnyUnsaved();
@@ -299,11 +314,13 @@ function EntryEditor({
       busy.current = true;
       const doc = editor.state.doc;
       const sentTitle = title;
+      const sentPractices = practices;
       // A homework response has no title of its own: it carries its prompt's, kept current on every save, so
       // lists elsewhere (All my writing, review) still say what it answers.
       const content: EntryContent = {
         title: (homework ? homework.title : sentTitle).trim(),
         body: editor.getHTML(),
+        ...(takesPractices ? { practices: sentPractices } : {}),
       };
       setStatus({ kind: 'saving' });
       setMessage(null);
@@ -332,6 +349,7 @@ function EntryEditor({
         }
         savedDoc.current = doc;
         setSavedTitle(sentTitle);
+        setSavedPractices(sentPractices);
         setServer({
           id: saved.id,
           datedAt: saved.postedAt ?? saved.createdAt,
@@ -527,6 +545,8 @@ function EntryEditor({
         ensureEntry={() => (server.id ? Promise.resolve(server.id) : persist('draft'))}
       />
 
+      {takesPractices && <PracticePicker chosen={practices} onChange={setPractices} />}
+
       {origin === 'class' && !homework ? (
         <ClassPostControl
           documentId={server.id}
@@ -550,6 +570,7 @@ function EntryEditor({
           canSend={buttons.canSend}
           send={({ quiet }) => persist('submit', { quiet })}
           homework={homework !== null}
+          practices={takesPractices ? { chosen: practices, onChange: setPractices } : null}
         />
       )}
 

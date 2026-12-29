@@ -1082,4 +1082,20 @@ export const vi: Messages = {
   'join.wechatStay': 'Vẫn tiếp tục ở đây', // D55, for the reviewer
   'error.invite_closed': 'Liên kết mời này đã đóng hoặc hết hạn.', // D55, for the reviewer
   'error.invite_full': 'Liên kết mời này đã đủ người.', // D55, for the reviewer
+
+  // Practices (D59). The names below are the wording given with the request; don't reword them.
+  'practice.label': 'Pháp tu', // D59, for the reviewer
+  'practice.ask': 'Bài này nói đến những pháp tu nào?', // D59, for the reviewer
+  'practice.more': '+ {n} pháp tu nữa', // D59, for the reviewer
+  'practice.worship_buddhas': 'Lễ kính chư Phật',
+  'practice.praise_tathagatas': 'Xưng tán Như Lai',
+  'practice.make_offerings': 'Quảng tu cúng dường',
+  'practice.repent_obstacles': 'Sám hối nghiệp chướng',
+  'practice.rejoice_in_merit': 'Tùy hỷ công đức',
+  'practice.request_dharma_wheel': 'Thỉnh chuyển Pháp luân',
+  'practice.beseech_buddhas_remain': 'Thỉnh Phật trụ thế',
+  'practice.follow_buddhas': 'Thường tùy Phật học',
+  'practice.conform_with_beings': 'Hằng thuận chúng sanh',
+  'practice.transfer_merit': 'Phổ giai hồi hướng',
+  'practice.bodhi_mind': 'Tâm Bồ-đề',
 };

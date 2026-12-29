@@ -197,6 +197,10 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
 - **Limits reached:** a notice names the limit and when it resets ("at 4 am", the user's own day, D45); the text
   stays in the editor. New entries have no notice: once the day's entry exists, + New (or a class's + Write) reads Today's entry, and a class that has the
   day's entry is greyed out in the who-can-read choice (D43).
+- **Practices (D59, Diary entries only):** a section above the who-can-read choice asks "Which practices does this entry
+  touch on?" and lists all 11 in the page, one per row (two columns where they fit). It is open at first, so it can't be
+  missed, and folds to the choices; an entry that already has some opens folded. When none are chosen, the first send's confirmation
+  has the list too, in a box that scrolls so Send stays in view; it is never required. Publishing changes doesn't ask.
 - **誰可以閱讀 (D37, replaces the share checkbox and the 提交 button):** three radio choices, side by side
   while they fit: 只有我 / 導師 (其他導師 on a leader's own entry) / 導師和同班學員, with a muted line saying
   what the choice means. A choice takes effect at once: 導師 from 只有我 asks "交給導師閱讀？" and sends the
@@ -230,6 +234,8 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
   author for non-owners, the chips, and the date at the right. The chips saying who can read it read as a phrase ("Visible to: only me",
   "Visible to: leaders", "Visible to: leaders and class"; 只有我看得到 / 導師看得到 / 導師和同班看得到). Then
   the body. No comment count in the header: the comments' own line gives it.
+- **Practices (D59):** quiet chips under the header, in the reader's language: the first three, then "+ 8 more". No counts
+  across entries.
 - **Translation:** one small button at the right (low-key, 2026-10-15) that translates into the interface language (翻譯成中文 / Translate into English / Dịch sang tiếng Việt; D34, 2026-11-13), with the result shown as plain text below it. When the server
   has no translation provider (`GET /api/me` → `features.translation: false`), the buttons are greyed out.
 - **Voice notes (D35):** under the body, one compact player per note (play/pause, elapsed / length). The audio

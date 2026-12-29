@@ -997,4 +997,20 @@ export const zhHans: Messages = {
   'join.wechatStay': '仍在这里继续',
   'error.invite_closed': '这个邀请链接已关闭或过期。',
   'error.invite_full': '这个邀请链接的名额已满。',
+
+  // Practices (D59). The names below are the wording given with the request; don't reword them.
+  'practice.label': '修持', // D59, for the reviewer
+  'practice.ask': '这篇笔记谈到哪些修持？', // D59, for the reviewer
+  'practice.more': '还有 {n} 项', // D59, for the reviewer
+  'practice.worship_buddhas': '礼敬诸佛',
+  'practice.praise_tathagatas': '称赞如来',
+  'practice.make_offerings': '广修供养',
+  'practice.repent_obstacles': '忏悔业障',
+  'practice.rejoice_in_merit': '随喜功德',
+  'practice.request_dharma_wheel': '请转法轮',
+  'practice.beseech_buddhas_remain': '请佛住世',
+  'practice.follow_buddhas': '常随佛学',
+  'practice.conform_with_beings': '恒顺众生',
+  'practice.transfer_merit': '普皆回向',
+  'practice.bodhi_mind': '菩提心',
 };
