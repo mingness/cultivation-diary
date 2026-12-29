@@ -2,15 +2,17 @@
 import type { ReactNode } from 'react';
 import { ApiError } from '../api/client.js';
 import { useT } from '../i18n/index.js';
+import { useOnline } from '../lib/online.js';
 import { Button } from './Button.js';
 import { shortRef } from './Notice.js';
 import styles from './States.module.css';
 
 export function LoadingState() {
   const t = useT();
+  const online = useOnline();
   return (
     <div className={styles.state} role="status">
-      <p>{t('app.loading')}</p>
+      <p>{t(online ? 'app.loading' : 'state.offline')}</p>
     </div>
   );
 }

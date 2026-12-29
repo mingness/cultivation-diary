@@ -8,7 +8,13 @@ import {
 } from '../src/screens/diary/rules.js';
 import { FONTS, fontKeyOf, sizeKeyOf } from '../src/screens/diary/schema.js';
 
-const base = { dirty: false, busy: false, submittedOnce: false, pendingDraft: false, chars: 10 };
+const base = {
+  dirty: false,
+  busy: false,
+  submittedOnce: false,
+  pendingDraft: false,
+  chars: 10,
+};
 
 describe('editorButtons (spec §5.2, D37)', () => {
   it('before sending, offers only 儲存, on with a change', () => {

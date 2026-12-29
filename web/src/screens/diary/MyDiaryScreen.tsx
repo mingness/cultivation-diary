@@ -9,6 +9,8 @@
  */
 import { useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { failedToLoad } from '../../api/client.js';
+import { FROM_DEVICE } from '../../api/kept.js';
 import { useMyDocuments, useToday, type MyDocumentRow } from '../../api/diary.js';
 import { buttonClass } from '../../components/Button.js';
 import { SegmentedControl } from '../../components/Field.js';
@@ -17,8 +19,10 @@ import { MonthNav } from '../../components/MonthNav.js';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.js';
 import { useToast } from '../../components/Toast.js';
 import { useI18n } from '../../i18n/index.js';
+import { useOnline } from '../../lib/online.js';
 import { EntryFeed } from './EntryFeed.js';
 import { useMonthParam } from './useMonth.js';
+import { WaitingEntries } from './WaitingEntries.js';
 import styles from './lists.module.css';
 
 /** What changed between two polls of the same month: a new entry, or a comment the owner hasn't seen. */
@@ -41,6 +45,7 @@ export function MyDiaryScreen() {
   const [month, setMonth] = useMonthParam();
   const [params, setParams] = useSearchParams();
   const show: Show = params.get('show') === 'all' ? 'all' : 'entries';
+  const online = useOnline();
   const query = useMyDocuments(month);
   const todays = useToday().data?.diary ?? null;
   const rows = query.data?.documents.filter((row) => show === 'all' || row.origin === 'diary');
@@ -49,14 +54,15 @@ export function MyDiaryScreen() {
   const last = useRef<{ month: string; rows: readonly MyDocumentRow[] } | null>(null);
   useEffect(() => {
     const rows = query.data?.documents;
-    if (!rows) return;
+    // Nor does the server catching up with what this device kept (D61).
+    if (!rows || query.dataUpdatedAt === FROM_DEVICE) return;
     if (last.current?.month === month) {
       const news = newsBetween(last.current.rows, rows);
       if (news.newComment) toast.show(t('diary.newComment'));
       else if (news.newEntry) toast.show(t('diary.newEntry'));
     }
     last.current = { month, rows };
-  }, [query.data, month, toast, t]);
+  }, [query.data, query.dataUpdatedAt, month, toast, t]);
 
   return (
     <div className={styles.page}>
@@ -68,6 +74,7 @@ export function MyDiaryScreen() {
         <Icon name="pen" />
         {t(todays ? 'diary.editToday' : 'diary.write')}
       </Link>
+      <WaitingEntries />
       <SegmentedControl<Show>
         legend={t('diary.show')}
         name="diary-show"
@@ -81,9 +88,10 @@ export function MyDiaryScreen() {
         }
       />
       <MonthNav month={month} onChange={setMonth} />
+      {!online && query.data && <p className={styles.offline}>{t('diary.offline')}</p>}
       {query.isPending ? (
         <LoadingState />
-      ) : query.isError ? (
+      ) : failedToLoad(query) ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : !rows || rows.length === 0 ? (
         <EmptyState title={t(show === 'all' ? 'diary.emptyAll' : 'diary.empty')} />

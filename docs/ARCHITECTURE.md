@@ -558,7 +558,7 @@ any submitted entry, their own included, and the review lists include their own 
 
 Designed in `docs/FRONTEND.md`: role-based tab bar on phones and top bar on desktop; a read view before the
 editor (F1); cards on phones and tables on desktop (F2); a 取消開放 button for leaders (F3, revised by D29);
-traditional characters throughout (F5); no offline writing in v1 (F6).
+traditional characters throughout (F5); unsaved writing is kept on the device (F6, revised by D60, §8.24).
 
 ### 8.5 报数
 
@@ -1345,6 +1345,60 @@ A Diary entry's writer can say which practices it touches on: Samantabhadra's te
 - **Older installed apps** leave `practices` out of a save, which keeps the writer's newest choice.
 - **No counts** or totals anywhere (D48). Filtering by practice isn't built.
 
+### 8.24 Writing kept on the device (D60, built 2026-12-29)
+
+So that a dead battery or lost mobile data doesn't take what was just written, and an entry can be written while travelling.
+
+- **Autosave is to the device only**, in the diary, announcement and comment editors: about a second after a change (5 with
+  photos) and when the app goes to the background, to the browser's IndexedDB (`web/src/lib/deviceCopy.ts`, through
+  `useDeviceCopy`). Only the buttons send anything to the server: automatic saves would use up mobile data. So unsaved writing
+  isn't on the writer's other devices.
+- **A copy is deleted** by saving, "Leave without saving", Cancel on a comment, and signing out (Me asks first). One nobody came back
+  for goes after 30 days.
+- **The trade-off (agreed):** the copy isn't encrypted, so someone with the unlocked device and developer tools could read it.
+  It is kept under its writer's ID, so another person signing in is never shown it. The service worker still caches no API replies.
+- **Save without a connection** on a diary entry queues it (`queued` on the copy). The open editor, or `UploadQueue` from any other
+  screen, uploads it as a draft when the connection returns; the app has to be open. Sending, posting and publishing are never
+  queued: they reach other people, so their writer presses them online. Announcements and comments aren't queued either;
+  they are kept, and need Save again.
+- **Two devices:** a save carries `base`, the saved version it was written on. If the entry was saved from elsewhere since with other
+  content, the server refuses with 409 `entry_changed`, and the app shows the choice: keep both (one below the other), this
+  device's, or the saved one. No automatic merging. The same content passes, as that is a save whose answer got lost. A
+  new entry refused because today's exists takes its text along to that entry in the same way. Apps from before leave `base` out and
+  overwrite as before.
+- **Dates (D62):** a new entry saved without a connection is dated by when Save was first pressed, not by when it arrives. The device
+  sends that time and the zone it was in (`written` on create; the writer may have travelled since), and the server works out
+  the day (`writtenDay` in `services/day.ts`) for `diary_date`, and uses the time as `created_at`. The time is the device's word, so one in the future or more than 30
+  days back counts as now. This is the only way to date an entry other than now; sending it still dates it by then, as always.
+- **One waiting entry a day (D62):** the first such Save moves the copy from `new:diary` to `new:diary:<day>` (Class entries likewise), so
+  + Write on a later day starts another. Writing whose Save was never pressed has no day and carries on. If the day has an entry by
+  the time it arrives, the choice above is offered there.
+- **Opening the app without a connection** is §8.25.
+
+### 8.25 Opening without a connection (D61, built 2026-12-29)
+
+So that someone travelling can open the app, read their own diary and write, although the phone has closed it.
+
+- **What is kept** (`web/src/api/kept.ts`, IndexedDB `diary-kept`): the last `/api/me` answer, without the CSRF token and issued
+  codes, and my own month lists and entries as I open them. It follows the query cache, so the server's next answer replaces
+  it and nothing extra is downloaded. Never classmates' entries, the class, admin pages, or others' comments on my entries:
+  those are other people's words, and they may take them back. At most 60 entries, the last fetched.
+- **When:** only on a device signed in with "Remember this device" (`remembered` in `/api/me`), and while "Keep my diary on this
+  device" in Me is on (the default). Turning it off deletes what is kept.
+- **Opening:** the app starts from the kept session at once and asks `/api/me` meanwhile, then again when the connection
+  returns and every 30 s. It only opens the app: the session cookie still decides every request. The first change waits
+  for that answer, as it brings the CSRF token. Kept entries show until the server's arrive; the editor first gives the
+  server 4 s, so writing doesn't start on an old version (`base`, §8.24, catches it if it does).
+- **Deleted** by signing out, by the server saying nobody is signed in (expired, signed out from another device, locked), by
+  someone else signing in, and after 30 days without reaching the server, when the app is next opened. Writing not yet uploaded is
+  apart from it (§8.24) and stays for the same person's next sign-in, except after signing out here.
+- **Signing out without a connection** shows the sign-in page at once and remembers to end the session on the server when it
+  can be reached (`finishSignOut`); until then the app never opens as that person again.
+- **The trade-off (agreed):** nothing kept is encrypted, and a device signed out from elsewhere keeps its copy until it next
+  reaches the server. Encrypting it would need a key on the same device, or a PIN at each opening.
+- **Changes never wait** for a connection by themselves (`networkMode: 'always'` for mutations): they fail at once and say so. Only a
+  diary entry's Save is queued.
+
 ### 8.8 Android fallback (only if D10 says so)
 
 A minimal Kotlin WebView that loads the **remote** HTTPS site, not bundled assets. The site updates itself as
@@ -1865,4 +1919,7 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D57 | Serverless hosting | **Agreed** (2026-12-28; Phase O): a new deployment on AWS Lambda Web Functions in the EU, with dev and prod databases at Neon, starting empty. The EC2 server stays and its data isn't moved. Sign-in limits move to the database, sign-in emails go through a jobs function, alert emails go out every 15 minutes there, and the AWS SDK becomes a runtime dependency. §8.22 |
 | D58 | Simplified Chinese | **Built** (2026-12-28; wording for review): a fourth interface language beside 繁體中文, also for sign-in emails and as a translation target. English stays the default; alert email unchanged. §8.10 |
 | D59 | Practices | **Built** (2026-12-28; the team is to look at it): a Diary entry's writer may choose which of 11 practices it touches on, any number, from one list for everyone. Optional, but suggested in the editor and when first sending. Not for Class entries or homework. §8.23 |
+| D60 | Writing kept on the device | **Built** (2026-12-29): editors autosave to the device only (unencrypted), and buttons send to the server, to spare mobile data. A diary entry saved without a connection uploads by itself later. If another device saved the entry meanwhile, the writer chooses: both, this device's or the saved one. Revises F6. §8.24 |
+| D61 | Opening without a connection | **Built** (2026-12-29): a remembered device keeps who is signed in and my own opened entries (unencrypted), so the app opens, reads and writes offline. Never others' entries or comments. Replaced by the server's next answer; deleted on sign-out, when the session has ended, or after 30 days. A switch in Me turns it off. §8.25 |
+| D62 | Dates of entries written offline | **Built** (2026-12-29): an entry saved without a connection keeps the day it was saved on the device, up to 30 days back, and one per day can wait. The one exception to no backdating; it trusts the device's clock. §8.24 |
 | F1–F6 | Frontend decisions | **Agreed**: see FRONTEND.md §11 |

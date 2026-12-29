@@ -23,6 +23,7 @@ export const zhHant = {
   'state.crashed': '發生了錯誤',
   'state.crashedDetail': '請重新載入頁面。如果問題持續，請把錯誤代碼告訴管理員。',
   'state.reload': '重新載入',
+  'state.offline': '目前沒有連線，恢復連線後會自動載入。',
 
   'auth.password': '密碼',
   'auth.showPassword': '顯示密碼',
@@ -120,6 +121,7 @@ export const zhHant = {
   'diary.editToday': '編輯今天的日記',
   'diary.today': '今天的筆記',
   'diary.empty': '這個月還沒有筆記',
+  'diary.offline': '顯示的是保留在此裝置上的筆記。恢復連線前，可能看不到批注。',
   'diary.emptyAll': '這個月還沒有寫任何東西',
   'diary.show': '顯示',
   'diary.showEntries': '日記',
@@ -278,6 +280,8 @@ export const zhHant = {
   'status.saving': '儲存中…',
   'status.dirty': '未儲存的修改',
   'status.offline': '離線，稍後再試',
+  'status.onDevice': '尚未儲存，已保留在此裝置',
+  'status.queued': '已存在此裝置，等待上傳',
   'status.failed': '未能儲存',
 
   'limit.submit': '今天送出的筆記已達 {max} 篇的上限。',
@@ -296,6 +300,26 @@ export const zhHant = {
   'leave.save': '儲存並離開',
   'leave.discard': '不儲存，直接離開',
   'leave.stay': '繼續編輯',
+
+  // Writing kept on the device while the server doesn't have it (D60).
+  'copy.offline': '目前沒有連線，尚未儲存。你的文字保留在此裝置上，恢復連線後請再按一次「儲存」。',
+  'copy.restored': '已找回 {time} 的文字，目前只保留在此裝置上。請按「儲存」。',
+  'copy.title': '這篇文字有兩個版本',
+  'copy.body': '此裝置上有 {time} 尚未儲存的文字，與已儲存的內容不同。開頭是：',
+  'copy.both': '兩者都保留',
+  'copy.device': '使用此裝置的',
+  'copy.saved': '使用已儲存的',
+  'copy.logoutTitle': '要登出並刪除尚未儲存的文字嗎？',
+  'copy.logoutBody':
+    '此裝置上有尚未儲存到你帳戶的文字，登出後會刪除。若要保留，請先重新打開並按「儲存」。',
+  'copy.logout': '登出並刪除',
+  'copy.queued': '目前沒有連線。你的筆記已存在此裝置上，恢復連線後會自動上傳。你可以離開此頁。',
+  'copy.leftKept': '已保留在此裝置上。在這裡重新打開即可繼續。',
+  'queue.saved': '你的筆記已上傳。',
+  'queue.needsYou':
+    '此裝置上有一篇筆記無法上傳，因為已有較新的版本或超出限制。請打開並選擇要保留的內容。',
+  'queue.open': '打開',
+  'queue.waiting': '等待上傳',
 
   'history.title': '歷史版本',
   'history.empty': '還沒有歷史版本。每次「發佈修改」時，之前的版本會保存在這裡（最多 3 個）。',
@@ -654,6 +678,9 @@ export const zhHant = {
   'account.thisDevice': '這部裝置',
   'account.remembered': '記住此裝置',
   'account.lastUsed': '最近使用 {time}',
+  'account.keepDiary': '在此裝置上保留我的日記',
+  'account.keepDiaryHint':
+    '沒有連線時，也能打開程式並閱讀自己的筆記。與他人共用的裝置請關閉：能解鎖裝置的人都可能讀到。',
   'account.signOutDevice': '登出',
   'account.signOutDeviceLabel': '登出 {device}',
   'account.signedOutDevice': '已登出該裝置。',
@@ -714,7 +741,7 @@ export const zhHant = {
   'countAdmin.status.ok': '成功',
   'countAdmin.status.failed': '失敗',
 
-  'pwa.offline': '目前離線。連線恢復前，不能儲存或載入新的內容。',
+  'pwa.offline': '目前離線。你仍可書寫，其他功能需要連線。',
   'pwa.update': '新版本可用。',
   'pwa.reload': '重新載入',
   'install.title': '加到手機主畫面',
@@ -789,6 +816,7 @@ export const zhHant = {
   'error.homework_answered': '你已經回應過這份作業，已為你打開。',
   'error.day_has_entry': '你今天已經有這篇筆記，已為你打開。',
   'error.day_has_shared_entry': '那一天你已經有一篇筆記在那裡。',
+  'error.entry_changed': '你打開這篇筆記之後，它已在另一台裝置上儲存過。',
   'error.comment_unpublished': '班級管理者已撤下這則批注。修改後才能再次送出。',
   'error.invalid_credentials': '用戶名、密碼或登入碼不正確，或帳戶已鎖定。',
   'error.captcha_failed': '驗證碼答案不正確或已過期，已換一個新的驗證碼。',

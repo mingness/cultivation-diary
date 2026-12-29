@@ -141,6 +141,16 @@ describe('password change', () => {
 });
 
 describe('signed-in devices', () => {
+  it('says whether this one is remembered, as only then may the app keep a diary on it (D61)', async () => {
+    const { username } = await account();
+    const remembered = async (options?: { remember: boolean }) => {
+      const signin = await login(t.app, username, TEST_PASSWORD, options);
+      return (await call(signin, 'GET', '/api/me')).json().remembered;
+    };
+    expect(await remembered({ remember: true })).toBe(true);
+    expect(await remembered()).toBe(false);
+  });
+
   it('lists my live sessions with this one marked, and signs out one at a time', async () => {
     const { username } = await account();
     const here = await login(t.app, username);

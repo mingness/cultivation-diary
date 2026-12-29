@@ -11,6 +11,7 @@ import { useSession } from '../../api/session.js';
 import { Button } from '../../components/Button.js';
 import { Icon } from '../../components/Icon.js';
 import { useT } from '../../i18n/index.js';
+import { useFindCopy } from '../../components/useDeviceCopy.js';
 import { CommentBox } from '../review/CommentEditor.js';
 import { CommentList, UnpublishButton, type ListedComment } from './CommentList.js';
 import styles from './CommentList.module.css';
@@ -32,6 +33,14 @@ export function OwnerComments({
   const { save, remove } = useOwnComments(entry.id);
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+
+  const nameOf = (id: string) => `comment:${entry.id}:${id}`;
+  // Writing this device kept (D60) opens its editor again.
+  const sentOnes = entry.ownComments.filter((c) => c.state === 'submitted');
+  useFindCopy(
+    editable && entry.submitted ? [nameOf('new'), ...sentOnes.map((c) => nameOf(c.id))] : [],
+    (name) => (name === nameOf('new') ? setAdding(true) : setEditing(name.split(':')[2] ?? null)),
+  );
 
   const me = session?.status === 'ready' ? session.me : null;
   const myName = me ? shownName(me.profile, me.username) : null;
@@ -80,6 +89,7 @@ export function OwnerComments({
           {changing && (
             <CommentBox
               key={changing.id}
+              name={nameOf(changing.id)}
               saved={changing}
               startOpen
               save={(input) => save.mutateAsync({ commentId: changing.id, ...input })}
@@ -95,6 +105,7 @@ export function OwnerComments({
             .map((c) => (
               <CommentBox
                 key={c.id}
+                name={nameOf(c.id)}
                 saved={c}
                 save={(input) => save.mutateAsync({ commentId: c.id, ...input })}
                 onDelete={() => remove.mutateAsync(c.id).then(() => undefined)}
@@ -103,6 +114,7 @@ export function OwnerComments({
           {sent &&
             (adding ? (
               <CommentBox
+                name={nameOf('new')}
                 saved={null}
                 startOpen
                 save={async (input) => {

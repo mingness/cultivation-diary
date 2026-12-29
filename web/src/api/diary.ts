@@ -2,6 +2,7 @@
  * Diary data (spec §5–6): my entries, open entries, one entry, and the writes. Writes update the cached entry
  * and refresh the lists, so every screen agrees after a save without reloading by hand.
  */
+import { useEffect, useState } from 'react';
 import {
   useMutation,
   useQueries,
@@ -25,8 +26,10 @@ import type {
   TranslateTarget,
   TranslateResponse,
   WriteOrigin,
+  WrittenOffline,
 } from '@diary/shared';
 import { api } from './client.js';
+import { FROM_DEVICE, useKept } from './kept.js';
 
 export type MyDocumentRow = z.infer<typeof MyDocumentList>['documents'][number];
 export type OpenDocumentRow = z.infer<typeof OpenDocumentList>['documents'][number];
@@ -53,6 +56,7 @@ export const diaryKeys = {
  * the window regains focus, so a phone left overnight sees the new day. `class` is the entry in `classId`'s tab.
  */
 export function useToday(classId?: string) {
+  useKept(diaryKeys.todayIn(classId));
   return useQuery({
     queryKey: diaryKeys.todayIn(classId),
     queryFn: () =>
@@ -92,6 +96,7 @@ export function useOpenTodayInClass() {
 }
 
 export function useMyDocuments(month: string, enabled = true) {
+  useKept(diaryKeys.mine(month));
   return useQuery({
     enabled,
     queryKey: diaryKeys.mine(month),
@@ -123,11 +128,35 @@ export function useSharedResponses(homeworkId: string) {
 }
 
 export function useEntry(id: string | null) {
+  useKept(diaryKeys.entry(id ?? 'none'));
   return useQuery({
     queryKey: diaryKeys.entry(id ?? 'none'),
     queryFn: () => api<EntryView>('GET', `/api/documents/${id}`),
     enabled: id !== null,
   });
+}
+
+/** How long an editor waits for the newest version before opening the one this device kept. */
+const NEWEST_WITHIN_MS = 4000;
+
+/**
+ * An entry to edit. Unlike reading, which shows what this device kept at once, an editor can't change under its
+ * writer, so on a slow connection it gives the server a moment first.
+ */
+export function useEntryToEdit(id: string | null) {
+  const query = useEntry(id);
+  const [settled, setSettled] = useState<string | null>(null);
+  const fromDevice = query.data !== undefined && query.dataUpdatedAt === FROM_DEVICE;
+  const asking = query.fetchStatus === 'fetching' && query.failureCount === 0;
+  const waiting = fromDevice && asking && settled !== id;
+  // Once open it stays open.
+  if (query.data !== undefined && !waiting && settled !== id) setSettled(id);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setTimeout(() => setSettled(id), NEWEST_WITHIN_MS);
+    return () => window.clearTimeout(timer);
+  }, [waiting, id]);
+  return { ...query, waiting: query.isPending || waiting };
 }
 
 export function useVersions(id: string, enabled: boolean) {
@@ -143,6 +172,9 @@ export function useVersions(id: string, enabled: boolean) {
  * entry with nothing pending has had its voice-note changes applied (D35), so the cached notes follow suit.
  */
 export function storeOwnDocument(queryClient: QueryClient, document: OwnDocument): void {
+  // What the device kept has no comments, so the rest is fetched.
+  const partial =
+    queryClient.getQueryState(diaryKeys.entry(document.id))?.dataUpdatedAt === FROM_DEVICE;
   queryClient.setQueryData<EntryView>(diaryKeys.entry(document.id), (old) => {
     if (old?.view !== 'owner') {
       return {
@@ -162,6 +194,7 @@ export function storeOwnDocument(queryClient: QueryClient, document: OwnDocument
         : old.audio;
     return { ...old, ...document, audio };
   });
+  if (partial) void queryClient.invalidateQueries({ queryKey: diaryKeys.entry(document.id) });
   void queryClient.invalidateQueries({ queryKey: ['documents', 'mine'] });
   void queryClient.invalidateQueries({ queryKey: diaryKeys.today });
   void queryClient.invalidateQueries({ queryKey: diaryKeys.versions(document.id) });
@@ -182,27 +215,34 @@ export interface EntryContent {
   practices?: readonly Practice[];
 }
 
+/** A save of an entry the server has; `base` is the saved version it was written on (D60). */
+export interface EntrySave extends EntryContent {
+  base: string | null;
+}
+
 export const saveEntry = {
   /**
    * `homeworkId` makes the new entry a response to that prompt, for good (D41); otherwise `origin` says
-   * whether it's written in the Diary or for a class (D43), and `classId` for which one (D53).
+   * whether it's written in the Diary or for a class (D43), and `classId` for which one (D53). `written` is for one
+   * that waited for a connection (D62).
    */
   create: (
     content: EntryContent,
     homeworkId?: string,
     origin: WriteOrigin = 'diary',
     classId?: string,
+    written?: WrittenOffline,
   ) =>
     api<OwnDocument>(
       'POST',
       '/api/documents',
       homeworkId
-        ? { ...content, homeworkId }
-        : { ...content, origin, ...(classId ? { classId } : {}) },
+        ? { ...content, homeworkId, written }
+        : { ...content, origin, ...(classId ? { classId } : {}), written },
     ),
-  draft: (id: string, content: EntryContent) =>
+  draft: (id: string, content: EntrySave) =>
     api<OwnDocument>('PUT', `/api/documents/${id}/draft`, content),
-  submit: (id: string, content: EntryContent) =>
+  submit: (id: string, content: EntrySave) =>
     api<OwnDocument>('POST', `/api/documents/${id}/submit`, content),
 };
 

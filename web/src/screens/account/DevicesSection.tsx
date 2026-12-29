@@ -1,17 +1,22 @@
 /**
  * Signed-in devices (spec §4.1, §4.4): each with its name from the browser, this device marked, when it was
  * last used, and 登出. Signing out this device is the same as 登出. Below them, how to add the app to this
- * device's home screen.
+ * device's home screen, and whether it keeps my diary for when there is no connection (D61).
  */
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { keepsDiary, setKeepsDiary } from '../../api/kept.js';
+import { useSession } from '../../api/session.js';
 import { useDevices, useSignOutDevice } from '../../api/account.js';
 import { Button } from '../../components/Button.js';
 import { Chip } from '../../components/Chip.js';
+import { CheckboxRow } from '../../components/Field.js';
 import { InstallButton } from '../../components/InstallHelp.js';
 import { ErrorState, LoadingState } from '../../components/States.js';
 import { useToast } from '../../components/Toast.js';
 import { useI18n } from '../../i18n/index.js';
 import { formatDateTime } from '../../lib/dates.js';
-import { useLogout } from './useLogout.js';
+import { useCarefulLogout } from './useCarefulLogout.js';
 import styles from './AccountScreen.module.css';
 
 export function DevicesSection() {
@@ -19,7 +24,7 @@ export function DevicesSection() {
   const toast = useToast();
   const devices = useDevices();
   const signOut = useSignOutDevice();
-  const logout = useLogout();
+  const logout = useCarefulLogout();
   return (
     <section className={styles.section} aria-labelledby="devices-heading">
       <h2 id="devices-heading">{t('account.devices')}</h2>
@@ -59,9 +64,31 @@ export function DevicesSection() {
           ))}
         </ul>
       )}
+      {logout.dialog}
+      <KeepDiary />
       <div>
         <InstallButton />
       </div>
     </section>
+  );
+}
+
+/** Only where it can apply: a device not remembered at sign-in keeps nothing. */
+function KeepDiary() {
+  const { t } = useI18n();
+  const queryClient = useQueryClient();
+  const { data: session } = useSession();
+  const [on, setOn] = useState(keepsDiary);
+  if (session?.status !== 'ready' || !session.remembered) return null;
+  return (
+    <CheckboxRow
+      label={t('account.keepDiary')}
+      hint={t('account.keepDiaryHint')}
+      checked={on}
+      onChange={(event) => {
+        setOn(event.target.checked);
+        setKeepsDiary(event.target.checked, queryClient);
+      }}
+    />
   );
 }

@@ -168,7 +168,7 @@ This is a private diary platform with a supervision workflow:
 
 ### 5.1 Lifecycle
 ```
-create → edit → 暂存 (draft, any number of times, auto-saved every 5 min)   ← visible to the owner only
+create → edit → 暂存 (draft, any number of times, auto-saved on the device only)   ← visible to the owner only
        → 提交 (first submit)                                                  ← now visible to course leaders
        → 更新 (update; keeps the previous content as a history version, max 3)
 → optional: the author shares it with their class → Class
@@ -177,7 +177,7 @@ a reader (leader, TA or, if shared, classmate) → writes comment draft (invisib
                                                 └ a class admin unpublishes it → back to its writer as a draft
 ```
 - After a diary has been submitted, the owner may keep editing and drafting; course leaders continue to see the **last submitted** version until the owner updates it.
-- **No backdating.** An entry records a thought of the moment, so its date is the day it was created (the writer's own day, §5.5). An entry started on Monday and submitted on Saturday keeps Monday's date; an entry first written on Saturday is dated Saturday. The help text says so.
+- **No backdating.** An entry records a thought of the moment, so its date is the day it was created (the writer's own day, §5.5). An entry started on Monday and submitted on Saturday keeps Monday's date; an entry first written on Saturday is dated Saturday. The help text says so. The one exception (D62): an entry saved without a connection keeps the day it was saved on the device, up to 30 days back, though it is uploaded later.
 
 ### 5.2 Editor (used for diary content and for a course leader's comment)
 - Title input on top; rich-text body: font family, font size, underline, bold, headings (Title, H1–H3), insert local image.
@@ -196,7 +196,9 @@ a reader (leader, TA or, if shared, classmate) → writes comment draft (invisib
     published version. 發佈修改 publishes them and archives the previous published content into history (max
     3 versions).
   - 儲存 starts disabled and becomes active as soon as the text, title or practices change; it deactivates after saving.
-    發佈修改 is active while there is anything readers haven't seen. Auto-save every 5 minutes while dirty.
+    發佈修改 is active while there is anything readers haven't seen. Autosave keeps unsaved writing
+    on the device only, about a second after each change; just the buttons send it to the server, to spare mobile data (D60). Saving a Diary
+    entry without a connection queues it on the device to upload later; if another device saved the entry meanwhile, the writer chooses which to keep, or both.
     Re-entering an entry does not re-activate the buttons until something changes.
   - 历史版本 lists the stored versions (version number + time + content) and can collapse.
 - **No cursor-jump-to-start bug** is acceptable in the comment editor — the initial text must load without moving the caret.
@@ -381,6 +383,7 @@ REPORTED_TODAY今日報告: <today> (entries紀錄: <n>)
 ### 9.1 Installable web app (primary)
 - The web app has a **web app manifest** (name 修行日記, icons, standalone display, theme colour) and a service worker, so users can add it to their home screen and open it like an app.
 - The service worker caches **only the app's own files** (pages, scripts, styles, fonts, icons) — never diary content or any API response.
+- Without a connection the app still opens on a remembered device, to read one's own entries as last opened and to write (D61). For this the device keeps, unencrypted and apart from the service worker, who is signed in and their own entries: never anyone else's entries or comments. Signing out, an ended session or 30 days without a connection deletes it, and a switch on the account page turns it off.
 - When a new version is deployed, the installed app shows a toast offering to reload into it; no manual update step is needed.
 - Where the browser offers an install prompt, an "install" button appears; otherwise (e.g. iPhone Safari, many Android phone-maker browsers) a short how-to explains "add to home screen". Inside WeChat's built-in browser, the page explains how to open it in a real browser.
 - The installed app stays logged in via "remember this device" (§4.1).

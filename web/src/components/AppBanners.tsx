@@ -2,9 +2,9 @@
  * App-wide notices (FRONTEND.md §9): offline (the app shell still opens from the service worker, but nothing
  * can be saved or loaded), and a new version, offered as a reload only while nothing is unsaved.
  */
-import { useSyncExternalStore } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { useT } from '../i18n/index.js';
+import { useOnline } from '../lib/online.js';
 import { useAnyUnsaved } from '../lib/unsaved.js';
 import { Button } from './Button.js';
 import styles from './Banners.module.css';
@@ -29,20 +29,6 @@ export async function reloadToNewest(url?: string): Promise<void> {
   navigator.serviceWorker.addEventListener('controllerchange', go, { once: true });
   window.setTimeout(go, TAKEOVER_MS);
   waiting.postMessage({ type: 'SKIP_WAITING' });
-}
-
-function useOnline(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      window.addEventListener('online', listener);
-      window.addEventListener('offline', listener);
-      return () => {
-        window.removeEventListener('online', listener);
-        window.removeEventListener('offline', listener);
-      };
-    },
-    () => navigator.onLine,
-  );
 }
 
 export function OfflineBanner() {

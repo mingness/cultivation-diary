@@ -87,7 +87,7 @@ test('the account page saves the profile and the preferred contact, keeping the 
   const saved = (await (await page.request.get('/api/me')).json()).user;
   expect(saved.email).toBe(email);
   expect(saved.profile).toMatchObject({ phone: '+84 90 555 0123', contact: 'phone' });
-  await expect(page.getByText(t('account.thisDevice'))).toBeVisible();
+  await expect(page.getByText(t('account.thisDevice'), { exact: true })).toBeVisible();
   // "儲存空間：已使用 1 KB" / "Storage: 1 KB used", whatever the size.
   const [before, after] = t('account.storage').split('{size}');
   await expect(

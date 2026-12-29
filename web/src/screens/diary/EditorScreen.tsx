@@ -1,7 +1,11 @@
 /**
  * The diary editor (FRONTEND.md §4.3, spec §5.2). Its first job is never to lose writing: a visible save
- * status, autosave every 5 minutes and whenever the app goes to the background, a warning before leaving with
- * unsaved changes, and limits that refuse a submit without touching the text.
+ * status, an autosave to this device (`useDeviceCopy`, D60;
+ * only the buttons send anything to the server, and a save without a connection waits on the device for one), a warning before leaving with unsaved changes, and limits that refuse a
+ * submit without touching the text.
+ *
+ * A new entry saved without a connection takes the day it was written (D62), and waits on the device under that day:
+ * + Write on a later day starts another, and `?day=` opens a waiting one.
  *
  * A new entry exists only in the editor until its first save; that save creates it on the server and the
  * address changes from …/new… to the entry's own, without remounting the editor.
@@ -21,6 +25,7 @@ import {
   DAILY_LIMITS,
   ENTRY_LIMITS,
   ErrorCode,
+  inListOrder,
   isClassAdmin,
   samePractices,
   visibleCharCount,
@@ -28,19 +33,26 @@ import {
   type EntryHomework,
   type Practice,
   type WriteOrigin,
+  type WrittenOffline,
+  dayOf,
+  deviceTimeZone,
 } from '@diary/shared';
 import { useAnnouncement } from '../../api/announcements.js';
-import { ApiError, NETWORK_ERROR } from '../../api/client.js';
-import { useClasses, useFreshSession, useSession } from '../../api/session.js';
+import { existingEntry } from '../../api/uploadQueue.js';
+import { ApiError, NETWORK_ERROR, failedToLoad } from '../../api/client.js';
+import { useClasses, useFreshSession, useMe, useSession } from '../../api/session.js';
 import {
+  diaryKeys,
   saveEntry,
   storeOwnDocument,
   useEntry,
+  useEntryToEdit,
   useClassesTakenToday,
   type EntryContent,
   type OwnerEntry,
 } from '../../api/diary.js';
 import { Button } from '../../components/Button.js';
+import { useDeviceCopy } from '../../components/useDeviceCopy.js';
 import { DetailHeader } from '../../components/DetailHeader.js';
 import { ConfirmDialog } from '../../components/Dialog.js';
 import { TextField } from '../../components/Field.js';
@@ -51,6 +63,16 @@ import { useToast } from '../../components/Toast.js';
 import { useI18n, type MessageKey } from '../../i18n/index.js';
 import { useAnyUnsaved, useReportUnsaved } from '../../lib/unsaved.js';
 import { formatDateTime, formatTime } from '../../lib/dates.js';
+import {
+  copyKey,
+  dayName,
+  dropCopy,
+  holdCopy,
+  keepCopy,
+  readCopy,
+  writtenDay,
+  type QueuedSave,
+} from '../../lib/deviceCopy.js';
 import { readToolbarState, Toolbar, usePhotoInsert, type EditorMessage } from './editorParts.js';
 import { HistorySheet } from './HistorySheet.js';
 import { PracticePicker } from './Practices.js';
@@ -65,7 +87,30 @@ import { ClassPostControl } from './ClassPostControl.js';
 import contentStyles from './content.module.css';
 import styles from './EditorScreen.module.css';
 
-const AUTOSAVE_MS = 5 * 60 * 1000;
+/** Whether a new entry of this name already waits on the device: the one for `day`, or else today's. */
+function useWaitingNew(name: string | null, day: string | null) {
+  const userId = useMe().id;
+  const asked = name && `${name} ${day ?? ''}`;
+  const [found, setFound] = useState<{ asked: string; written: WrittenOffline | null } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!name || !asked) return;
+    let gone = false;
+    // A homework response has no day of its own (D41).
+    const waits = name.startsWith('new:homework:')
+      ? name
+      : dayName(name, day ?? dayOf(new Date(), deviceTimeZone()));
+    void readCopy(copyKey(userId, waits)).then((copy) => {
+      if (!gone) setFound({ asked, written: (copy?.queued ?? copy?.needsWriter)?.written ?? null });
+    });
+    return () => {
+      gone = true;
+    };
+  }, [userId, name, asked, day]);
+  const settled = found !== null && found.asked === asked;
+  return { pending: asked !== null && !settled, written: settled ? found.written : null };
+}
 
 export function EditorScreen() {
   const { t } = useI18n();
@@ -73,7 +118,8 @@ export function EditorScreen() {
   useFreshSession();
   const { id = 'new' } = useParams();
   const isNew = id === 'new';
-  const query = useEntry(isNew ? null : id);
+  const query = useEntryToEdit(isNew ? null : id);
+  const [round, setRound] = useState(0);
   // A new response to a homework prompt (D41) starts from its Respond button: /diary/new/edit?homework=…
   const [params] = useSearchParams();
   const homeworkId = isNew ? params.get('homework') : null;
@@ -90,6 +136,15 @@ export function EditorScreen() {
         : undefined) ?? tab.id;
   const home = inClass ? classPath(place) : '/diary';
 
+  const newName = !isNew
+    ? null
+    : homeworkId
+      ? `new:homework:${homeworkId}`
+      : inClass
+        ? `new:class:${place}`
+        : 'new:diary';
+  const waiting = useWaitingNew(newName, params.get('day'));
+
   if (homeworkId && prompt.isPending) return <LoadingState />;
   if (homeworkId && (prompt.isError || prompt.data?.kind !== 'homework')) {
     return (
@@ -99,8 +154,8 @@ export function EditorScreen() {
       </>
     );
   }
-  if (!isNew && query.isPending) return <LoadingState />;
-  if (!isNew && (query.isError || query.data?.view !== 'owner')) {
+  if (waiting.pending || (!isNew && query.waiting)) return <LoadingState />;
+  if (!isNew && (failedToLoad(query) || query.data?.view !== 'owner')) {
     const notFound =
       query.data !== undefined ||
       (query.error instanceof ApiError && query.error.code === ErrorCode.NotFound);
@@ -122,11 +177,16 @@ export function EditorScreen() {
   const back = inClass && homework ? homeworkPath(homework.id) : home;
   // A new entry started in Class is a Class entry (D43); an existing one keeps where it was written.
   const classEntry = initial ? initial.origin === 'class' : inClass && !homework;
+  // `round` starts the editor afresh when the entry turned out to have changed elsewhere.
   // Same element in both cases, so the first save of a new entry (which changes the address) keeps it mounted.
   return (
     <EntryEditor
+      key={round}
+      onChangedElsewhere={() => setRound((n) => n + 1)}
       initial={initial}
       homework={homework}
+      newName={newName}
+      waitingSince={waiting.written}
       origin={classEntry ? 'class' : 'diary'}
       classId={place}
       back={back}
@@ -151,32 +211,56 @@ type SaveStatus =
   | { kind: 'saving' }
   | { kind: 'saved'; at: string; submitted: boolean }
   | { kind: 'offline' }
+  /** Saved on this device; goes up when there is a connection. */
+  | { kind: 'queued' }
   | { kind: 'failed' };
 
 type Message = EditorMessage;
 
-function serverStateOf(entry: OwnerEntry | null): ServerState {
+function serverStateOf(entry: OwnerEntry | null, written: WrittenOffline | null): ServerState {
   return {
     id: entry?.id ?? null,
-    datedAt: entry?.postedAt ?? entry?.createdAt ?? new Date().toISOString(),
+    datedAt: entry?.postedAt ?? entry?.createdAt ?? written?.at ?? new Date().toISOString(),
     access: entry?.access ?? 'private',
     submittedOnce: entry ? entry.submitted !== null : false,
     pendingDraft: entry ? entry.draft !== null : false,
   };
 }
 
+/** When the saved version was saved: what this device's copy is written on top of. */
+const baseOf = (entry: Pick<OwnerEntry, 'draft' | 'submitted'> | null) =>
+  entry?.draft?.savedAt ?? entry?.submitted?.at ?? null;
+
+/** For a waiting save, in case the device doesn't notice its connection is back. */
+const RETRY_MS = 30_000;
+
+type SavedContent = Required<EntryContent>;
+
+/** What was sent, when the answer doesn't repeat it. */
+const sentContent = (sent: EntryContent): SavedContent => ({
+  ...sent,
+  practices: sent.practices ?? [],
+});
+
 function EntryEditor({
   initial,
   homework,
+  newName: newNameAtStart,
+  waitingSince,
   origin,
   classId,
   back: backAtStart,
   doneTo,
   addressOf,
+  onChangedElsewhere,
 }: {
   initial: OwnerEntry | null;
   /** The homework prompt this entry answers (D41), fixed when it's created. */
   homework: EntryHomework;
+  /** What a new entry is kept under on this device; null for one the server has. */
+  newName: string | null;
+  /** When this new entry was saved here without a connection, if it waits to upload. */
+  waitingSince: WrittenOffline | null;
   /** Written in the Diary or in Class (D43); a homework response passes `diary` and is its own kind. */
   origin: WriteOrigin;
   /** The class it's written for, or its prompt's (D53); means nothing for a Diary entry. */
@@ -187,6 +271,8 @@ function EntryEditor({
   doneTo: string | null;
   /** The editor's address for a saved entry: in Class or in the Diary, wherever it was opened. */
   addressOf: (id: string) => string;
+  /** The entry was saved from elsewhere since; its cached copy is up to date, and this one's writing is on the device. */
+  onChangedElsewhere: () => void;
 }) {
   const { t, tError, lang } = useI18n();
   // The first save drops `?from=class` from the address; Back still goes where the writing started.
@@ -202,7 +288,7 @@ function EntryEditor({
       body: '',
       practices: [],
     };
-  const [server, setServer] = useState<ServerState>(() => serverStateOf(initial));
+  const [server, setServer] = useState<ServerState>(() => serverStateOf(initial, waitingSince));
   const [title, setTitle] = useState(start.title);
   // Only Diary entries have practices (D59); a response whose prompt was deleted is still a response.
   const takesPractices = origin === 'diary' && !homework && initial?.origin !== 'homework';
@@ -221,6 +307,12 @@ function EntryEditor({
   const savedDoc = useRef<PmNode | null>(null);
   const [savedTitle, setSavedTitle] = useState(start.title);
   const busy = useRef(false);
+  /** The entry's ID and saved version as of the last answer, for what runs before the next render. */
+  const saved = useRef({
+    id: initial?.id ?? null,
+    base: baseOf(initial),
+    content: start as SavedContent,
+  });
   /** The address the first save moves to, which the leave guard must let through. */
   const ownAddress = useRef<string | null>(null);
   /** Where a finished Save or Publish is going (`doneTo`), which the leave guard must let through too. */
@@ -284,22 +376,96 @@ function EntryEditor({
   // A TA's own entries go to the leaders, like a student's (D41); only a leader's go to "the other leaders".
   const isLeader = session?.status === 'ready' && session.me.highestRole === 'COURSE_LEADER';
 
+  /** What Save put on this device for want of a connection; null when nothing waits. */
+  const waitsNow = useRef(false);
+  const [queued, setQueued] = useState<{
+    doc: PmNode;
+    title: string;
+    practices: readonly Practice[];
+    body: string;
+  } | null>(null);
   const dirty =
     (view?.bodyChanged ?? false) ||
     title !== savedTitle ||
     !samePractices(practices, savedPractices);
-  useReportUnsaved(dirty);
+  // Once a save waits, only what was written after it still needs saving.
+  const unsaved = queued
+    ? !editor?.state.doc.eq(queued.doc) ||
+      title !== queued.title ||
+      !samePractices(practices, queued.practices)
+    : dirty;
+  useReportUnsaved(unsaved);
   // A recording not yet kept or discarded (the recorder reports it) also holds the user here.
   const anyUnsaved = useAnyUnsaved();
   const chars = view?.chars ?? 0;
   const saving = status.kind === 'saving';
   const buttons = editorButtons({
-    dirty,
+    dirty: unsaved,
     busy: saving,
     submittedOnce,
-    pendingDraft: server.pendingDraft || pendingAudio,
+    pendingDraft: server.pendingDraft || pendingAudio || queued !== null,
     chars,
   });
+
+  const userId = session?.status === 'ready' ? session.me.id : '';
+  // Kept from the start, as the first save on the server turns this into an existing entry.
+  const [undatedName] = useState(newNameAtStart ?? 'new:diary');
+  /** Set by the first Save without a connection: from then on the entry has its day. */
+  const written = useRef(waitingSince);
+  const nameWith = (when: WrittenOffline | null) =>
+    when && !undatedName.startsWith('new:homework:')
+      ? dayName(undatedName, writtenDay(when))
+      : undatedName;
+  const newName = () => nameWith(written.current);
+  const queuedSave = (): QueuedSave => ({
+    id: saved.current.id,
+    origin,
+    ...(origin === 'class' ? { classId } : {}),
+    ...(homework ? { homeworkId: homework.id } : {}),
+    takesPractices,
+    ...(!saved.current.id && written.current ? { written: written.current } : {}),
+    inClass: location.pathname.startsWith('/class'),
+  });
+  // Counts up when a waiting save was found on opening, to try it again once it is in the editor.
+  const [resume, setResume] = useState(0);
+  const device = useDeviceCopy({
+    editor,
+    name: () => saved.current.id ?? newName(),
+    base: () => saved.current.base,
+    dirty,
+    fields: { title, practices },
+    opened: start,
+    putBack: (writing) => {
+      if (!homework) setTitle(writing.title);
+      if (takesPractices) setPractices(inListOrder(writing.practices));
+      editor?.commands.setContent(writing.body, { emitUpdate: true });
+    },
+    onRestored: (copy, time) => {
+      if (copy.queued) setResume((n) => n + 1);
+      else setMessage({ kind: 'info', text: t('copy.restored', { time }) });
+    },
+    // Still queued with what was written since: its writer has asked for this entry to be saved.
+    queued: () => (queued || (written.current && !saved.current.id) ? queuedSave() : undefined),
+  });
+  const [heldName, setHeldName] = useState(() => nameWith(waitingSince));
+  useEffect(
+    () => (userId ? holdCopy(copyKey(userId, server.id ?? heldName)) : undefined),
+    [userId, server.id, heldName],
+  );
+
+  // Taking the entry back changes when it was saved, not what: carry on from there (the cached entry has it).
+  useEffect(() => {
+    if (live?.view !== 'owner') return;
+    const now = live.draft ?? live.submitted;
+    const { content } = saved.current;
+    if (
+      now?.body === content.body &&
+      now.title === content.title &&
+      samePractices(now.practices, content.practices)
+    ) {
+      saved.current.base = baseOf(live);
+    }
+  }, [live]);
 
   /**
    * Saves a draft or submits; on success the editor's contents become the saved baseline. Returns the
@@ -307,89 +473,140 @@ function EntryEditor({
    */
   async function persist(
     kind: 'draft' | 'submit',
-    options: { leaving?: boolean; quiet?: boolean } = {},
+    options: { leaving?: boolean; quiet?: boolean; again?: boolean } = {},
   ): Promise<string | null> {
-    {
-      if (!editor || busy.current) return null;
-      busy.current = true;
-      const doc = editor.state.doc;
-      const sentTitle = title;
-      const sentPractices = practices;
-      // A homework response has no title of its own: it carries its prompt's, kept current on every save, so
-      // lists elsewhere (All my writing, review) still say what it answers.
-      const content: EntryContent = {
-        title: (homework ? homework.title : sentTitle).trim(),
-        body: editor.getHTML(),
-        ...(takesPractices ? { practices: sentPractices } : {}),
-      };
-      setStatus({ kind: 'saving' });
-      setMessage(null);
-      try {
-        let id = server.id;
-        let saved = null;
-        if (!id) {
-          // The first save creates the entry, with this content as its draft.
-          saved = await saveEntry.create(
-            content,
-            homework?.id,
-            origin,
-            origin === 'class' ? classId : undefined,
-          );
-          id = saved.id;
-          storeOwnDocument(queryClient, saved);
-          if (!options.leaving) {
-            ownAddress.current = addressOf(id);
-            // Keeps the router state: whether it was opened from its prompt's page (`doneTo`).
-            void navigate(ownAddress.current, { replace: true, state: location.state });
-          }
+    if (!editor || busy.current) return null;
+    busy.current = true;
+    const doc = editor.state.doc;
+    const sentTitle = title;
+    const sentPractices = practices;
+    // A homework response has no title of its own: it carries its prompt's, kept current on every save, so
+    // lists elsewhere (All my writing, review) still say what it answers.
+    const content: EntryContent = {
+      title: (homework ? homework.title : sentTitle).trim(),
+      body: editor.getHTML(),
+      ...(takesPractices ? { practices: sentPractices } : {}),
+    };
+    setStatus({ kind: 'saving' });
+    // A waiting save tried again keeps its notice until it works.
+    if (!options.again) setMessage(null);
+    try {
+      let id = saved.current.id;
+      let answer = null;
+      if (!id) {
+        // The first save creates the entry, with this content as its draft.
+        answer = await saveEntry.create(
+          content,
+          homework?.id,
+          origin,
+          origin === 'class' ? classId : undefined,
+          written.current ?? undefined,
+        );
+        id = answer.id;
+        saved.current = { id, base: baseOf(answer), content: answer.draft ?? sentContent(content) };
+        void device.drop(newName());
+        storeOwnDocument(queryClient, answer);
+        if (!options.leaving) {
+          ownAddress.current = addressOf(id);
+          // Keeps the router state: whether it was opened from its prompt's page (`doneTo`).
+          void navigate(ownAddress.current, { replace: true, state: location.state });
         }
-        if (kind === 'submit' || !saved) {
-          saved = await (kind === 'submit' ? saveEntry.submit : saveEntry.draft)(id, content);
-          storeOwnDocument(queryClient, saved);
-        }
-        savedDoc.current = doc;
-        setSavedTitle(sentTitle);
-        setSavedPractices(sentPractices);
-        setServer({
-          id: saved.id,
-          datedAt: saved.postedAt ?? saved.createdAt,
-          access: saved.access,
-          submittedOnce: saved.submitted !== null,
-          pendingDraft: saved.draft !== null,
-        });
-        setStatus({
-          kind: 'saved',
-          at: kind === 'submit' ? (saved.submitted?.at ?? saved.updatedAt) : saved.updatedAt,
-          submitted: kind === 'submit',
-        });
-        if (kind === 'submit' && !options.quiet) {
-          toast.show(
-            t(submitNotice(submittedOnce, saved.access), { place: names.phrase(classId) }),
-          );
-        }
-        return saved.id;
-      } catch (error) {
-        const apiError = error instanceof ApiError ? error : null;
-        // Already answered, or today's entry already written (on another device, say): open that one instead
-        // (D41, D43). Only a first save creates, so only it meets these.
-        const opensExisting =
-          apiError?.code === ErrorCode.HomeworkAnswered ||
-          (!server.id &&
-            (apiError?.code === ErrorCode.DayHasEntry ||
-              apiError?.code === ErrorCode.DayHasSharedEntry));
-        const existing = opensExisting && apiError?.details.documentId;
-        if (apiError && existing) {
-          toast.show(tError(apiError.code));
-          ownAddress.current = addressOf(String(existing));
-          void navigate(ownAddress.current, { replace: true });
-          return null;
-        }
-        setStatus({ kind: apiError?.code === NETWORK_ERROR ? 'offline' : 'failed' });
-        setMessage(messageFor(apiError));
-        return null;
-      } finally {
-        busy.current = false;
       }
+      if (kind === 'submit' || !answer) {
+        answer = await (kind === 'submit' ? saveEntry.submit : saveEntry.draft)(id, {
+          ...content,
+          base: saved.current.base,
+        });
+        storeOwnDocument(queryClient, answer);
+      }
+      saved.current = {
+        id: answer.id,
+        base: baseOf(answer),
+        content: answer.draft ?? answer.submitted ?? sentContent(content),
+      };
+      savedDoc.current = doc;
+      setSavedTitle(sentTitle);
+      setSavedPractices(sentPractices);
+      setServer({
+        id: answer.id,
+        datedAt: answer.postedAt ?? answer.createdAt,
+        access: answer.access,
+        submittedOnce: answer.submitted !== null,
+        pendingDraft: answer.draft !== null,
+      });
+      setStatus({
+        kind: 'saved',
+        at: kind === 'submit' ? (answer.submitted?.at ?? answer.updatedAt) : answer.updatedAt,
+        submitted: kind === 'submit',
+      });
+      setQueued(null);
+      waitsNow.current = false;
+      if (options.again) setMessage(null);
+      if (kind === 'submit' && !options.quiet) {
+        toast.show(t(submitNotice(submittedOnce, answer.access), { place: names.phrase(classId) }));
+      }
+      return answer.id;
+    } catch (error) {
+      const apiError = error instanceof ApiError ? error : null;
+      // Already answered, or today's entry already written (on another device, say): open that one instead
+      // (D41, D43). Only a first save creates, so only it meets these.
+      const existing =
+        saved.current.id && apiError?.code !== ErrorCode.HomeworkAnswered
+          ? null
+          : existingEntry(apiError);
+      if (apiError && existing) {
+        toast.show(tError(apiError.code));
+        // What was written here goes along: the entry's own editor offers it beside what is saved there. Its cached
+        // copy goes, so that editor starts afresh from the server's.
+        device.stop();
+        await device.keep({ name: existing, base: null });
+        await dropCopy(copyKey(userId, newName()));
+        queryClient.removeQueries({ queryKey: diaryKeys.entry(existing) });
+        ownAddress.current = addressOf(existing);
+        void navigate(ownAddress.current, { replace: true });
+        return null;
+      }
+      if (apiError?.code === ErrorCode.EntryChanged && saved.current.id) {
+        // Saved from another device since: start again from that version, and the copy kept here is offered beside it.
+        device.stop();
+        await device.keep({ name: saved.current.id, base: saved.current.base });
+        await queryClient.refetchQueries({ queryKey: diaryKeys.entry(saved.current.id) });
+        onChangedElsewhere();
+        return null;
+      }
+      const offline = apiError?.code === NETWORK_ERROR;
+      const waits = offline && kind === 'draft';
+      // The first Save of a new entry gives it its day, and with it a place of its own on the device.
+      const before = newName();
+      const dated = waits && !saved.current.id && !written.current;
+      if (dated) {
+        written.current = { at: new Date().toISOString(), timeZone: deviceTimeZone() };
+        // At once, so the upload queue leaves it to this editor.
+        holdCopy(copyKey(userId, newName()));
+        setHeldName(newName());
+      }
+      const kept = await device.keep({
+        name: saved.current.id ?? newName(),
+        base: saved.current.base,
+        ...(waits || queued ? { queued: queuedSave() } : {}),
+      });
+      if (dated && !kept) written.current = null;
+      if (dated && kept && before !== newName()) await dropCopy(copyKey(userId, before));
+      if (waits && kept) {
+        // A retry leaves alone what its writer last saved: they may have written on since.
+        if (!options.again) {
+          setQueued({ doc, title: sentTitle, practices: sentPractices, body: content.body });
+        }
+        waitsNow.current = true;
+        setStatus({ kind: 'queued' });
+        setMessage({ kind: 'info', text: t('copy.queued') });
+        return null;
+      }
+      setStatus({ kind: offline ? 'offline' : 'failed' });
+      setMessage(messageFor(apiError));
+      return null;
+    } finally {
+      busy.current = false;
     }
   }
 
@@ -448,36 +665,55 @@ function EntryEditor({
     };
   }
 
-  // Autosave (spec §5.2) and save-on-hide, so locking the phone doesn't lose text. Refs keep the timers from
-  // restarting on every keystroke.
-  const latest = useRef({ dirty, persist });
+  // A waiting save is tried again when the connection returns, and now and then in case the device misjudges it.
+  const retry = useRef<() => void>(() => undefined);
+  const persistNow = useRef<() => Promise<unknown>>(() => Promise.resolve());
   useEffect(() => {
-    latest.current = { dirty, persist };
+    retry.current = () => void persist('draft', { again: true });
+    persistNow.current = () => persist('draft');
   });
+  const waiting = queued !== null;
   useEffect(() => {
-    const autosave = () => {
-      if (latest.current.dirty) void latest.current.persist('draft');
-    };
-    const timer = window.setInterval(autosave, AUTOSAVE_MS);
-    const onHide = () => {
-      if (document.visibilityState === 'hidden') autosave();
-    };
-    const onUnload = (event: BeforeUnloadEvent) => {
-      if (latest.current.dirty) event.preventDefault();
-    };
-    document.addEventListener('visibilitychange', onHide);
-    window.addEventListener('beforeunload', onUnload);
+    if (!waiting) return;
+    const go = () => retry.current();
+    window.addEventListener('online', go);
+    const timer = window.setInterval(go, RETRY_MS);
     return () => {
+      window.removeEventListener('online', go);
       window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onHide);
-      window.removeEventListener('beforeunload', onUnload);
     };
-  }, []);
+  }, [waiting]);
+  useEffect(() => {
+    if (resume > 0) void persistNow.current();
+  }, [resume]);
+
+  useEffect(() => {
+    const onUnload = (event: BeforeUnloadEvent) => {
+      if (unsaved) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', onUnload);
+    return () => window.removeEventListener('beforeunload', onUnload);
+  }, [unsaved]);
+
+  /** Leaves without what was written since the last save, waiting ones included. */
+  async function discard(): Promise<void> {
+    device.stop();
+    if (!queued) return device.drop();
+    await keepCopy({
+      key: copyKey(userId, saved.current.id ?? newName()),
+      userId,
+      base: saved.current.base,
+      title: queued.title,
+      body: queued.body,
+      practices: queued.practices,
+      queued: queuedSave(),
+    });
+  }
 
   // Leaving with unsaved changes asks first. The address change after a new entry's first save is not leaving.
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      (dirty || anyUnsaved) &&
+      (unsaved || anyUnsaved) &&
       currentLocation.pathname !== nextLocation.pathname &&
       nextLocation.pathname !== ownAddress.current &&
       nextLocation.pathname !== leavingTo.current,
@@ -488,7 +724,10 @@ function EntryEditor({
 
   return (
     <div className={styles.page}>
-      <DetailHeader fallback={back} aside={<StatusText status={status} dirty={dirty} />} />
+      <DetailHeader
+        fallback={back}
+        aside={<StatusText status={status} dirty={unsaved} kept={device.kept} />}
+      />
       <h1 className="visually-hidden">
         {server.id ? t('editor.editTitle') : t('editor.newTitle')}
       </h1>
@@ -632,7 +871,12 @@ function EntryEditor({
             <Button variant="quiet" onClick={() => blocker.reset?.()}>
               {t('leave.stay')}
             </Button>
-            <Button variant="danger" onClick={() => blocker.proceed?.()}>
+            <Button
+              variant="danger"
+              onClick={() => {
+                void discard().then(() => blocker.proceed?.());
+              }}
+            >
               {t('leave.discard')}
             </Button>
             <Button
@@ -640,7 +884,8 @@ function EntryEditor({
               disabled={saving}
               onClick={() =>
                 void persist('draft', { leaving: true }).then((ok) =>
-                  ok ? blocker.proceed?.() : blocker.reset?.(),
+                  // Without a connection it is saved here and goes up by itself, so leaving is fine.
+                  ok || waitsNow.current ? blocker.proceed?.() : blocker.reset?.(),
                 )
               }
             >
@@ -651,24 +896,38 @@ function EntryEditor({
       >
         <p>{t('leave.body')}</p>
       </ConfirmDialog>
+
+      {device.dialog}
     </div>
   );
 }
 
-function StatusText({ status, dirty }: { status: SaveStatus; dirty: boolean }) {
+function StatusText({
+  status,
+  dirty,
+  kept,
+}: {
+  status: SaveStatus;
+  dirty: boolean;
+  kept: boolean;
+}) {
   const { t, lang } = useI18n();
   let text = '';
   if (status.kind === 'saving') text = t('status.saving');
+  else if (status.kind === 'queued' && !dirty) text = t('status.queued');
+  else if (dirty && kept) text = t('status.onDevice');
   else if (status.kind === 'offline') text = t('status.offline');
   else if (status.kind === 'failed') text = t('status.failed');
   else if (dirty) text = t('status.dirty');
-  else if (status.at) {
+  else if (status.kind !== 'queued' && status.at) {
     text = t(status.submitted ? 'status.submitted' : 'status.saved', {
       time: formatTime(status.at, lang),
     });
   }
+  // Read out for a save or its failure, not each time writing is kept on the device.
+  const quiet = dirty && status.kind !== 'saving';
   return (
-    <span className={styles.status} role="status">
+    <span className={styles.status} role="status" aria-live={quiet ? 'off' : 'polite'}>
       {text}
     </span>
   );

@@ -80,6 +80,7 @@ export function meRoutes(
         strongerPassword: user.isSysAdmin && user.passwordOutdated,
         secondSysAdmin: user.isSysAdmin && (await countSysAdmins(ctx)) < MIN_SYS_ADMINS,
       },
+      remembered: session.kind === 'device',
       csrfToken: session.csrfToken,
     };
   }

@@ -18,6 +18,7 @@ import { isClassAdmin } from '@diary/shared';
 import { RouterProvider } from 'react-router/dom';
 import { ApiError } from './api/client.js';
 import { useFeatures, useMe, useSession, type Me, type Session } from './api/session.js';
+import { UploadQueue } from './components/UploadQueue.js';
 import { OfflineBanner, UpdateBanner, reloadToNewest } from './components/AppBanners.js';
 import { AppShell } from './components/AppShell.js';
 import { AuthLayout } from './components/AuthLayout.js';
@@ -77,6 +78,7 @@ function PrivateLayout() {
             />
             <DetailsGate key={session.me.id} session={session}>
               <AppShell isSysAdmin={session.me.isSysAdmin} recitation={session.features.recitation}>
+                <UploadQueue />
                 <Outlet />
               </AppShell>
             </DetailsGate>

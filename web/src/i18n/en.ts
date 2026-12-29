@@ -22,6 +22,7 @@ export const en: Messages = {
   'state.crashedDetail':
     'Please reload the page. If it keeps happening, tell an administrator the error ref.',
   'state.reload': 'Reload',
+  'state.offline': 'No connection. This will load once you’re back online.',
 
   'auth.password': 'Password',
   'auth.showPassword': 'Show password',
@@ -122,6 +123,8 @@ export const en: Messages = {
   'diary.editToday': 'Edit today’s diary entry',
   'diary.today': 'Today’s entry',
   'diary.empty': 'No entries this month yet',
+  'diary.offline':
+    'Showing the entries kept on this device. Comments may be missing until you’re online.',
   'diary.emptyAll': 'Nothing written this month yet',
   'diary.show': 'Show',
   'diary.showEntries': 'Diary entries',
@@ -290,6 +293,8 @@ export const en: Messages = {
   'status.saving': 'Saving…',
   'status.dirty': 'Unsaved changes',
   'status.offline': 'Offline, try again later',
+  'status.onDevice': 'Not saved yet, kept on this device',
+  'status.queued': 'Saved on this device, waiting to upload',
   'status.failed': 'Not saved',
 
   'limit.submit': 'You’ve sent {max} new entries today, the daily limit.',
@@ -308,6 +313,30 @@ export const en: Messages = {
   'leave.save': 'Save and leave',
   'leave.discard': 'Leave without saving',
   'leave.stay': 'Keep writing',
+
+  // Writing kept on the device while the server doesn't have it (D60).
+  'copy.offline':
+    'No connection, so this isn’t saved yet. Your writing is kept on this device. Press Save again once you’re online.',
+  'copy.restored':
+    'Brought back your writing from {time}, which is only on this device. Press Save to save it.',
+  'copy.title': 'Two versions of this writing',
+  'copy.body':
+    'This device has writing from {time} that wasn’t saved, and it differs from the saved entry. It begins:',
+  'copy.both': 'Keep both',
+  'copy.device': 'Use this device’s',
+  'copy.saved': 'Use the saved one',
+  'copy.logoutTitle': 'Sign out and delete unsaved writing?',
+  'copy.logoutBody':
+    'This device has writing you haven’t saved to your account, and signing out deletes it. To keep it, open it again and press Save first.',
+  'copy.logout': 'Sign out and delete',
+  'copy.queued':
+    'No connection. Your entry is saved on this device and will upload by itself when you’re back online. You can leave this page.',
+  'copy.leftKept': 'Kept on this device. Open it here again to carry on.',
+  'queue.saved': 'Your diary entry has been uploaded.',
+  'queue.needsYou':
+    'A diary entry on this device couldn’t be uploaded, because of a newer version or a limit. Open it to choose what to keep.',
+  'queue.open': 'Open',
+  'queue.waiting': 'Waiting to upload',
 
   'history.title': 'History',
   'history.empty':
@@ -683,6 +712,9 @@ export const en: Messages = {
   'account.thisDevice': 'This device',
   'account.remembered': 'Remembered',
   'account.lastUsed': 'Last used {time}',
+  'account.keepDiary': 'Keep my diary on this device',
+  'account.keepDiaryHint':
+    'Lets you open the app and read your own entries without a connection. Turn it off on a device you share: anyone who can unlock it could read them.',
   'account.signOutDevice': 'Sign out',
   'account.signOutDeviceLabel': 'Sign out {device}',
   'account.signedOutDevice': 'That device was signed out.',
@@ -744,7 +776,7 @@ export const en: Messages = {
   'countAdmin.status.ok': 'Done',
   'countAdmin.status.failed': 'Failed',
 
-  'pwa.offline': 'You’re offline. Nothing new can be saved or loaded until the connection is back.',
+  'pwa.offline': 'You’re offline. You can still write; the rest needs a connection.',
   'pwa.update': 'A new version is available.',
   'pwa.reload': 'Reload',
   'install.title': 'Add to home screen',
@@ -822,6 +854,7 @@ export const en: Messages = {
   'error.homework_answered': 'You already have a response to this homework, so it has been opened.',
   'error.day_has_entry': 'You already have today’s entry, so it has been opened.',
   'error.day_has_shared_entry': 'You already have an entry there for that day.',
+  'error.entry_changed': 'This entry was saved from another device since you opened it.',
   'error.comment_unpublished':
     'A class admin unpublished this comment. Change it before sending it again.',
   'error.invalid_credentials': 'Wrong username, password or code, or the account is locked.',

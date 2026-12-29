@@ -56,6 +56,8 @@ async function saveSession(baseURL: string, username: string, totpKey?: string):
       password: SEED_PASSWORD,
       captchaId: captcha.id,
       captchaAnswer: CAPTCHA_ANSWER,
+      // As the sign-in page does unless told otherwise; the app keeps my diary only then (D61).
+      remember: true,
     },
   });
   if (!response.ok()) {

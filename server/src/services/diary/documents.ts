@@ -19,6 +19,7 @@ import {
   type Practice,
   type WriteOrigin,
   type TodayEntries,
+  type WrittenOffline,
 } from '@diary/shared';
 import type { AppContext } from '../../context.js';
 import {
@@ -32,7 +33,7 @@ import {
 import { openText, sealText } from '../../domain/crypto/aead.js';
 import { fieldAad } from '../../domain/crypto/contexts.js';
 import { classFor, classToPostIn } from '../classes.js';
-import { monthSpan, todayOf } from '../day.js';
+import { monthSpan, todayOf, writtenDay } from '../day.js';
 import { inspectBody, type InspectedBody } from '../../domain/diary/sanitize.js';
 import { HttpError } from '../../http-errors.js';
 import { applyPendingAudio, hasPendingAudio, pendingAudioExists } from './audio-pending.js';
@@ -258,7 +259,8 @@ async function checkCanAnswer(tx: Tx, ownerId: string, homeworkId: string): Prom
 }
 
 /**
- * Creates an entry dated the owner's day (D45), holding the first draft. One Diary entry and one Class entry a
+ * Creates an entry dated the owner's day (D45), or the day it was written if it waited for a connection (D62),
+ * holding the first draft. One Diary entry and one Class entry a
  * day (D43): a second is refused with 409 day_has_entry naming the first, and a Class entry with
  * day_has_shared_entry when a Diary entry already shared that day holds the class's place. Homework
  * responses are outside both rules.
@@ -273,6 +275,7 @@ export async function createDocument(
     homeworkId?: string | undefined;
     origin?: WriteOrigin;
     classId?: string | undefined;
+    written?: WrittenOffline | undefined;
   },
 ): Promise<Written> {
   const body = inspectBody(input.body);
@@ -287,7 +290,7 @@ export async function createDocument(
         ? await classToPostIn(tx, ownerId, input.classId)
         : null;
     const now = ctx.clock();
-    const { day } = await todayOf(ctx, tx, ownerId);
+    const { at, day } = await writtenDay(ctx, tx, ownerId, input.written);
     if (origin !== 'homework') {
       const existing = await writtenOn(tx, ownerId, day, classId);
       if (existing) throw dayHasEntry(existing);
@@ -316,7 +319,7 @@ export async function createDocument(
         classId,
         dekWrapped,
         keyVersion,
-        createdAt: now,
+        createdAt: at,
         updatedAt: now,
       })
       .returning();
@@ -406,6 +409,43 @@ export async function classesTaken(ctx: AppContext, row: DocumentRow): Promise<s
   return rows.flatMap((r) => (r.classId ? [r.classId] : []));
 }
 
+interface SaveInput {
+  title: string;
+  body: string;
+  practices?: readonly Practice[] | undefined;
+  base?: string | null | undefined;
+}
+
+/**
+ * Refuses writing based on a version that is no longer the saved one (D60), so a phone's late upload can't quietly
+ * replace what was since written on a laptop. The same content is let through: that is a save whose answer got lost.
+ */
+function checkBase(dek: Buffer, row: DocumentRow, input: SaveInput, html: string): void {
+  if (input.base === undefined) return;
+  const saved = (row.draftSavedAt ?? row.lastSubmittedAt)?.toISOString() ?? null;
+  if (saved === input.base) return;
+  const body =
+    row.draftCt && row.draftNonce
+      ? openText(
+          dek,
+          { ciphertext: row.draftCt, nonce: row.draftNonce },
+          fieldAad.documentDraft(row.id),
+        )
+      : row.contentCt && row.contentNonce
+        ? openText(
+            dek,
+            { ciphertext: row.contentCt, nonce: row.contentNonce },
+            fieldAad.documentContent(row.id),
+          )
+        : '';
+  const same =
+    body === html &&
+    (row.draftTitle ?? row.title) === input.title &&
+    samePractices(workingPractices(row), practicesAfter(row, input.practices));
+  if (same) return;
+  throw new HttpError(409, ErrorCode.EntryChanged, 'The entry was saved from elsewhere since');
+}
+
 /**
  * Saves the owner's working copy (暫存). Leaders keep seeing the last submission. A draft identical to what was
  * submitted clears the pending draft instead, so the entry doesn't look changed. Drafts may exceed the
@@ -415,13 +455,14 @@ export async function saveDraft(
   ctx: AppContext,
   ownerId: string,
   id: string,
-  input: { title: string; body: string; practices?: readonly Practice[] | undefined },
+  input: SaveInput,
 ): Promise<Written> {
   const body = inspectBody(input.body);
   checkSize(body);
   const row = await ctx.db.transaction(async (tx) => {
     const current = await lockOwn(tx, ownerId, id);
     const dek = documentKey(ctx, id, current.dekWrapped);
+    checkBase(dek, current, input, body.html);
     const now = ctx.clock();
     const practices = practicesAfter(current, input.practices);
     const sameAsSubmitted =
@@ -468,7 +509,7 @@ export async function submitDocument(
   ctx: AppContext,
   ownerId: string,
   id: string,
-  input: { title: string; body: string; practices?: readonly Practice[] | undefined },
+  input: SaveInput,
 ): Promise<Written> {
   const body = inspectBody(input.body);
   checkSize(body);
@@ -480,6 +521,7 @@ export async function submitDocument(
     await lockWriter(tx, ownerId);
     const current = await lockOwn(tx, ownerId, id);
     const dek = documentKey(ctx, id, current.dekWrapped);
+    checkBase(dek, current, input, body.html);
     const now = ctx.clock();
     const content = seal(dek, body.html, fieldAad.documentContent(id));
     // A Class entry (D43) is posted to the class: the first 提交 shares it, and so does the next change after a

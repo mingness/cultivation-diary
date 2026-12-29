@@ -10,6 +10,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { MyClass } from '@diary/shared';
+import { ApiError, NETWORK_ERROR } from '../../api/client.js';
 import { useOpenTodayInClass, useToday } from '../../api/diary.js';
 import { Button } from '../../components/Button.js';
 import { Sheet } from '../../components/Dialog.js';
@@ -21,7 +22,7 @@ import { runs } from './places.js';
 import styles from './class.module.css';
 
 /** Opens today's entry in this class: today's, a draft carried over, or a new one. */
-function useOpenEntry(classId: string) {
+function useOpenEntry(classId: string, todays: string | null) {
   const navigate = useNavigate();
   const toast = useToast();
   const open = useOpenTodayInClass();
@@ -30,7 +31,12 @@ function useOpenEntry(classId: string) {
     go: () =>
       open.mutate(classId, {
         onSuccess: ({ id }) => void navigate(id ? classWritePath(id) : newClassEntryPath(classId)),
-        onError: toast.showError,
+        onError: (error) => {
+          // Without a connection it can still be written; its upload sorts out what is there already (D60).
+          if (error instanceof ApiError && error.code === NETWORK_ERROR) {
+            void navigate(todays ? classWritePath(todays) : newClassEntryPath(classId));
+          } else toast.showError(error);
+        },
       }),
   };
 }
@@ -39,7 +45,7 @@ export function WriteInClass({ tab }: { tab: MyClass }) {
   const { t } = useI18n();
   const [choosing, setChoosing] = useState(false);
   const todays = useToday(tab.id).data?.class ?? null;
-  const entry = useOpenEntry(tab.id);
+  const entry = useOpenEntry(tab.id, todays);
   if (!runs(tab)) {
     return (
       <Button small variant="primary" disabled={entry.busy} onClick={entry.go}>

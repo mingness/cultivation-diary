@@ -2,8 +2,8 @@
  * A comment of my own on an entry (spec §6.4, §5.4, D44): a small editor with 暫存 (only I see it) and Submit
  * (everyone who reads the entry sees it). The same box serves a reader's one comment and each of the author's
  * own. One set of rules for all (D44): plain formatting, no photos, 1,000 characters. The saved text loads as
- * the editor's initial content, so the caret never jumps (spec §5.2). Unsaved changes are protected by the
- * page's UnsavedGuard.
+ * the editor's initial content, so the caret never jumps (spec §5.2). Unsaved changes are kept on this
+ * device (`useDeviceCopy`, D60) and protected by the page's UnsavedGuard.
  */
 import { useEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
@@ -16,13 +16,14 @@ import {
   visibleCharCount,
   type MyComment,
 } from '@diary/shared';
-import { ApiError } from '../../api/client.js';
+import { ApiError, NETWORK_ERROR } from '../../api/client.js';
 import { useSaveMyComment } from '../../api/leader.js';
 import { Button } from '../../components/Button.js';
 import { ConfirmDialog } from '../../components/Dialog.js';
 import { Icon } from '../../components/Icon.js';
 import { Notice } from '../../components/Notice.js';
 import { useToast } from '../../components/Toast.js';
+import { useDeviceCopy, useFindCopy } from '../../components/useDeviceCopy.js';
 import { useGuardedEditor } from '../../components/UnsavedGuard.js';
 import { useI18n, useT, type MessageKey } from '../../i18n/index.js';
 import { formatDateTime } from '../../lib/dates.js';
@@ -32,10 +33,8 @@ import { readToolbarState, Toolbar, type EditorMessage } from '../diary/editorPa
 import { RichContent } from '../diary/RichContent.js';
 import contentStyles from '../diary/content.module.css';
 import editorStyles from '../diary/EditorScreen.module.css';
-import { commentButtons, mayAutosave, type CommentState } from './rules.js';
+import { commentButtons, type CommentState } from './rules.js';
 import styles from './review.module.css';
-
-const AUTOSAVE_MS = 5 * 60 * 1000;
 
 /** What saving a comment sends; the box doesn't care where it goes. */
 export type SaveComment = (input: {
@@ -56,7 +55,13 @@ export function CommentEditor({
   saved: MyComment | null;
 }) {
   const save = useSaveMyComment(documentId);
-  return <CommentBox saved={saved} save={(input) => save.mutateAsync(input)} />;
+  return (
+    <CommentBox
+      name={`comment:${documentId}:mine`}
+      saved={saved}
+      save={(input) => save.mutateAsync(input)}
+    />
+  );
 }
 
 /**
@@ -65,6 +70,7 @@ export function CommentEditor({
  * author's own comments, D44); `onClose` folds a new one away again.
  */
 export function CommentBox({
+  name,
   saved,
   save,
   openLabel = 'comment.write',
@@ -72,6 +78,8 @@ export function CommentBox({
   onDelete,
   onClose,
 }: {
+  /** What its copy on this device is called (D60). */
+  name: string;
   saved: MyComment | null;
   save: SaveComment;
   openLabel?: MessageKey;
@@ -81,6 +89,7 @@ export function CommentBox({
 }) {
   const t = useT();
   const [editing, setEditing] = useState(startOpen || saved?.state === 'draft');
+  useFindCopy(editing ? [] : [name], () => setEditing(true));
   if (!editing && saved?.state === 'submitted') {
     return <PostedComment saved={saved} onEdit={() => setEditing(true)} />;
   }
@@ -100,6 +109,7 @@ export function CommentBox({
   };
   return (
     <CommentForm
+      name={name}
       saved={saved}
       save={save}
       onSubmitted={close}
@@ -132,12 +142,14 @@ function PostedComment({ saved, onEdit }: { saved: MyComment; onEdit: () => void
 }
 
 function CommentForm({
+  name,
   saved,
   save,
   onSubmitted,
   onCancel,
   onDelete,
 }: {
+  name: string;
   saved: MyComment | null;
   save: SaveComment;
   onSubmitted: () => void;
@@ -198,7 +210,23 @@ function CommentForm({
     needsChange: saved?.needsChange ?? false,
   });
 
-  async function persist(next: 'draft' | 'submitted'): Promise<boolean> {
+  const base = useRef(saved?.updatedAt ?? null);
+  const [opened] = useState(saved?.body ?? '');
+  const device = useDeviceCopy({
+    editor,
+    name: () => name,
+    base: () => base.current,
+    dirty,
+    fields: { title: '', practices: [] },
+    opened: { title: '', body: opened, practices: [] },
+    putBack: (writing) => editor?.commands.setContent(writing.body, { emitUpdate: true }),
+    onRestored: (_copy, time) => setMessage({ kind: 'info', text: t('copy.restored', { time }) }),
+  });
+  useEffect(() => {
+    base.current = saved?.updatedAt ?? null;
+  }, [saved]);
+
+  async function persist(next: 'draft' | 'submitted', leaving = false): Promise<boolean> {
     if (!editor || busy) return false;
     const doc = editor.state.doc;
     setMessage(null);
@@ -206,11 +234,19 @@ function CommentForm({
     try {
       await save({ body: editor.getHTML(), state: next });
       savedDoc.current = doc;
+      void device.drop();
       toast.show(t(next === 'submitted' ? 'comment.sent' : 'comment.saved'));
       if (next === 'submitted') onSubmitted();
       return true;
     } catch (error) {
-      setMessage(messageFor(error instanceof ApiError ? error : null));
+      const apiError = error instanceof ApiError ? error : null;
+      if ((await device.keep()) && apiError?.code === NETWORK_ERROR) {
+        setMessage({ kind: 'info', text: t('copy.offline') });
+        // It comes back when the entry is opened again, so a lost connection needn't hold its writer here.
+        if (leaving) toast.show(t('copy.leftKept'));
+        return leaving;
+      }
+      setMessage(messageFor(apiError));
       return false;
     } finally {
       setBusy(false);
@@ -244,6 +280,8 @@ function CommentForm({
     setBusy(true);
     try {
       await onDelete();
+      device.stop();
+      void device.drop();
       toast.show(t('comment.deleted'));
     } catch (error) {
       toast.showError(error);
@@ -252,37 +290,25 @@ function CommentForm({
     }
   }
 
-  // Autosave drafts only (see mayAutosave), every 5 minutes and when the app goes to the background.
-  const latest = useRef({ dirty, state, persist });
   useEffect(() => {
-    latest.current = { dirty, state, persist };
-  });
-  useEffect(() => {
-    const autosave = () => {
-      const { dirty: d, state: s, persist: p } = latest.current;
-      if (mayAutosave(s, d)) void p('draft');
-    };
-    const timer = window.setInterval(autosave, AUTOSAVE_MS);
-    const onHide = () => {
-      if (document.visibilityState === 'hidden') autosave();
-    };
     const onUnload = (event: BeforeUnloadEvent) => {
-      if (latest.current.dirty) event.preventDefault();
+      if (dirty) event.preventDefault();
     };
-    document.addEventListener('visibilitychange', onHide);
     window.addEventListener('beforeunload', onUnload);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onHide);
-      window.removeEventListener('beforeunload', onUnload);
-    };
-  }, []);
+    return () => window.removeEventListener('beforeunload', onUnload);
+  }, [dirty]);
+
+  function discard(): Promise<void> {
+    device.stop();
+    return device.drop();
+  }
 
   // The page's guard asks before a navigation would lose unsaved changes.
   useGuardedEditor({
     dirty,
     canSaveDraft: state !== 'submitted',
-    saveDraft: () => persist('draft'),
+    saveDraft: () => persist('draft', true),
+    discard,
   });
 
   // The counter shows from 80% of the limit and turns amber over it.
@@ -300,7 +326,7 @@ function CommentForm({
       <div className={styles.commentHead}>
         <h2>{t('comment.title')}</h2>
         <span className={styles.muted} role="status">
-          {statusText}
+          {dirty && device.kept ? t('status.onDevice') : statusText}
         </span>
       </div>
       {saved?.unpublished && (
@@ -344,7 +370,14 @@ function CommentForm({
           </Button>
         )}
         {onCancel && (
-          <Button small variant="quiet" onClick={onCancel}>
+          <Button
+            small
+            variant="quiet"
+            onClick={() => {
+              void discard();
+              onCancel();
+            }}
+          >
             {t('common.cancel')}
           </Button>
         )}
@@ -375,6 +408,7 @@ function CommentForm({
       >
         <p>{t('comment.deleteBody')}</p>
       </ConfirmDialog>
+      {device.dialog}
     </div>
   );
 }
