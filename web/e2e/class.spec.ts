@@ -203,7 +203,7 @@ test('a student sees a new announcement on the badge, reads it, and replies to t
     })
     .toBe(false);
 
-  // The title folds everything else away, and stays that way on the next visit.
+  // The title folds the description and replies away, and stays that way on the next visit.
   const titleButton = announcement.getByRole('button', { name: title });
   await titleButton.click();
   await expect(announcement.getByText('週六上午共修。')).toBeHidden();

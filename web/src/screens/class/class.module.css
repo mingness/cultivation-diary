@@ -67,13 +67,27 @@ li.announcement {
   font-weight: 700;
 }
 
-/* The title folds the rest of the card away: a full-size target that still reads as the title. */
+.foldHeader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* Under the kind and title, clear of the arrow's column. */
+.foldMeta {
+  padding-inline-start: calc(var(--text-lg) + var(--space-1));
+}
+
+/*
+ * The arrow, kind and title fold the rest of the card away: one full-size target that still reads as the
+ * title. The arrow keeps a column of its own, level with the first line when the title wraps.
+ */
 .foldButton {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-1);
   min-height: var(--touch);
-  padding: 0;
+  padding: calc((var(--touch) - var(--fold-line)) / 2) 0;
   background: none;
   border: 0;
   color: inherit;
@@ -81,6 +95,17 @@ li.announcement {
   text-align: start;
   overflow-wrap: anywhere;
   cursor: pointer;
+  --fold-line: 1.75rem;
+}
+
+.foldButton > .chevron {
+  align-items: center;
+  height: var(--fold-line);
+}
+
+.foldButton > .kindTitle {
+  min-width: 0;
+  min-height: var(--fold-line);
 }
 
 /* Instructions rather than writing: no boxed page, a comfortable line length. */
