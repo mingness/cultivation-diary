@@ -290,6 +290,7 @@ export const en: Messages = {
   'status.saving': 'Saving…',
   'status.dirty': 'Unsaved changes',
   'status.offline': 'Offline, try again later',
+  'status.onDevice': 'Offline, kept on this device',
   'status.failed': 'Not saved',
 
   'limit.submit': 'You’ve sent {max} new entries today, the daily limit.',
@@ -308,6 +309,17 @@ export const en: Messages = {
   'leave.save': 'Save and leave',
   'leave.discard': 'Leave without saving',
   'leave.stay': 'Keep writing',
+
+  // Writing kept on the device while the server doesn't have it (D60).
+  'copy.offline':
+    'No connection. Your writing is kept on this device and will be saved when you’re back online. If you close the app before then, come back here once you’re online.',
+  'copy.restored': 'Brought back your writing from {time}, which was only on this device.',
+  'copy.title': 'Two versions of this writing',
+  'copy.body':
+    'This device has writing from {time} that wasn’t saved, and it differs from the saved entry. It begins:',
+  'copy.both': 'Keep both',
+  'copy.device': 'Use this device’s',
+  'copy.saved': 'Use the saved one',
 
   'history.title': 'History',
   'history.empty':
@@ -744,7 +756,7 @@ export const en: Messages = {
   'countAdmin.status.ok': 'Done',
   'countAdmin.status.failed': 'Failed',
 
-  'pwa.offline': 'You’re offline. Nothing new can be saved or loaded until the connection is back.',
+  'pwa.offline': 'You’re offline. Nothing can be sent or loaded until the connection is back.',
   'pwa.update': 'A new version is available.',
   'pwa.reload': 'Reload',
   'install.title': 'Add to home screen',

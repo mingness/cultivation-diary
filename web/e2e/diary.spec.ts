@@ -242,6 +242,105 @@ test('leaving with unsaved changes asks first, and keeping on writing loses noth
   await expect(page.getByText(t('chip.visibleMe')).first()).toBeVisible();
 });
 
+/** What this device keeps for unsaved writing (D60). */
+const keptOnDevice = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<string[]>((resolve, reject) => {
+        const request = indexedDB.open('diary-writing');
+        request.onerror = () => reject(new Error('indexedDB'));
+        request.onsuccess = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains('copies')) {
+            db.close();
+            return resolve([]);
+          }
+          const all = db.transaction('copies').objectStore('copies').getAll();
+          all.onsuccess = () => {
+            db.close();
+            resolve((all.result as { body: string }[]).map((copy) => copy.body));
+          };
+        };
+      }),
+  );
+
+test('writing without a connection is kept on the device, comes back after a crash, and saves by itself', async ({
+  userPage: page,
+  t,
+}) => {
+  await page.goto('/diary/new/edit');
+  await editorBody(page).click();
+  await page.context().setOffline(true);
+  await page.keyboard.type('Written on the train.');
+  await expect(page.getByText(t('copy.offline'))).toBeVisible({ timeout: 15_000 });
+  expect(await keptOnDevice(page)).toEqual(['<p>Written on the train.</p>']);
+
+  // The phone dies: the page goes without a chance to save.
+  const next = await page.context().newPage();
+  await page.close({ runBeforeUnload: false });
+  await next.context().setOffline(false);
+  await next.goto('/diary/new/edit');
+  await expect(editorBody(next)).toHaveText('Written on the train.');
+  // Nobody presses Save; once the server has it, the device forgets it.
+  await expect(next).toHaveURL(SAVED, { timeout: 15_000 });
+  await expect.poll(() => keptOnDevice(next)).toEqual([]);
+
+  // Offline with the page left open: it saves when the connection returns, before the next timed try.
+  await next.context().setOffline(true);
+  await editorBody(next).click();
+  await next.keyboard.press('End');
+  await next.keyboard.type(' And more.');
+  await expect(next.getByText(t('copy.offline'))).toBeVisible({ timeout: 15_000 });
+  await next.context().setOffline(false);
+  await expect(next.getByText(t('copy.offline'))).toBeHidden({ timeout: 10_000 });
+  await next.reload();
+  await expect(editorBody(next)).toHaveText('Written on the train. And more.');
+});
+
+test('a save pressed during an automatic one still happens, and writing refused for today’s entry can be kept beside it', async ({
+  userPage: page,
+  t,
+}) => {
+  await page.goto('/diary/new/edit');
+  await editorBody(page).click();
+  await page.keyboard.type('First.');
+  await page.getByRole('button', { name: t('editor.save'), exact: true }).click();
+  await expect(page).toHaveURL(SAVED);
+  const saved = page.url();
+
+  // A slow automatic save, with Save pressed on newer writing meanwhile.
+  let drafts = 0;
+  await page.route('**/api/documents/*/draft', async (route) => {
+    drafts++;
+    if (drafts === 1) await new Promise((resolve) => setTimeout(resolve, 2000));
+    await route.continue();
+  });
+  await editorBody(page).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Second.');
+  await expect.poll(() => drafts, { timeout: 10_000 }).toBe(1);
+  await page.keyboard.type(' Third.');
+  await page.getByRole('button', { name: t('editor.save'), exact: true }).click();
+  await expect.poll(() => drafts).toBe(2);
+  await expect(page.getByRole('button', { name: t('editor.save'), exact: true })).toBeDisabled();
+  await page.reload();
+  await expect(editorBody(page)).toHaveText('First. Second. Third.');
+
+  // A new entry started although today's exists (on another device, say): both can be kept.
+  await page.goto('/diary/new/edit');
+  await editorBody(page).click();
+  await page.keyboard.type('Elsewhere.');
+  await page.getByRole('button', { name: t('editor.save'), exact: true }).click();
+  await expect(page).toHaveURL(saved);
+  const dialog = page.getByRole('dialog', { name: t('copy.title') });
+  await expect(dialog).toContainText('Elsewhere.');
+  await expectNoAxeViolations(page);
+  await dialog.getByRole('button', { name: t('copy.both') }).click();
+  await expect(editorBody(page).locator('p')).toHaveText(['First. Second. Third.', 'Elsewhere.']);
+  await page.getByRole('button', { name: t('editor.save'), exact: true }).click();
+  await expect.poll(() => keptOnDevice(page)).toEqual([]);
+});
+
 test('over 5,000 characters sending waits, but saving still works', async ({
   userPage: page,
   t,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newsBetween } from '../src/screens/diary/MyDiaryScreen.js';
 import {
+  autosaveIn,
   counterTone,
   editorButtons,
   offersLeaders,
@@ -8,7 +9,14 @@ import {
 } from '../src/screens/diary/rules.js';
 import { FONTS, fontKeyOf, sizeKeyOf } from '../src/screens/diary/schema.js';
 
-const base = { dirty: false, busy: false, submittedOnce: false, pendingDraft: false, chars: 10 };
+const base = {
+  dirty: false,
+  autosaved: false,
+  busy: false,
+  submittedOnce: false,
+  pendingDraft: false,
+  chars: 10,
+};
 
 describe('editorButtons (spec §5.2, D37)', () => {
   it('before sending, offers only 儲存, on with a change', () => {
@@ -20,6 +28,10 @@ describe('editorButtons (spec §5.2, D37)', () => {
       canSend: true,
     });
     expect(editorButtons({ ...base, dirty: true })).toMatchObject({ save: true, publish: null });
+  });
+
+  it('keeps 儲存 on after an automatic save, until it is pressed', () => {
+    expect(editorButtons({ ...base, autosaved: true })).toMatchObject({ save: true });
   });
 
   it('once sent, saves for later and publishes what readers haven’t seen, and nothing else', () => {
@@ -127,5 +139,18 @@ describe('offersLeaders (D53)', () => {
     ['with a leader', { ...none, hasLeaders: true }, true],
   ] as const)('%s', (_when, entry, expected) => {
     expect(offersLeaders(entry)).toBe(expected);
+  });
+});
+
+describe('autosaveIn (D60)', () => {
+  it('waits for a pause, but never puts a save off for ever', () => {
+    expect(autosaveIn(0, false)).toBe(5000);
+    expect(autosaveIn(28_000, false)).toBe(2000);
+    expect(autosaveIn(40_000, false)).toBe(0);
+  });
+
+  it('sends photos less often', () => {
+    expect(autosaveIn(0, true)).toBe(20_000);
+    expect(autosaveIn(110_000, true)).toBe(10_000);
   });
 });

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, setCsrfToken } from '../../api/client.js';
-import { ANONYMOUS, SESSION_KEY } from '../../api/session.js';
+import { ANONYMOUS, SESSION_KEY, type Session } from '../../api/session.js';
+import { dropCopiesOf } from '../../lib/deviceCopy.js';
 
 /** Signs this device out and forgets everything the user could see. */
 export function useLogout() {
@@ -10,6 +11,8 @@ export function useLogout() {
     // Even if the server can't be reached, the user asked to leave: drop the local state regardless.
     onSettled: () => {
       setCsrfToken(null);
+      const session = queryClient.getQueryData<Session>(SESSION_KEY);
+      if (session && 'me' in session) void dropCopiesOf(session.me.id);
       // Session first, so signed-in screens unmount before the data they read disappears.
       queryClient.setQueryData(SESSION_KEY, ANONYMOUS);
       queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== SESSION_KEY[0] });

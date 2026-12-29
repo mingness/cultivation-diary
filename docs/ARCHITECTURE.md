@@ -558,7 +558,7 @@ any submitted entry, their own included, and the review lists include their own 
 
 Designed in `docs/FRONTEND.md`: role-based tab bar on phones and top bar on desktop; a read view before the
 editor (F1); cards on phones and tables on desktop (F2); a 取消開放 button for leaders (F3, revised by D29);
-traditional characters throughout (F5); no offline writing in v1 (F6).
+traditional characters throughout (F5); unsaved writing is kept on the device (F6, revised by D60, §8.24).
 
 ### 8.5 报数
 
@@ -1345,6 +1345,21 @@ A Diary entry's writer can say which practices it touches on: Samantabhadra's te
 - **Older installed apps** leave `practices` out of a save, which keeps the writer's newest choice.
 - **No counts** or totals anywhere (D48). Filtering by practice isn't built.
 
+### 8.24 Writing kept on the device (D60, built 2026-12-29)
+
+So that a dead battery or lost mobile data doesn't take what was just written, for people who travel.
+
+- **What:** the diary editor's title, body and practices, in the browser's IndexedDB (`web/src/lib/deviceCopy.ts`), only
+  while the server doesn't have them. Saving, "Leave without saving" and signing out delete the copy; one nobody came back
+  for goes after 30 days, the next time an editor opens.
+- **The trade-off (agreed):** the copy isn't encrypted, so someone with the unlocked device and developer tools could read it.
+  It is kept under its writer's ID, so another person signing in is never shown it. The service worker still caches no API replies.
+- **Two versions:** each copy records which saved version it was written on. If that is still the saved one it is put
+  back; if the server already has the same text it is dropped; otherwise the writer chooses. A new entry refused because
+  today's exists takes its text along to that entry in the same way. (That also covers an entry created by a save whose answer never arrived.)
+- **One save at a time:** a save or send the writer asks for waits for an automatic one under way instead of being dropped.
+- **Not covered:** opening the app without a connection, announcements and comments.
+
 ### 8.8 Android fallback (only if D10 says so)
 
 A minimal Kotlin WebView that loads the **remote** HTTPS site, not bundled assets. The site updates itself as
@@ -1865,4 +1880,5 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D57 | Serverless hosting | **Agreed** (2026-12-28; Phase O): a new deployment on AWS Lambda Web Functions in the EU, with dev and prod databases at Neon, starting empty. The EC2 server stays and its data isn't moved. Sign-in limits move to the database, sign-in emails go through a jobs function, alert emails go out every 15 minutes there, and the AWS SDK becomes a runtime dependency. §8.22 |
 | D58 | Simplified Chinese | **Built** (2026-12-28; wording for review): a fourth interface language beside 繁體中文, also for sign-in emails and as a translation target. English stays the default; alert email unchanged. §8.10 |
 | D59 | Practices | **Built** (2026-12-28; the team is to look at it): a Diary entry's writer may choose which of 11 practices it touches on, any number, from one list for everyone. Optional, but suggested in the editor and when first sending. Not for Class entries or homework. §8.23 |
+| D60 | Unsaved writing on the device | **Built** (2026-12-29): the diary editor saves a few seconds after a pause, and keeps an unencrypted copy on the device until the server has it, so a dead phone or lost mobile data loses at most about a second (5 with photos). Revises F6. §8.24 |
 | F1–F6 | Frontend decisions | **Agreed**: see FRONTEND.md §11 |

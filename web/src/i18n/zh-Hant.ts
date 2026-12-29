@@ -278,6 +278,7 @@ export const zhHant = {
   'status.saving': '儲存中…',
   'status.dirty': '未儲存的修改',
   'status.offline': '離線，稍後再試',
+  'status.onDevice': '離線，已保留在此裝置',
   'status.failed': '未能儲存',
 
   'limit.submit': '今天送出的筆記已達 {max} 篇的上限。',
@@ -296,6 +297,16 @@ export const zhHant = {
   'leave.save': '儲存並離開',
   'leave.discard': '不儲存，直接離開',
   'leave.stay': '繼續編輯',
+
+  // Writing kept on the device while the server doesn't have it (D60).
+  'copy.offline':
+    '目前沒有連線。你的文字保留在此裝置上，恢復連線後會自動儲存。若在那之前關閉了應用程式，請在連線後回到這裡。',
+  'copy.restored': '已找回 {time} 只保留在此裝置上的文字。',
+  'copy.title': '這篇文字有兩個版本',
+  'copy.body': '此裝置上有 {time} 尚未儲存的文字，與已儲存的內容不同。開頭是：',
+  'copy.both': '兩者都保留',
+  'copy.device': '使用此裝置的',
+  'copy.saved': '使用已儲存的',
 
   'history.title': '歷史版本',
   'history.empty': '還沒有歷史版本。每次「發佈修改」時，之前的版本會保存在這裡（最多 3 個）。',
@@ -714,7 +725,7 @@ export const zhHant = {
   'countAdmin.status.ok': '成功',
   'countAdmin.status.failed': '失敗',
 
-  'pwa.offline': '目前離線。連線恢復前，不能儲存或載入新的內容。',
+  'pwa.offline': '目前離線。連線恢復前，不能送出或載入內容。',
   'pwa.update': '新版本可用。',
   'pwa.reload': '重新載入',
   'install.title': '加到手機主畫面',

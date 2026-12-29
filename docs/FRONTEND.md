@@ -219,11 +219,17 @@ Each screen lists what it needs from the API. The API column feeds the ARCHITECT
   A recording not yet kept or discarded counts as unsaved writing (`useReportUnsaved`).
   Notes are recorded as MP3 in every browser (ARCHITECTURE §8.14); 我的 names the encoder (LAME, LGPL) and
   links its source.
-- **Sticky bottom bar:** before the entry is sent, 儲存 (primary) and 歷史版本; once sent, 先儲存 (secondary),
+- **Buttons at the end of the page**, not floating (2026-12-29), so the writer passes the practices and the who-can-read
+  choice before saving; only the announcement editor's bar floats. Before the entry is sent, 儲存 (primary) and 歷史版本; once sent, 先儲存 (secondary),
   發佈修改 (primary) and 歷史版本. Enable and disable follow spec §5.2 (`editorButtons` in `rules.ts`).
 - **History** opens as a bottom sheet (phone) or side panel (desktop) listing the versions, each expandable.
-- **Leaving with unsaved changes** shows a confirm dialog. Autosave runs every 5 minutes, plus when the app
-  goes to the background (`visibilitychange`), so a phone being locked doesn't lose text.
+- **Leaving with unsaved changes** shows a confirm dialog. The diary editor saves by itself 5 seconds
+  after the last change and at least every 30 (with photos, 20 seconds and 2 minutes, as each save sends them again),
+  plus when the app goes to the background and when the connection returns; Save stays on after an automatic save.
+  Announcements and comments still autosave every 5 minutes.
+- **Kept on the device (D60):** a second after a change the writing is also in the device's IndexedDB, until the server
+  has it. Opening the entry (or the same kind of new entry) again brings it back with a notice; if the saved entry has
+  changed since, a dialog asks: keep both, this device's or the saved one. ARCHITECTURE §8.24.
 - **API:** `GET documents/:id` (with draft), `PUT draft`, `POST submit` (send, or publish changes),
   `POST withdraw` (back to 只有我), `GET versions`, `POST access`.
   Limit values come from `shared/src/limits.ts`.
@@ -572,10 +578,9 @@ snapshot at 360 px and 1280 px.
   "加到主畫面" once. The Account page always has the how-to.
 - When a new version is ready, a banner at the top offers "新版本可用 — 重新載入". It's never shown while an editor has
   unsaved changes; it waits until they're saved.
-- With no connection, the app shell shows "目前離線" instead of the browser's error page. Nothing is written
-  offline in v1 (F6, agreed). This is a deliberate simplification: offline writing needs a local queue of
-  drafts plus conflict handling when the same entry changed on another device. Add it once the design has
-  settled and real use shows people losing connection while writing.
+- With no connection, the app shell shows "目前離線" instead of the browser's error page. Writing already open
+  carries on and is kept on the device (D60, §4.3); opening an entry or sending one still needs a connection, as the app
+  can't tell who is signed in without the server.
 
 ## 10. Frontend libraries (F4, agreed)
 
@@ -641,4 +646,4 @@ paid cloud features.
 | F3 | Approving an open request: the spec's checkbox, or explicit 批准開放 / 婉拒 buttons? | **Buttons**, plus the confirm dialog on approve; the current state is shown as a chip. **Superseded 2026-10-19 (D29):** no approval; leaders have only 取消開放, with a confirm dialog |
 | F4 | Libraries in §10 | Approve TanStack Query and Tiptap |
 | F5 | zh-Hant strings in traditional characters throughout, fixing 攥写 → 撰寫 | Yes |
-| F6 | Offline writing (queue drafts while offline) | Not in v1; show an offline notice. Revisit after real use |
+| F6 | Offline writing (queue drafts while offline) | Not in v1; show an offline notice. Revisit after real use. **Superseded 2026-12-29 (D60):** an open editor keeps unsaved writing on the device |

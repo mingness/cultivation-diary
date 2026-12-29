@@ -309,6 +309,7 @@ export const vi: Messages = {
   'status.saving': 'Đang lưu…',
   'status.dirty': 'Có thay đổi chưa lưu',
   'status.offline': 'Đang ngoại tuyến, vui lòng thử lại sau',
+  'status.onDevice': 'Ngoại tuyến, đã giữ trên thiết bị này', // D60, for the reviewer
   'status.failed': 'Chưa lưu',
 
   'limit.submit': 'Hôm nay bạn đã gửi {max} bài mới, đạt giới hạn mỗi ngày.',
@@ -331,6 +332,17 @@ export const vi: Messages = {
   'leave.save': 'Lưu và rời đi',
   'leave.discard': 'Rời đi không lưu',
   'leave.stay': 'Tiếp tục viết',
+
+  // Writing kept on the device while the server doesn't have it (D60).
+  'copy.offline':
+    'Không có kết nối. Bài viết được giữ trên thiết bị này và sẽ tự lưu khi có mạng trở lại. Nếu bạn đóng ứng dụng trước đó, hãy quay lại đây khi có mạng.', // D60, for the reviewer
+  'copy.restored': 'Đã khôi phục phần bạn viết lúc {time}, vốn chỉ có trên thiết bị này.', // D60, for the reviewer
+  'copy.title': 'Bài viết này có hai phiên bản', // D60, for the reviewer
+  'copy.body':
+    'Thiết bị này có phần viết lúc {time} chưa được lưu và khác với bài đã lưu. Mở đầu là:', // D60, for the reviewer
+  'copy.both': 'Giữ cả hai', // D60, for the reviewer
+  'copy.device': 'Dùng bản trên thiết bị này', // D60, for the reviewer
+  'copy.saved': 'Dùng bản đã lưu', // D60, for the reviewer
 
   'history.title': 'Lịch sử',
   'history.empty':
@@ -774,7 +786,7 @@ export const vi: Messages = {
   'countAdmin.status.ok': 'Xong',
   'countAdmin.status.failed': 'Thất bại',
 
-  'pwa.offline': 'Bạn đang ngoại tuyến. Không thể lưu hay tải gì mới cho đến khi có kết nối lại.',
+  'pwa.offline': 'Bạn đang ngoại tuyến. Không thể gửi hay tải gì cho đến khi có kết nối lại.',
   'pwa.update': 'Đã có phiên bản mới.',
   'pwa.reload': 'Tải lại',
   'install.title': 'Thêm vào màn hình chính',

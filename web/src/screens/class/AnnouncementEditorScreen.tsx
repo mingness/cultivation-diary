@@ -387,7 +387,7 @@ function Editor({
         )}
       </div>
 
-      <div className={styles.bar}>
+      <div className={`${styles.bar} ${styles.floating}`}>
         {buttons.showDraft && (
           <Button disabled={!buttons.draft} onClick={() => void persist('draft')}>
             {t('editor.save')}

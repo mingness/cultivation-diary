@@ -88,14 +88,18 @@
   font-weight: 600;
 }
 
-/* Sticky at the bottom so the actions are always in reach (FRONTEND.md §4.3). */
+/* At the end of the page, so a diary writer passes the practices and who can read it before saving (FRONTEND.md §4.3). */
 .bar {
-  position: sticky;
-  bottom: 0;
-  z-index: 5;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
+}
+
+/* The announcement editor's floats at the bottom, always in reach. */
+.floating {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
   margin: 0 calc(-1 * var(--space-4));
   padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
   background: var(--surface);
@@ -111,6 +115,14 @@
     display: flex;
     justify-content: flex-end;
   }
+}
+
+.excerpt {
+  margin: var(--space-3) 0 0;
+  padding-inline-start: var(--space-3);
+  color: var(--muted);
+  border-inline-start: 2px solid var(--border);
+  overflow-wrap: anywhere;
 }
 
 .versions {
