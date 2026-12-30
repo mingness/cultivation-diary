@@ -132,6 +132,21 @@ export const en: Messages = {
   'diary.newComment': 'New comment!',
   'diary.newEntry': 'There’s a new entry from another device.',
 
+  'download.button': 'Download',
+  'download.title': 'Download as a Word file',
+  'download.when': 'Which months',
+  'download.allMonths': 'All months',
+  'download.ownHint':
+    'Photos and comments are included; voice notes aren’t. Anyone who can open the file can read it.',
+  'download.classHint':
+    'Photos, comments and replies are included; voice notes aren’t. The file holds other people’s private writing: keep it safe, and delete it when you no longer need it.',
+  'download.preparing': 'Preparing…',
+  'download.progress': 'Preparing {n} of {total}…',
+  'download.nothing': 'There’s nothing to download here.',
+  'download.done': 'Items in your download: {n}',
+  'download.voiceNotes': 'Voice notes: {n} (not in this file)',
+  'download.announcement': 'Announcement',
+
   'chip.pending': 'Unpublished changes',
   'chip.me': 'Only me',
   'chip.leaders': 'Leaders',

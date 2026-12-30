@@ -116,6 +116,12 @@ export function formatDateTime(iso: string, lang: Lang): string {
   return `${month}月${day}日 ${formatTime(iso, lang)}`;
 }
 
+/** The same with its year, for a file read long after: "2026年10月14日 10:42" / "14 October 2026 at 10:42". */
+export function formatLongDateTime(iso: string, lang: Lang): string {
+  const date = new Intl.DateTimeFormat(LOCALE[lang], { dateStyle: 'long' }).format(new Date(iso));
+  return `${date}${isChinese(lang) ? ' ' : ', '}${formatTime(iso, lang)}`;
+}
+
 /**
  * The days of a month as weeks starting on Sunday, with null for the blanks before the 1st and after the last
  * day: what a calendar grid shows.

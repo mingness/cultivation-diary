@@ -144,6 +144,22 @@ export const vi: Messages = {
   'diary.newComment': 'Có lời phê mới!',
   'diary.newEntry': 'Có bài mới từ một thiết bị khác.',
 
+  // D63, for the reviewer
+  'download.button': 'Tải xuống',
+  'download.title': 'Tải xuống dưới dạng tệp Word',
+  'download.when': 'Những tháng nào',
+  'download.allMonths': 'Tất cả các tháng',
+  'download.ownHint':
+    'Có kèm ảnh và lời phê, không kèm ghi âm. Ai mở được tệp đều đọc được nội dung.',
+  'download.classHint':
+    'Có kèm ảnh, lời phê và trả lời, không kèm ghi âm. Tệp chứa bài viết riêng tư của người khác: hãy giữ cẩn thận và xóa khi không cần nữa.',
+  'download.preparing': 'Đang chuẩn bị…',
+  'download.progress': 'Đang chuẩn bị {n}/{total}…',
+  'download.nothing': 'Không có gì để tải xuống.',
+  'download.done': 'Đã tải xuống {n} bài',
+  'download.voiceNotes': 'Ghi âm: {n} (không có trong tệp này)',
+  'download.announcement': 'Thông báo',
+
   'chip.pending': 'Có thay đổi chưa đăng',
   'chip.me': 'Chỉ mình tôi',
   'chip.leaders': 'Người hướng dẫn',

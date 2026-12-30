@@ -19,7 +19,9 @@ import { MonthNav } from '../../components/MonthNav.js';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.js';
 import { useToast } from '../../components/Toast.js';
 import { useI18n } from '../../i18n/index.js';
+import { formatMonth } from '../../lib/dates.js';
 import { useOnline } from '../../lib/online.js';
+import { DownloadButton } from '../download/DownloadButton.js';
 import { EntryFeed } from './EntryFeed.js';
 import { useMonthParam } from './useMonth.js';
 import { WaitingEntries } from './WaitingEntries.js';
@@ -40,7 +42,7 @@ export function newsBetween(
 type Show = 'entries' | 'all';
 
 export function MyDiaryScreen() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const toast = useToast();
   const [month, setMonth] = useMonthParam();
   const [params, setParams] = useSearchParams();
@@ -88,6 +90,17 @@ export function MyDiaryScreen() {
         }
       />
       <MonthNav month={month} onChange={setMonth} />
+      <div className={styles.tools}>
+        <DownloadButton
+          own
+          title={t('diary.title')}
+          filters={t(show === 'all' ? 'diary.showAll' : 'diary.showEntries')}
+          period={formatMonth(month, lang)}
+          list={(span) =>
+            `/api/downloads/mine?show=${show === 'all' ? 'all' : 'diary'}${span === 'all' ? '' : `&month=${month}`}`
+          }
+        />
+      </div>
       {!online && query.data && <p className={styles.offline}>{t('diary.offline')}</p>}
       {query.isPending ? (
         <LoadingState />

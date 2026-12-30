@@ -182,6 +182,9 @@ Keep this file up to date when commands, conventions or pitfalls change.
   the query cache. Never keep anyone else's words, and strip them from what is kept (`partToKeep`). A read shown from it has
   `dataUpdatedAt` 0 (`FROM_DEVICE`). Screens check `failedToLoad(query)`, not `isError`, where kept data may show. Signing out goes through
   `useLogout`. Mutations never wait for a connection.
+- **Downloads** (D63, `services/downloads.ts`, `web/src/screens/download/`): their filters must match what the lists show, so share those
+  lists' conditions. They must not touch any reading record (`read_audit`, seen
+  comments, announcement reads, homework reviews). A tag added to the sanitiser and editor needs a line in `web/src/lib/docx.ts` too.
 - **Service worker:** it caches the built app files only. Never add runtime caching of `/api/` (diary content
   must not sit in the device's cache); `web/e2e/pwa.spec.ts` checks the cache.
 - **E2E tests** read strings from the app's own tables via the `t` fixture. Behaviour runs once, in the

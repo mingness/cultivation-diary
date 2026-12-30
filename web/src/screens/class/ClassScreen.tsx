@@ -35,6 +35,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/States.js
 import { changes, UnsavedGuard } from '../../components/UnsavedGuard.js';
 import { useI18n } from '../../i18n/index.js';
 import { formatDiaryDate, formatMonth, parseMonth, userDay, userMonth } from '../../lib/dates.js';
+import { DownloadButton } from '../download/DownloadButton.js';
 import { EntryFeed, FeedEntry, WhenNear } from '../diary/EntryFeed.js';
 import feedStyles from '../diary/EntryFeed.module.css';
 import { writePref } from '../../lib/storage.js';
@@ -291,6 +292,14 @@ function MonthClass({ tab }: { tab: MyClass }) {
     .filter(Boolean)
     .join(' · ');
 
+  /** What a class admin's download asks for: what the filters show, for the time on screen or for every month. */
+  function downloadList(span: 'shown' | 'all') {
+    const query = new URLSearchParams({ classId: tab.id, type });
+    if (span === 'shown') query.set(date ? 'date' : 'month', date ?? month);
+    if (author) query.set('user', author.id);
+    return `/api/downloads/class?${query}`;
+  }
+
   const withEntries = shows.shared || shows.leaders;
   const filters = (
     <>
@@ -407,6 +416,15 @@ function MonthClass({ tab }: { tab: MyClass }) {
               <Icon name="users" />
               {t('members.title')}
             </Link>
+          )}
+          {admin && (
+            <DownloadButton
+              own={false}
+              title={names.tab(tab)}
+              filters={[t(TYPE_LABEL[type]), author?.name].filter(Boolean).join(' · ')}
+              period={date ? formatDiaryDate(date, lang) : formatMonth(month, lang)}
+              list={downloadList}
+            />
           )}
           {!tab.archived && <WriteInClass tab={tab} />}
         </div>

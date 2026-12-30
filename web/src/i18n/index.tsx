@@ -41,7 +41,7 @@ export function initialLang(): Lang {
   return parseLang(readPref('lang')) ?? 'en';
 }
 
-interface I18n {
+export interface I18n {
   lang: Lang;
   setLang: (lang: Lang) => void;
   t: (key: MessageKey, vars?: Vars) => string;

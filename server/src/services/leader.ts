@@ -53,7 +53,7 @@ const sentToLeadersOf = (actor: Actor, classId: string): SQL =>
     AND (${documents.access} = 'private' OR NOT ${inOneOf(placesOf(actor))}))`;
 
 /** The class a list is for, which the actor must run (D53). */
-async function runClass(ctx: AppContext, actor: Actor, asked?: string): Promise<string> {
+export async function runClass(ctx: AppContext, actor: Actor, asked?: string): Promise<string> {
   const classId = await classFor(ctx.db, actor.id, asked);
   if (!isAdminIn(actor, classId)) throw forbidden();
   return classId;
@@ -160,6 +160,14 @@ export async function unreadDocuments(
   return { documents: documentsFound, total, page, size };
 }
 
+/** What To leaders holds in one class, whatever the month. */
+export const toLeadersIn = (actor: Actor, classId: string): SQL[] => [
+  reviewableBy(actor),
+  sql`((${documents.classId} = ${classId} AND ${documents.access} = 'private')
+    OR ${sentToLeadersOf(actor, classId)})`,
+  isNull(documents.homeworkId),
+];
+
 /**
  * To leaders: the entries posted in a month of the reader's days (D45), sent to leaders and nobody else (not shared, not homework), last posted first; a
  * whole month is one page. A TA reaches none but their own (§7.1), and the app doesn't offer them the filter.
@@ -176,10 +184,7 @@ export async function leadersOnlyInMonth(
     ctx,
     actor.id,
     [
-      reviewableBy(actor),
-      sql`((${documents.classId} = ${classId} AND ${documents.access} = 'private')
-        OR ${sentToLeadersOf(actor, classId)})`,
-      isNull(documents.homeworkId),
+      ...toLeadersIn(actor, classId),
       gte(documents.firstSubmittedAt, from),
       lt(documents.firstSubmittedAt, to),
     ],

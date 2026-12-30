@@ -12,6 +12,9 @@ import { peopleByIds } from './people.js';
 
 const shared = inArray(documents.access, ['course', 'everyone']);
 
+/** What a class's members shared with it, whatever the month. */
+export const sharedIn = (classId: string) => and(shared, eq(documents.classId, classId));
+
 /**
  * One class's shared entries posted in the month of the reader's days (D45), or every shared response to one homework prompt (D41), last posted
  * first, with their submitted-comment counts. Never ordered by diary date: that is each writer's own day
@@ -47,7 +50,7 @@ export async function listOpen(
          WHERE c.document_id = documents.id AND c.state = 'submitted')`,
     })
     .from(documents)
-    .where(and(shared, eq(documents.classId, classId), which))
+    .where(and(sharedIn(classId), which))
     .orderBy(desc(documents.firstSubmittedAt), asc(documents.id));
   const people = await peopleByIds(
     ctx,
