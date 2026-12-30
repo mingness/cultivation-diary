@@ -4,6 +4,11 @@
   gap: var(--space-4);
 }
 
+.tools {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .offline {
   color: var(--muted);
   font-size: var(--text-sm);

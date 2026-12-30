@@ -129,6 +129,20 @@ export const zhHant = {
   'diary.newComment': '有新批注！',
   'diary.newEntry': '另一部裝置上有新的筆記。',
 
+  'download.button': '下載',
+  'download.title': '下載為 Word 檔案',
+  'download.when': '哪些月份',
+  'download.allMonths': '所有月份',
+  'download.ownHint': '包含照片和批注，不包含錄音。任何能打開檔案的人都能閱讀內容。',
+  'download.classHint':
+    '包含照片、批注和回覆，不包含錄音。檔案裡有他人的私人文字：請妥善保管，不再需要時請刪除。',
+  'download.preparing': '準備中…',
+  'download.progress': '正在準備第 {n} 篇，共 {total} 篇…',
+  'download.nothing': '這裡沒有可下載的內容。',
+  'download.done': '已下載 {n} 篇',
+  'download.voiceNotes': '錄音：{n} 段（不在此檔案中）',
+  'download.announcement': '公告',
+
   'chip.pending': '有未發佈的修改',
   'chip.me': '只有我',
   'chip.leaders': '給導師',

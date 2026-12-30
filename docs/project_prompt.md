@@ -280,6 +280,12 @@ Both sets of values are constants, each in its own file so they're easy to find 
 ### 5.6 Deleting entries
 - Users cannot delete their own entries (kept simple until asked for). Only a SYS_ADMIN deletes entries (§6.5), and deletion is immediate.
 
+### 5.7 Downloading (added 2026-12-30, D63)
+
+- Everyone can download their own writing as one Word file: Diary entries or everything they wrote, for one month or all.
+- A class's leaders and TAs can download what the Community filters match in their class, never more than they can already read.
+- Students can't download other people's entries. The file has each entry's submitted comments and each announcement's replies. Voice notes aren't in it.
+
 ## 6. Pages & Behaviors
 
 ### 6.1 Document lists (shared component, two modes)

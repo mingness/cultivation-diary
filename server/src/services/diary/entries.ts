@@ -7,7 +7,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, isNull } from 'drizzle-orm';
-import type { EntryHomework, EntryView } from '@diary/shared';
+import type { DownloadEntry, EntryHomework, EntryView } from '@diary/shared';
 import type { AppContext } from '../../context.js';
 import {
   announcements,
@@ -162,6 +162,38 @@ export async function readEntry(ctx: AppContext, reader: Reader, id: string): Pr
     };
   }
   return { view: 'reader', ...submitted, comments: shownComments, myComment: mine };
+}
+
+/**
+ * One entry for a download (D63): the owner's, or one a class admin reviews; for anyone else, a classmate's shared
+ * entry included, it doesn't exist. It leaves every reading record alone (read audit, seen comments,
+ * homework reviews): a file isn't someone reading.
+ */
+export async function downloadEntry(
+  ctx: AppContext,
+  reader: Reader,
+  id: string,
+  forOwnFile: boolean,
+): Promise<DownloadEntry> {
+  const row = await loadDocument(ctx, id);
+  const view = documentView(reader, await loadFacts(ctx.db, row));
+  if (view !== 'owner' && view !== 'leader') throw notFound();
+  const own = toOwnDocument(ctx, row, false);
+  const shown = view === 'owner' && forOwnFile ? (own.draft ?? own.submitted) : own.submitted;
+  const author = (await peopleByIds(ctx, [row.ownerId])).get(row.ownerId);
+  if (!shown || !author) throw notFound();
+  return {
+    id,
+    authorName: author.name || author.username,
+    title: shown.title,
+    body: shown.body,
+    practices: shown.practices,
+    at: own.postedAt ?? own.createdAt,
+    homework: await homeworkOf(ctx, row),
+    voiceNotes: (await submittedAudioNotes(ctx, id)).length,
+    // The response schema keeps only what a file shows of each.
+    comments: await submittedComments(ctx, id, documentKey(ctx, id, row.dekWrapped)),
+  };
 }
 
 /** Earlier submitted versions, newest first (spec §5.2 历史版本): for the owner and for leaders. */

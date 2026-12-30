@@ -383,6 +383,8 @@ bodies are ignored.
 | `POST /api/documents/:id/comments/:commentId/unpublish` (D44) | – | ❌ | ✅ (TAs too, where they can read the entry) | ❌ |
 | `POST /api/documents/:id/audio?durationMs=` (raw `audio/mpeg` body), `DELETE /:id/audio/:audioId` (D35) | – | ❌ (delete: own, if once a leader) | own; daily limit | ❌ |
 | `GET /api/documents/:id/audio/:audioId` (D35) | – | per §7.1, submitted notes | per §7.1, submitted notes; own: all | ❌ |
+| `GET /api/downloads/mine?month=&show=`; `GET /api/downloads/entries/:id` (D63) | – | own | own; those they review | ❌ |
+| `GET /api/downloads/class?classId=&type=&month=&date=&user=`; `GET /api/downloads/announcements/:id` (D63) | – | ❌ | classes they run (`type=leaders`: its leaders) | ❌ |
 | `GET /api/admin/users?q=&role=&status=&page=&size=`; `GET /api/admin/users/:id` | – | ❌ | ❌ | ✅ incl. decrypted profiles |
 | `POST /api/admin/users`; `PATCH /api/admin/users/:id` (role, `isSysAdmin`, email, profile; never username) | – | ❌ | ❌ | ✅ at least two SYS_ADMINs stay |
 | `DELETE /api/admin/users/:id`; `POST /api/admin/users/batch-delete` (NORMAL_USER only) | – | ❌ | ❌ | ✅ not yourself; at least two SYS_ADMINs stay |
@@ -1399,6 +1401,24 @@ So that someone travelling can open the app, read their own diary and write, alt
 - **Changes never wait** for a connection by themselves (`networkMode: 'always'` for mutations): they fail at once and say so. Only a
   diary entry's Save is queued.
 
+### 8.26 Downloading writing (D63, built 2026-12-30)
+
+So that people can keep what they wrote, and a class's leaders what the class wrote, apart from any one server.
+
+- **Who:** everyone, their own writing, from My diary (Diary entries or All my writing). In Community only the class's admins,
+  who get what its filters match (type, month or day, author) as far as they can review it: a TA gets no entry sent to leaders only.
+  Students can't download classmates' shared entries, whose authors may stop sharing them. Either way: the month (or day) on screen, or all months.
+- **What:** one Word file, oldest first: title, date, author, practices, homework prompt and formatted text with photos. Voice notes are left out (the file says how many there were). Every entry has its submitted comments and every
+  announcement its replies, with who wrote them (the owner's choice, 2026-12-30: much of the meaning is there); never unsent drafts. My own entries are as my Diary shows them, unpublished changes
+  included; in a class download everyone's are as last submitted.
+- **How:** the server lists the matching IDs (`GET /api/downloads/mine`, `/class`) and gives one item per request, checking access
+  again; the app builds the file (`web/src/lib/docx.ts`, `zip.ts`). So no request nears Lambda's time or size limits, and there is no
+  new dependency. Nothing goes through the query cache or is kept on the device but the file. An item gone since the list was made is left
+  out; any other failure stops the download.
+- **Not reading:** a download marks nothing read, seen or reviewed, and isn't written to `read_audit`, which drives the unread
+  lists (the owner's choice, 2026-12-30). So no record in the database says who downloaded what.
+- **The trade-off:** the file isn't encrypted, and neither stopping sharing nor deleting an entry reaches it. The sheet says so to class admins.
+
 ### 8.8 Android fallback (only if D10 says so)
 
 A minimal Kotlin WebView that loads the **remote** HTTPS site, not bundled assets. The site updates itself as
@@ -1922,4 +1942,5 @@ Each slice ships with tests, both languages where it has UI, permission tests pe
 | D60 | Writing kept on the device | **Built** (2026-12-29): editors autosave to the device only (unencrypted), and buttons send to the server, to spare mobile data. A diary entry saved without a connection uploads by itself later. If another device saved the entry meanwhile, the writer chooses: both, this device's or the saved one. Revises F6. §8.24 |
 | D61 | Opening without a connection | **Built** (2026-12-29): a remembered device keeps who is signed in and my own opened entries (unencrypted), so the app opens, reads and writes offline. Never others' entries or comments. Replaced by the server's next answer; deleted on sign-out, when the session has ended, or after 30 days. A switch in Me turns it off. §8.25 |
 | D62 | Dates of entries written offline | **Built** (2026-12-29): an entry saved without a connection keeps the day it was saved on the device, up to 30 days back, and one per day can wait. The one exception to no backdating; it trusts the device's clock. §8.24 |
+| D63 | Downloading writing | **Built** (2026-12-30): everyone may download their own writing, and class admins what Community's filters match in a class they run, as one Word file made on the device; one month or all. Students can't download classmates' entries. With submitted comments and announcement replies (2026-12-30); no voice notes. Downloads leave the reading records alone and aren't recorded. §8.26 |
 | F1–F6 | Frontend decisions | **Agreed**: see FRONTEND.md §11 |

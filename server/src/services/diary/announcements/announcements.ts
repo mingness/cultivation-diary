@@ -18,6 +18,7 @@ import {
   type AnnouncementSummary,
   type MyHomeworkResponse,
   type AnnouncementView,
+  type DownloadAnnouncement,
 } from '@diary/shared';
 import type { AppContext } from '../../../context.js';
 import {
@@ -355,6 +356,31 @@ export async function readAnnouncement(
     return { ...view, unread: false };
   }
   return view;
+}
+
+/** A published announcement for a class admin's download (D63), which doesn't count as having read it. */
+export async function downloadAnnouncement(
+  ctx: AppContext,
+  actor: Actor,
+  id: string,
+): Promise<DownloadAnnouncement> {
+  const row = await loadRow(ctx.db, id);
+  if (!row?.publishedAt || row.state !== 'published' || !isAdminIn(actor, row.classId)) {
+    throw announcementNotFound();
+  }
+  const author = row.authorId ? (await peopleByIds(ctx, [row.authorId])).get(row.authorId) : null;
+  const dek = announcementKey(ctx, row.id, row.dekWrapped);
+  return {
+    id,
+    authorName: author ? author.name || author.username : null,
+    title: row.title,
+    body: openBody(dek, row),
+    kind: row.kind,
+    dueOn: row.dueOn,
+    at: row.publishedAt.toISOString(),
+    // The response schema keeps only what a file shows of each.
+    replies: await repliesFor(ctx, actor, id, dek, null),
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------

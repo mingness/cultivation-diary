@@ -131,6 +131,21 @@ export const zhHans: Messages = {
   'diary.newComment': '有新批注！',
   'diary.newEntry': '另一部设备上有新的笔记。',
 
+  // D63, for the reviewer
+  'download.button': '下载',
+  'download.title': '下载为 Word 文件',
+  'download.when': '哪些月份',
+  'download.allMonths': '所有月份',
+  'download.ownHint': '包含照片和批注，不包含录音。任何能打开文件的人都能阅读内容。',
+  'download.classHint':
+    '包含照片、批注和回复，不包含录音。文件里有他人的私人文字：请妥善保管，不再需要时请删除。',
+  'download.preparing': '准备中…',
+  'download.progress': '正在准备第 {n} 篇，共 {total} 篇…',
+  'download.nothing': '这里没有可下载的内容。',
+  'download.done': '已下载 {n} 篇',
+  'download.voiceNotes': '录音：{n} 段（不在此文件中）',
+  'download.announcement': '公告',
+
   'chip.pending': '有未发布的修改',
   'chip.me': '只有我',
   'chip.leaders': '给导师',

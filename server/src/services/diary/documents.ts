@@ -717,7 +717,7 @@ async function archiveVersion(tx: Tx, documentId: string, dek: Buffer, html: str
 }
 
 /** When an entry was first posted or, until then, started: the date and time the app shows it with. */
-const datedAt = sql`coalesce(${documents.firstSubmittedAt}, ${documents.createdAt})`;
+export const datedAt = sql<Date>`coalesce(${documents.firstSubmittedAt}, ${documents.createdAt})`;
 
 /**
  * The owner's entries for one month of their days, in the zone they are in now (D45), newest first, with their

@@ -523,6 +523,13 @@ have shared, in one month feed.
   `{title, body, state, pinned}`, `DELETE :id`; `POST :id/replies`, `PUT/DELETE announcement-replies/:id`;
   `POST translate {announcementId|replyId, target}`; and the shared entries as in §4.4.
 
+### 4.10 Download (D63; ARCHITECTURE.md §8.26)
+
+A small **Download** button under the month in My diary (all) and beside Members in a class's tab (its class admins). It opens a
+sheet that says what the filters show, offers the month or day on screen or **All months**, and says what the file leaves out and, for a class,
+that it holds other people's writing. While it works it counts the entries; closing the sheet stops it. Then the
+browser saves the Word file and a toast says how many items it holds.
+
 ## 5. Components
 
 `AppShell` (role-aware tabs/top bar), `LanguageToggle`, `Button` (primary / secondary / quiet / danger),
